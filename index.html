@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Wesley Wang | Senior Software Engineer</title>
+    <meta name="description" content="Interactive CV of Wesley Wang, Senior / Lead Software Engineer: energy-platform integrations, system design and engineering leadership." />
+    <meta name="theme-color" content="#05070d" />
+    <meta property="og:title" content="Wesley Wang | Senior Software Engineer" />
+    <meta property="og:description" content="An interactive CV: career timeline, engineering case studies, architecture and philosophy." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305070d'/%3E%3Cpath d='M18 4 8 18h7l-2 10 10-14h-7z' fill='%23c6ff3d'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;700&display=swap" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main">Skip to content</a>
+    <div class="boot" aria-hidden="true" data-boot></div>
+    <header class="hud" data-hud></header>
+    <div class="progress" aria-hidden="true"><span data-progress></span></div>
+
+    <main id="main">
+      <section class="section section--hero" id="top" data-section="hero" aria-label="Introduction">
+        <canvas class="hero__canvas" data-hero-canvas aria-hidden="true"></canvas>
+      </section>
+      <section class="section" id="impact" data-section="metrics" aria-labelledby="impact-title"></section>
+      <section class="section" id="career" data-section="timeline" aria-labelledby="career-title"></section>
+      <section class="section" id="work" data-section="cases" aria-labelledby="work-title"></section>
+      <section class="section" id="stack" data-section="skills" aria-labelledby="stack-title"></section>
+      <section class="section" id="philosophy" data-section="philosophy" aria-labelledby="philosophy-title"></section>
+      <section class="section section--contact" id="contact" data-section="contact" aria-labelledby="contact-title"></section>
+    </main>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

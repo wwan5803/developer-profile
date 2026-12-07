@@ -1,0 +1,61 @@
+import './styles/tokens.css';
+import './styles/base.css';
+import './styles/sections.css'; // shared section primitives; each section imports its own CSS
+import { profile } from './data/profile';
+import { $, $$ } from './ui/dom';
+import { mountHud } from './ui/hud';
+import { mountHeroCopy } from './sections/hero-copy';
+import { getQuality, prefersReducedMotion } from './perf/quality';
+import { initMotion } from './motion';
+
+type Mount = (root: HTMLElement, p: typeof profile) => void | (() => void);
+
+// Sections below the fold load on demand, so first paint ships only the shell.
+const sections: Record<string, () => Promise<{ mount: Mount }>> = {
+  metrics: () => import('./sections/metrics'),
+  timeline: () => import('./sections/timeline'),
+  cases: () => import('./sections/cases'),
+  skills: () => import('./sections/skills'),
+  philosophy: () => import('./sections/philosophy'),
+  contact: () => import('./sections/contact'),
+};
+
+async function boot() {
+  const reduced = prefersReducedMotion();
+  const quality = getQuality();
+  document.documentElement.dataset.quality = quality;
+  if (reduced) document.documentElement.dataset.reducedMotion = '';
+
+  const heroRoot = $('[data-section="hero"]')!;
+  mountHeroCopy(heroRoot, profile);
+  mountHud($('[data-hud]')!, profile);
+
+  // Render every section now, so anchors, find-in-page and printing all work.
+  // Their JS chunks are small, and the motion layer handles reveal timing.
+  await Promise.all(
+    $$('[data-section]')
+      .filter((el) => el.dataset.section! in sections)
+      .map(async (el) => (await sections[el.dataset.section!]()).mount(el, profile)),
+  );
+
+  initMotion({ reduced });
+  document.documentElement.classList.add('is-ready');
+
+  // The WebGL hero loads last and never blocks content.
+  const canvas = $<HTMLCanvasElement>('[data-hero-canvas]')!;
+  const startHero = async () => {
+    try {
+      const { createHero } = await import('./scene');
+      const hero = await createHero(canvas, { quality, reducedMotion: reduced });
+      (window as unknown as { __hero?: typeof hero }).__hero = hero;
+      document.dispatchEvent(new CustomEvent('hero:ready', { detail: hero }));
+    } catch (err) {
+      console.warn('Hero scene unavailable, using static fallback', err);
+      heroRoot.classList.add('hero--static');
+    }
+  };
+  if ('requestIdleCallback' in window) requestIdleCallback(startHero, { timeout: 600 });
+  else setTimeout(startHero, 50);
+}
+
+boot();

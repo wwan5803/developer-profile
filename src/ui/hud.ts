@@ -1,0 +1,42 @@
+import type { Profile } from '../data/types';
+import { esc, $$ } from './dom';
+
+const NAV = [
+  ['impact', 'Impact'],
+  ['career', 'Career'],
+  ['work', 'Case studies'],
+  ['stack', 'Stack'],
+  ['philosophy', 'Philosophy'],
+  ['contact', 'Contact'],
+] as const;
+
+/** Fixed top bar: monogram, section nav with live "active node" indicator, and a status light. */
+export function mountHud(root: HTMLElement, p: Profile) {
+  const initials = p.identity.name.split(' ').map((s) => s[0]).join('');
+  root.innerHTML = `
+    <a class="hud__mark" href="#top" aria-label="${esc(p.identity.name)}, back to top">
+      <span class="hud__glyph">${esc(initials)}</span>
+    </a>
+    <nav class="hud__nav" aria-label="Sections">
+      <ol>${NAV.map(([id, label], i) => `
+        <li><a href="#${id}" data-nav="${id}"><span class="hud__idx">0${i + 1}</span>${esc(label)}</a></li>`).join('')}
+      </ol>
+    </nav>
+    <span class="hud__status"><i aria-hidden="true"></i>${esc(p.identity.availability)}</span>`;
+
+  const links = $$<HTMLAnchorElement>('[data-nav]', root);
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        for (const a of links) a.toggleAttribute('aria-current', a.dataset.nav === e.target.id);
+      }
+    },
+    { rootMargin: '-45% 0px -50% 0px' },
+  );
+  // The hero is observed too, so scrolling back to the top clears the indicator.
+  for (const id of ['top', ...NAV.map(([n]) => n)]) {
+    const s = document.getElementById(id);
+    if (s) io.observe(s);
+  }
+}

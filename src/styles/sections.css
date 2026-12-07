@@ -1,0 +1,437 @@
+/* ==========================================================================
+   Live Grid: shared section primitives
+   Every section module builds on these. Section-specific styles live in
+   src/styles/sections/<name>.css.
+   ========================================================================== */
+
+/* ---- Section shell ------------------------------------------------------- */
+/* Content is held to --max-w by padding, so sections need no inner wrapper. */
+.section {
+  --section-pad-x: max(var(--gutter), calc((100% - var(--max-w)) / 2));
+  position: relative;
+  padding-block: var(--space-3xl);
+  padding-inline: var(--section-pad-x);
+}
+
+/* No content-visibility: auto here. Real section heights (1–5k px) are far
+   from any placeholder, so skipped sections shifted the layout and made
+   anchor jumps land short. */
+
+/* Hairline divider with a volt terminal, aligned to the content column. */
+.section:not(.section--hero)::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: var(--section-pad-x);
+  right: var(--section-pad-x);
+  height: 1px;
+  background:
+    linear-gradient(var(--volt), var(--volt)) 0 0 / 2rem 1px no-repeat,
+    linear-gradient(to right, var(--line-strong), var(--line) 40%, transparent);
+  pointer-events: none;
+}
+
+/* Optional inner wrapper for sections that want one. */
+.section__inner {
+  width: 100%;
+  max-width: var(--max-w);
+  margin-inline: auto;
+}
+
+.section__head {
+  display: grid;
+  gap: var(--space-s);
+  margin-bottom: var(--space-xl);
+  max-width: 100%;
+}
+
+/* ---- Eyebrow: "01  LABEL ───────" ---------------------------------------- */
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  font-weight: 500;
+  letter-spacing: 0.18em;
+  line-height: 1;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.eyebrow > span:first-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  color: var(--volt);
+  font-variant-numeric: tabular-nums;
+}
+
+.eyebrow > span:first-child::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  background: var(--volt);
+  box-shadow: 0 0 6px rgb(var(--volt-rgb) / 0.6);
+}
+
+.eyebrow::after {
+  content: '';
+  flex: 1 1 auto;
+  min-width: 2rem;
+  height: 1px;
+  background: linear-gradient(to right, var(--line-strong), transparent);
+}
+
+/* ---- Titles -------------------------------------------------------------- */
+.section__title {
+  font-family: var(--font-display);
+  font-size: var(--step-5);
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: var(--tracking-title);
+  color: var(--ink);
+  max-width: 20ch;
+  text-wrap: balance;
+}
+
+.section__title em {
+  font-style: normal;
+  color: var(--volt);
+}
+
+.section__lede {
+  font-size: var(--step-1);
+  line-height: 1.5;
+  color: var(--ink-dim);
+  max-width: 60ch;
+  text-wrap: pretty;
+}
+
+/* ---- Card ---------------------------------------------------------------- */
+/* Surface panel with a hairline border, an inner top highlight and corner
+   registration marks. Hover brightens the border via an opacity layer. */
+.card {
+  --card-pad: var(--space-m);
+  --mark: var(--ink-faint);
+  --mark-len: 9px;
+  --mark-off: -5px;
+  position: relative;
+  padding: var(--card-pad);
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.025), transparent 40%),
+    var(--surface);
+  border: var(--hairline);
+  border-radius: var(--radius-m);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+/* Registration marks: four corner crop ticks, drawn outside the box. */
+.card::before {
+  content: '';
+  position: absolute;
+  inset: var(--mark-off);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--mark), var(--mark)) left top / var(--mark-len) 1px,
+    linear-gradient(var(--mark), var(--mark)) left top / 1px var(--mark-len),
+    linear-gradient(var(--mark), var(--mark)) right top / var(--mark-len) 1px,
+    linear-gradient(var(--mark), var(--mark)) right top / 1px var(--mark-len),
+    linear-gradient(var(--mark), var(--mark)) left bottom / var(--mark-len) 1px,
+    linear-gradient(var(--mark), var(--mark)) left bottom / 1px var(--mark-len),
+    linear-gradient(var(--mark), var(--mark)) right bottom / var(--mark-len) 1px,
+    linear-gradient(var(--mark), var(--mark)) right bottom / 1px var(--mark-len);
+  background-repeat: no-repeat;
+  opacity: 0.45;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+
+/* Hover border: a brighter hairline with a volt-to-flow top edge. */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  pointer-events: none;
+  border: var(--hairline-strong);
+  border-radius: inherit;
+  background: linear-gradient(to right, var(--volt), var(--flow) 35%, transparent 70%) top / 100% 1px no-repeat;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+
+@media (hover: hover) {
+  .card:hover::before,
+  .card:focus-within::before {
+    opacity: 1;
+  }
+  .card:hover::after,
+  .card:focus-within::after {
+    opacity: 1;
+  }
+}
+
+.card--flat {
+  background: transparent;
+  box-shadow: none;
+}
+
+.card--plain::before,
+.card--plain::after {
+  content: none;
+}
+
+.card--raised {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.03), transparent 40%),
+    var(--surface-2);
+}
+
+/* ---- Chip ---------------------------------------------------------------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  padding: 0.3em 0.75em;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  color: var(--ink-dim);
+  background: var(--surface-2);
+  border: var(--hairline);
+  border-radius: var(--radius-pill);
+}
+
+.chip--volt {
+  color: var(--volt);
+  background: var(--volt-soft);
+  border-color: rgb(var(--volt-rgb) / 0.3);
+}
+
+.chip--flow {
+  color: var(--flow);
+  background: var(--flow-soft);
+  border-color: rgb(var(--flow-rgb) / 0.3);
+}
+
+.chip--heat {
+  color: var(--heat);
+  background: var(--heat-soft);
+  border-color: rgb(var(--heat-rgb) / 0.3);
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs) var(--space-2xs);
+  list-style: none;
+}
+
+/* ---- Buttons ------------------------------------------------------------- */
+.btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7em;
+  min-height: 2.875rem; /* 46px touch target */
+  padding: 0.7em 1.3em;
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  line-height: 1.2;
+  text-transform: uppercase;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out-expo);
+}
+
+.btn::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+
+.btn__icon,
+.btn > svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn--primary {
+  color: var(--volt-ink);
+  background: var(--volt);
+  border-color: var(--volt);
+}
+
+.btn--primary::after {
+  box-shadow: var(--volt-glow);
+}
+
+.btn--ghost {
+  background: rgb(var(--bg-rgb) / 0.4);
+}
+
+.btn--ghost::after {
+  background: var(--volt-soft);
+  border: 1px solid rgb(var(--volt-rgb) / 0.55);
+}
+
+@media (hover: hover) {
+  .btn:hover {
+    text-decoration: none;
+  }
+  .btn:hover::after {
+    opacity: 1;
+  }
+  .btn:hover .btn__icon,
+  .btn:hover > svg {
+    transform: translateX(3px);
+  }
+}
+
+.btn:focus-visible::after {
+  opacity: 1;
+}
+
+/* ---- Utilities ----------------------------------------------------------- */
+.mono {
+  font-family: var(--font-mono);
+  font-size: 0.875em;
+  letter-spacing: 0.02em;
+  font-variant-numeric: tabular-nums;
+}
+
+.label {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.dim {
+  color: var(--ink-dim);
+}
+
+.volt {
+  color: var(--volt);
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0 0 0 0) !important;
+  clip-path: inset(50%) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+}
+
+.rule {
+  height: 1px;
+  border: 0;
+  background: var(--line);
+}
+
+/* 12-column grid. Children span the full row until a span class applies. */
+.grid-12 {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: var(--space-m);
+}
+
+.grid-12 > * {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+@media (min-width: 760px) {
+  .grid-12 > .span-md-6 {
+    grid-column: span 6;
+  }
+  .grid-12 > .span-md-4 {
+    grid-column: span 4;
+  }
+  .grid-12 > .span-md-8 {
+    grid-column: span 8;
+  }
+}
+
+@media (min-width: 1024px) {
+  .grid-12 > .span-3 {
+    grid-column: span 3;
+  }
+  .grid-12 > .span-4 {
+    grid-column: span 4;
+  }
+  .grid-12 > .span-5 {
+    grid-column: span 5;
+  }
+  .grid-12 > .span-6 {
+    grid-column: span 6;
+  }
+  .grid-12 > .span-7 {
+    grid-column: span 7;
+  }
+  .grid-12 > .span-8 {
+    grid-column: span 8;
+  }
+}
+
+/* ---- Print --------------------------------------------------------------- */
+@media print {
+  .section:not(.section--hero)::before,
+  .card::before,
+  .card::after,
+  .btn::after,
+  .eyebrow::after {
+    display: none !important;
+  }
+
+  .card {
+    background: none !important;
+    border: 1px solid #bbb;
+    padding: 4mm;
+  }
+
+  .chip {
+    background: none !important;
+    border-color: #999;
+    color: #000;
+  }
+
+  .btn {
+    border: 0;
+    padding: 0;
+    min-height: 0;
+    background: none !important;
+    color: #000 !important;
+  }
+
+  .section__title {
+    font-size: 20pt;
+  }
+}

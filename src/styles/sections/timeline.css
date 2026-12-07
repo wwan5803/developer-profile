@@ -1,0 +1,853 @@
+/* ==========================================================================
+   02 Career: the transmission line
+   Base: a vertical line of stations with expandable <details> (mobile,
+   reduced motion, print). .timeline--live (wide screens, set by JS) pins a
+   horizontal power line and turns each role into a detail panel.
+   ========================================================================== */
+
+/* The pinned stage needs sticky positioning, so the section must not clip
+   or skip its content. overflow-x: clip still prevents sideways overflow. */
+.section.timeline-section.timeline-section {
+  content-visibility: visible;
+  overflow: visible;
+  overflow-x: clip;
+}
+
+/* ---- Era colours --------------------------------------------------------- */
+.timeline [data-era='early'] { --era: var(--heat); }
+.timeline [data-era='frontend'] { --era: var(--flow); }
+.timeline [data-era='fullstack'] { --era: color-mix(in oklab, var(--flow), var(--volt)); }
+.timeline [data-era='lead'] { --era: var(--volt); }
+
+.timeline {
+  --era: var(--volt);
+  position: relative;
+}
+
+.timeline .visually-hidden:not(:focus):not(:active) {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ==========================================================================
+   Base: vertical line
+   ========================================================================== */
+.timeline__list {
+  --rail-x: 0.6rem;
+  position: relative;
+  display: grid;
+  gap: var(--space-s);
+  margin: 0;
+  padding: 0 0 0 calc(var(--rail-x) + var(--space-m));
+  list-style: none;
+}
+
+/* The line itself: bright at "now" (top), fading into the past. */
+.timeline__list::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0;
+  left: var(--rail-x);
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(to bottom, var(--volt), var(--flow) 45%, var(--line-strong) 85%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+.timeline__item {
+  position: relative;
+  min-width: 0;
+}
+
+.timeline__summary {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-areas:
+    'when chev'
+    'title chev'
+    'tags chev';
+  align-items: center;
+  gap: var(--space-3xs) var(--space-s);
+  padding-block: var(--space-2xs);
+  list-style: none;
+  cursor: pointer;
+  border-radius: var(--radius-s);
+}
+
+.timeline__summary::-webkit-details-marker {
+  display: none;
+}
+
+.timeline__summary:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 4px;
+}
+
+/* Station node, sitting on the line to the left. */
+.timeline__node {
+  position: absolute;
+  top: calc(var(--space-2xs) + 0.45em);
+  left: calc(-1 * var(--space-m));
+  width: 0.9rem;
+  height: 0.9rem;
+  transform: translateX(-50%);
+  background: var(--bg);
+  border: 2px solid var(--era);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px var(--bg), 0 0 0.75rem color-mix(in oklab, var(--era) 55%, transparent);
+}
+
+.timeline__details[open] > .timeline__summary .timeline__node {
+  background: var(--era);
+}
+
+.timeline__when {
+  grid-area: when;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5em;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+.timeline__dur {
+  color: var(--era);
+}
+
+.timeline__dur::before {
+  content: '·';
+  margin-right: 0.5em;
+  color: var(--ink-faint);
+}
+
+.timeline__title {
+  grid-area: title;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.6em;
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-1);
+  font-weight: 500;
+  line-height: var(--leading-snug);
+  letter-spacing: var(--tracking-title);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.timeline__company {
+  font-size: var(--step-0);
+  color: var(--era);
+}
+
+.timeline__tags {
+  grid-area: tags;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+}
+
+.timeline__tags:empty {
+  display: none;
+}
+
+.timeline__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  padding: 0.2em 0.6em;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: var(--tracking-mono);
+  line-height: 1.3;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-xs);
+}
+
+.timeline__tag--era {
+  color: var(--era);
+  border-color: color-mix(in oklab, var(--era) 35%, transparent);
+}
+
+.timeline__tag--now {
+  color: var(--volt-ink);
+  background: var(--volt);
+  border-color: var(--volt);
+}
+
+.timeline__tag--tbc {
+  border-style: dashed;
+}
+
+/* Pulsing "live" dot, used in the NOW tag and the NOW marker. */
+.timeline__pulse {
+  position: relative;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.timeline__pulse::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  animation: timeline-pulse 1.8s var(--ease-out-expo) infinite;
+}
+
+@keyframes timeline-pulse {
+  from { transform: scale(1); opacity: 0.8; }
+  to { transform: scale(3.2); opacity: 0; }
+}
+
+.timeline__chevron {
+  grid-area: chev;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-right: 2px solid var(--ink-dim);
+  border-bottom: 2px solid var(--ink-dim);
+  transform: rotate(45deg);
+  transition: transform var(--dur-base) var(--ease-out-expo);
+}
+
+.timeline__details[open] .timeline__chevron {
+  transform: rotate(225deg);
+}
+
+/* ---- Body ---------------------------------------------------------------- */
+.timeline__body {
+  --card-pad: var(--space-m);
+  display: grid;
+  gap: var(--space-m);
+  margin-top: var(--space-2xs);
+  min-width: 0;
+}
+
+.timeline__body::after {
+  background: linear-gradient(to right, var(--era), transparent 60%) top / 100% 1px no-repeat;
+}
+
+.timeline__main,
+.timeline__side {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.timeline__loc,
+.timeline__label {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: var(--tracking-mono);
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+
+.timeline__loc::before {
+  content: '◉ ';
+  color: var(--era);
+}
+
+.timeline__desc {
+  margin: 0;
+  max-width: var(--measure);
+  color: var(--ink);
+}
+
+.timeline__highlights {
+  display: grid;
+  gap: var(--space-2xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-dim);
+  font-size: var(--step--1);
+}
+
+.timeline__highlights li {
+  position: relative;
+  padding-left: 1.4em;
+  max-width: var(--measure);
+}
+
+.timeline__highlights li::before {
+  content: '';
+  position: absolute;
+  top: 0.75em;
+  left: 0;
+  width: 0.75em;
+  height: 2px;
+  background: var(--era);
+  border-radius: var(--radius-pill);
+}
+
+.timeline__stack {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3xs);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline__cases {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2xs);
+}
+
+.timeline__case {
+  max-width: 100%;
+  white-space: normal;
+  text-align: left;
+}
+
+@media (min-width: 700px) {
+  .timeline__body {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+/* ==========================================================================
+   Live: pinned horizontal transmission line (screen only)
+   ========================================================================== */
+.timeline__rail[hidden] {
+  display: none;
+}
+
+@media screen {
+  /* Tall track: scrolling through it scrubs the current along the line. */
+  .timeline--live {
+    height: calc(100vh + var(--n, 6) * 60vh);
+    height: calc(100svh + var(--n, 6) * 60svh);
+  }
+
+  .timeline--live .timeline__stage {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    height: 100vh;
+    height: 100svh;
+    padding-top: calc(var(--hud-h) + var(--space-s));
+    padding-bottom: var(--space-m);
+  }
+
+  /* ---- Readout ---------------------------------------------------------- */
+  .timeline__rail {
+    flex: none;
+    min-width: 0;
+  }
+
+  .timeline__readout {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-3xs) var(--space-xs);
+    padding-bottom: var(--space-2xs);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--ink);
+    border-bottom: 1px solid var(--line);
+  }
+
+  .timeline__readout-k {
+    color: var(--ink-faint);
+  }
+
+  .timeline__clock {
+    min-width: 9ch;
+    color: var(--volt);
+  }
+
+  .timeline__legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-xs);
+    margin-left: auto;
+    color: var(--ink-dim);
+  }
+
+  .timeline__legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+  }
+
+  .timeline__legend i {
+    width: 1.1em;
+    height: 2px;
+    background: var(--era);
+    border-radius: var(--radius-pill);
+  }
+
+  /* ---- Viewport and track ---------------------------------------------- */
+  .timeline__viewport {
+    position: relative;
+    height: 13.5rem;
+    overflow: hidden;
+    mask-image: linear-gradient(to right, transparent, var(--ink) 4%, var(--ink) 96%, transparent);
+  }
+
+  .timeline__track {
+    position: absolute;
+    inset-block: 0;
+    left: 0;
+    width: 100%;
+    will-change: transform;
+  }
+
+  .timeline__wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  .timeline__wire path {
+    fill: none;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .timeline__wire--base .timeline__seg {
+    stroke: color-mix(in oklab, var(--era) 28%, transparent);
+    stroke-width: 2;
+  }
+
+  .timeline__wire--live .timeline__seg {
+    stroke: var(--era);
+    stroke-width: 2.5;
+  }
+
+  .timeline__wire--live {
+    filter: drop-shadow(0 0 4px var(--volt-dim));
+  }
+
+  .timeline__gap {
+    stroke: var(--line-strong);
+    stroke-width: 1.5;
+    stroke-dasharray: 2 6;
+  }
+
+  .timeline__drop {
+    stroke: var(--line-strong);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+  }
+
+  /* The charged portion: two opposing translations reveal the live wire up
+     to the current without animating anything but transform. */
+  .timeline__charge,
+  .timeline__charge-inner {
+    position: absolute;
+    inset: 0;
+    will-change: transform;
+  }
+
+  .timeline__charge {
+    overflow: hidden;
+  }
+
+  /* ---- Year ticks ------------------------------------------------------ */
+  .timeline__years {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    pointer-events: none;
+  }
+
+  .timeline__years li {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    bottom: 0;
+    height: 100%;
+    border-left: 1px solid var(--line-faint);
+  }
+
+  .timeline__years span {
+    position: absolute;
+    bottom: 0;
+    left: 0.4rem;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
+    color: var(--ink-faint);
+  }
+
+  /* ---- Segment duration labels ----------------------------------------- */
+  .timeline__seglabels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+  }
+
+  .timeline__seglabel {
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: calc(var(--y) * 1%);
+    transform: translate(-50%, -150%);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
+    white-space: nowrap;
+    color: var(--ink-faint);
+    transition: color var(--dur-base) var(--ease-out-expo);
+  }
+
+  .timeline__seglabel.is-active {
+    color: var(--era);
+  }
+
+  .timeline__seglabel.is-tight {
+    display: none;
+  }
+
+  /* ---- NOW marker at the live end of the line -------------------------- */
+  .timeline__now {
+    position: absolute;
+    left: 100%;
+    top: calc(var(--y) * 1%);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5em;
+    padding: 0.15em 0.5em;
+    transform: translate(calc(-100% - 0.5rem), -170%);
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    font-weight: 500;
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--volt-ink);
+    background: var(--volt);
+    border-radius: var(--radius-xs);
+    box-shadow: var(--volt-glow);
+  }
+
+  /* ---- The current ----------------------------------------------------- */
+  .timeline__current {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 0;
+    width: 0;
+    pointer-events: none;
+    will-change: transform;
+  }
+
+  .timeline__current::before {
+    content: '';
+    position: absolute;
+    inset-block: 0;
+    left: -1px;
+    width: 2px;
+    background: linear-gradient(to bottom, transparent, var(--volt) 25%, var(--flow) 55%, transparent 85%);
+    opacity: 0.7;
+  }
+
+  .timeline__spark {
+    position: absolute;
+    top: calc(44% - 0.4rem);
+    left: -0.4rem;
+    width: 0.8rem;
+    height: 0.8rem;
+    border-radius: 50%;
+    background: var(--ink);
+    box-shadow: var(--volt-glow);
+  }
+
+  .timeline__spark::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    border: 1px solid var(--volt);
+    animation: timeline-pulse 1.4s var(--ease-out-expo) infinite;
+  }
+
+  /* ---- Stations -------------------------------------------------------- */
+  .timeline__stations {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .timeline__station {
+    width: max-content;
+    position: absolute;
+    left: calc(var(--x) * 100%);
+    top: calc(var(--y) * 1%);
+  }
+
+  .timeline__stop {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.4rem;
+    padding: 0;
+    font: inherit;
+    color: inherit;
+    text-align: left;
+    background: none;
+    border: 0;
+    cursor: pointer;
+    transform: translate(-0.55rem, -0.55rem);
+  }
+
+  .timeline__station.is-lane .timeline__stop {
+    flex-direction: column-reverse;
+    transform: translate(-0.55rem, calc(-100% + 0.55rem));
+  }
+
+  /* Near the live end, labels hang to the left of their station. */
+  .timeline__station.is-end {
+    transform: translateX(-100%);
+  }
+
+  .timeline__station.is-end .timeline__stop {
+    align-items: flex-end;
+    text-align: right;
+    transform: translate(0.55rem, -0.55rem);
+  }
+
+  .timeline__stop:focus-visible {
+    outline: none;
+  }
+
+  .timeline__stop:focus-visible .timeline__dot {
+    outline: 2px solid var(--ink);
+    outline-offset: 4px;
+  }
+
+  .timeline__stop:focus-visible .timeline__stop-co {
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+
+  .timeline__dot {
+    flex: none;
+    width: 1.1rem;
+    height: 1.1rem;
+    background: var(--bg);
+    border: 2px solid color-mix(in oklab, var(--era) 45%, transparent);
+    border-radius: 50%;
+    transition:
+      transform var(--dur-base) var(--ease-spring),
+      opacity var(--dur-base) var(--ease-out-expo);
+  }
+
+  /* Energised stations fill with their era colour. A pseudo-layer carries
+     the fill and glow so only opacity changes. */
+  .timeline__dot {
+    position: relative;
+  }
+
+  .timeline__dot::after {
+    content: '';
+    position: absolute;
+    inset: 2px;
+    border-radius: 50%;
+    background: var(--era);
+    box-shadow: 0 0 0.6rem var(--era);
+    opacity: 0;
+    transition: opacity var(--dur-base) var(--ease-out-expo);
+  }
+
+  .timeline__station.is-live .timeline__dot::after {
+    opacity: 1;
+  }
+
+  .timeline__station.is-live .timeline__dot {
+    border-color: var(--era);
+  }
+
+  .timeline__station.is-active .timeline__dot {
+    transform: scale(1.4);
+  }
+
+  .timeline__stop-text {
+    display: grid;
+    gap: 0.1rem;
+    opacity: 0.6;
+    transition: opacity var(--dur-base) var(--ease-out-expo);
+  }
+
+  .timeline__station.is-low .timeline__stop-text {
+    margin-top: 2.6rem;
+  }
+
+  .timeline__station.is-lane .timeline__stop-text {
+    margin-top: 0;
+  }
+
+  .timeline__stop:hover .timeline__stop-text,
+  .timeline__stop:focus-visible .timeline__stop-text,
+  .timeline__station.is-active .timeline__stop-text {
+    opacity: 1;
+  }
+
+  .timeline__stop-co {
+    max-width: 18ch;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-family: var(--font-display);
+    font-size: var(--step--1);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    color: var(--ink);
+  }
+
+  .timeline__station.is-active .timeline__stop-co {
+    color: var(--era);
+  }
+
+  .timeline__stop-yr {
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
+    color: var(--ink-faint);
+  }
+
+  .timeline__hint {
+    margin: var(--space-2xs) 0 0;
+    font-family: var(--font-mono);
+    font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+
+  /* ---- Detail panels: the list items, stacked in one cell -------------- */
+  .timeline--live .timeline__list {
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .timeline--live .timeline__list::before {
+    content: none;
+  }
+
+  .timeline--live .timeline__item {
+    grid-area: 1 / 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    opacity: 0;
+    visibility: hidden;
+    transform: translate3d(0, 0.75rem, 0);
+    transition:
+      opacity var(--dur-base) var(--ease-out-expo),
+      transform var(--dur-slow) var(--ease-out-expo),
+      visibility 0s linear var(--dur-base);
+  }
+
+  .timeline--live .timeline__item.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    transition-delay: 0s;
+  }
+
+  .timeline--live .timeline__summary {
+    grid-template-columns: auto 1fr;
+    grid-template-areas:
+      'when tags'
+      'title title';
+    gap: var(--space-3xs) var(--space-s);
+    cursor: default;
+  }
+
+  .timeline--live .timeline__tags {
+    justify-self: end;
+  }
+
+  .timeline--live .timeline__title {
+    font-size: var(--step-3);
+  }
+
+  .timeline--live .timeline__company {
+    font-size: var(--step-1);
+  }
+
+  .timeline--live .timeline__node,
+  .timeline--live .timeline__chevron {
+    display: none;
+  }
+}
+
+/* ==========================================================================
+   Reduced motion and print
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .timeline__pulse::after,
+  .timeline__spark::after {
+    animation: none;
+  }
+
+  .timeline__chevron,
+  .timeline__dot,
+  .timeline__dot::after {
+    transition: none;
+  }
+}
+
+@media print {
+  .timeline__rail {
+    display: none !important;
+  }
+
+  .timeline__list::before {
+    background: currentColor;
+  }
+
+  .timeline__item {
+    break-inside: avoid;
+  }
+
+  .timeline__chevron,
+  .timeline__pulse {
+    display: none;
+  }
+}
+
+@media screen {
+  .timeline__seglabel.is-lane {
+    transform: translate(-50%, 60%);
+  }
+}
+
+@media (max-width: 599px) {
+  .timeline__body {
+    --card-pad: var(--space-s);
+  }
+}
