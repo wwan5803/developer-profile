@@ -12,7 +12,7 @@ export const profile: Profile = {
     tagline: 'Connecting complex systems so they run reliably.',
     summary:
       'Senior software engineer with 10+ years building scalable web applications, with deep expertise in React, TypeScript and Node.js and strong full-stack range across Python, APIs, databases and AWS. ' +
-      'Currently with Everest Engineering, embedded at Amber Electric, integrating home batteries, inverters and solar from six manufacturers into one energy platform. ' +
+      'Currently with Everest Engineering, embedded at Amber Electric, integrating home batteries, inverters and solar from many solar and battery manufacturers into one energy platform. ' +
       'Known for RFC-driven technical decisions, mentoring through pairing and review, and AI-assisted engineering harnesses that make a team faster without lowering the bar.',
     availability: 'Open to senior & lead roles · 1-month notice',
     email: 'wesleywang5803@gmail.com',
@@ -53,9 +53,10 @@ export const profile: Profile = {
       context: 'Centr kept a crash-free rate above 99% through a major front-end modernisation.',
     },
     {
-      value: 6,
-      label: 'OEM vendors integrated',
-      context: 'GoodWe, Solax, Sungrow, Deye, HYXI and ESY/Sunhome devices connected to Amber Electric through one set of contracts.',
+      value: 5,
+      suffix: '+',
+      label: 'Solar & battery vendors integrated',
+      context: 'GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome devices connected to Amber Electric through one set of contracts.',
     },
     {
       value: 6,
@@ -76,10 +77,10 @@ export const profile: Profile = {
       summary:
         'Builds the OEM device integrations that let Amber Electric, an Australian energy retailer, onboard, monitor and control customers’ home batteries, inverters and solar across manufacturers with very different APIs.',
       highlights: [
-        'Builds integrations for GoodWe, Solax, Sungrow, Deye, HYXI and ESY/Sunhome devices: registration and onboarding, OAuth, telemetry pollers and normalisers, metadata pollers and controllers.',
+        'Builds integrations for solar and battery vendors including GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome: registration and onboarding, OAuth, telemetry pollers and normalisers, metadata pollers and controllers.',
         'Works to shared, typed OEM contract interfaces so each vendor’s quirks stay inside its adapter and the platform sees one canonical model.',
         'Refactored the live dispatch test runner into a vendor-neutral core with Deye, Sungrow and SAJ adapters, where every write is dry-run, approved, observed and restored.',
-        'Contributes to the OEM playground and the Electron smart-home simulator, so the team can exercise control paths without a battery on the wall.',
+        'Uses the OEM playground and the smart-home simulator to exercise control paths without a battery on the wall.',
         'Built the team’s agentic engineering harness: a developer → tester → reviewer multi-agent loop, 18 house-rule skills and a BA agent grounded in Notion and Linear.',
         'Writes operational errors, i18n and vendor-behaviour notes to a cited standard, so support teams and reviewers can trust what the code claims.',
       ],
@@ -90,14 +91,12 @@ export const profile: Profile = {
         'OAuth 2.0',
         'Jest',
         'Vitest',
-        'Electron',
         'Python',
         'pnpm workspaces',
         'Bruno',
         'Claude Code',
       ],
       caseStudies: ['amber-oem-platform', 'agentic-harness'],
-      placeholder: true,
     },
     {
       id: 'onetwo',
@@ -132,7 +131,6 @@ export const profile: Profile = {
         'DSL',
       ],
       caseStudies: ['conductor-v2'],
-      placeholder: true,
     },
     {
       id: 'centr',
@@ -263,7 +261,7 @@ export const profile: Profile = {
       client: 'Amber Electric (via Everest Engineering)',
       role: 'Senior Software Engineer',
       period: 'Oct 2026 – present',
-      hook: 'Home batteries from six manufacturers, six different APIs, one platform that has to treat them all the same.',
+      hook: 'Home batteries from many manufacturers, each with its own API, and one platform that has to treat them all the same.',
       problem:
         'Amber Electric’s SmartShift optimises when customers’ home batteries charge and discharge. Every manufacturer exposes its devices differently: different auth, units, sign conventions, rate limits and command semantics. Each new vendor risked becoming a bespoke code path that only its author understood.',
       constraints: [
@@ -281,7 +279,7 @@ export const profile: Profile = {
       ],
       diagram: {
         nodes: [
-          { id: 'vendors', label: 'Vendor clouds', sub: 'GoodWe · Solax · Sungrow · Deye · HYXI · ESY', x: 0, y: 3, kind: 'external' },
+          { id: 'vendors', label: 'Vendor clouds', sub: 'GoodWe · Sungrow · Deye · HYXI · ESY', x: 0, y: 3, kind: 'external' },
           { id: 'onboarding', label: 'Onboarding', sub: 'OAuth · registration', x: 3, y: 0, kind: 'service' },
           { id: 'poller', label: 'Telemetry poller', sub: 'raw attributes', x: 3, y: 3, kind: 'service' },
           { id: 'metadata', label: 'Metadata poller', sub: 'firmware · capacity', x: 3, y: 6, kind: 'service' },
@@ -337,14 +335,14 @@ export const profile: Profile = {
         },
       ],
       outcomes: [
-        { value: '6', label: 'OEM vendors on shared contracts' },
+        { value: '5+', label: 'Solar & battery vendors on shared contracts' },
         { value: '3', label: 'Vendor adapters in the vendor-neutral dispatch runner (Deye, Sungrow, SAJ)' },
         { value: '100%', label: 'Live test writes restored and read back' },
         { value: '0', label: 'Hardware needed to exercise a control path in the simulator' },
       ],
       lessons:
         'Integration work is mostly epistemics. The code is easy once you know what the device really does, so the leverage is in tooling that makes vendor behaviour observable and in rules that make every claim traceable.',
-      stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Electron', 'Python', 'pnpm'],
+      stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Python', 'pnpm'],
     },
     {
       id: 'agentic-harness',
@@ -436,7 +434,7 @@ export const profile: Profile = {
       period: 'Sep 2023 – Sep 2026',
       hook: 'Triage automation in a DSL-driven workflow engine cut operational time by 40%.',
       problem:
-        'Operations teams spent significant time on manual triage and repetitive workflow steps. The first version of Conductor could not express the workflows they needed without engineering involvement for each change.',
+        'Operational work depended on manual triage and repetitive workflow steps that spanned the front end, Node.js services and backend systems.',
       constraints: [
         'Workflows span a React front end, Node.js services, a DSL and backend services.',
         'Changes affect live operational work, so regressions are expensive.',
@@ -486,7 +484,7 @@ export const profile: Profile = {
           options: ['Decide in the PR', 'Write an RFC and run a structured discussion first'],
           chosen: 'Write an RFC and run a structured discussion first',
           why: 'Writing options down with maintainability, testing and delivery cost made trade-offs visible and let other teams challenge them early.',
-          tradeoff: 'Slower to start, faster to finish, because fewer decisions were reopened later.',
+          tradeoff: 'More time spent up front before any code was written.',
         },
         {
           question: 'Where should end-to-end confidence come from?',
@@ -502,9 +500,8 @@ export const profile: Profile = {
         { value: 'RFCs', label: 'Used for major technical decisions' },
       ],
       lessons:
-        'The biggest gains came from removing work rather than speeding it up. Writing the decision down first made the build itself the easy part.',
+        'The biggest gains came from removing work rather than speeding it up, and writing decisions down kept the team aligned while doing it.',
       stack: ['React', 'TypeScript', 'Node.js', 'Python', 'PostgreSQL', 'DSL', 'Playwright', 'Cucumber', 'GitLab CI/CD', 'Kubernetes', 'AWS'],
-      placeholder: true,
     },
     {
       id: 'centr-modernisation',
@@ -555,7 +552,7 @@ export const profile: Profile = {
           question: 'How should the codebase move to TypeScript?',
           options: ['Big-bang rewrite', 'Incremental migration alongside feature work'],
           chosen: 'Incremental migration alongside feature work',
-          why: 'The product kept shipping while type safety grew file by file, so the migration never blocked revenue features.',
+          why: 'The product kept shipping while type safety grew file by file alongside feature work.',
           tradeoff: 'Mixed JavaScript and TypeScript for a period, with looser types at the seams.',
         },
         {
@@ -575,7 +572,6 @@ export const profile: Profile = {
       lessons:
         'Modernisation succeeds when it pays for itself along the way. Every structural change shipped next to a feature someone was waiting for.',
       stack: ['React', 'Next.js', 'TypeScript', 'Express', 'LiquidJS', 'Stripe', 'Braze SDK', 'Google Optimize', 'Google Analytics'],
-      placeholder: true,
     },
   ],
 
