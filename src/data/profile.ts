@@ -1,7 +1,6 @@
 // Wesley Wang's CV content. Every section renders from this file.
 // Source of truth: Wesley's CV, plus the Everest Engineering / Amber Electric
-// repos for the current role. Fields marked `placeholder: true` need Wesley
-// to confirm them before launch.
+// repos for the current role.
 import type { Profile } from './types';
 
 export const profile: Profile = {
@@ -9,20 +8,36 @@ export const profile: Profile = {
     name: 'Wesley Wang',
     title: 'Senior / Lead Software Engineer',
     location: 'Melbourne, VIC · Australian PR',
-    tagline: 'Connecting complex systems so they run reliably.',
+    tagline: 'I turn messy real-world systems into one platform you can trust.',
     summary:
-      'Senior software engineer with 10+ years building scalable web applications, with deep expertise in React, TypeScript and Node.js and strong full-stack range across Python, APIs, databases and AWS. ' +
-      'Currently with Everest Engineering, embedded at Amber Electric, integrating home batteries, inverters and solar from many solar and battery manufacturers into one energy platform. ' +
-      'Known for RFC-driven technical decisions, mentoring through pairing and review, and AI-assisted engineering harnesses that make a team faster without lowering the bar.',
-    availability: 'Open to senior & lead roles · 1-month notice',
+      'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
+      'Right now I connect home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I built the AI agent harness the team ships with. ' +
+      'I make decisions in writing, and I grow engineers through pairing and review.',
+    availability: 'Open to senior & lead roles · Available immediately',
+    proof: [
+      {
+        value: '−40%',
+        label: 'operational time from the triage automation I led on Conductor V2',
+        href: '#case-conductor-v2',
+      },
+      {
+        value: '5+',
+        label: 'battery and solar vendors behind one typed contract at Amber Electric',
+        href: '#case-amber-oem-platform',
+      },
+      {
+        value: '18',
+        label: 'house-rule skills taught to the developer, tester and reviewer agents I built',
+        href: '#case-agentic-harness',
+      },
+    ],
     email: 'wesleywang5803@gmail.com',
     links: [
       { label: 'GitHub', href: 'https://github.com/wwan5803', icon: 'github' },
       { label: 'LinkedIn', href: 'https://www.linkedin.com/in/wesleywang', icon: 'linkedin' },
       { label: 'Email', href: 'mailto:wesleywang5803@gmail.com', icon: 'mail' },
-      // The contact section's "Print / save as PDF" button prints this page as a CV.
-      // To ship a designed PDF too, put it in public/ and add:
-      // { label: 'CV (PDF)', href: './Wesley-Wang-CV.pdf', icon: 'pdf' },
+      // The plain CV at /cv/ renders from this file too, and its "Download PDF"
+      // button prints it. The contact section links there.
     ],
   },
 

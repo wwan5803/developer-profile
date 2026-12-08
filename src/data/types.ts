@@ -17,8 +17,17 @@ export interface Identity {
   /** Two or three sentences shown under the hero. */
   summary: string;
   availability: string;
+  /** Three receipts shown under the hero tagline: a number, what it measures, and where the proof lives. */
+  proof?: Proof[];
   links: Link[];
   email: string;
+}
+
+export interface Proof {
+  value: string;
+  label: string;
+  /** In-page link to the evidence, such as #case-amber-oem-platform. */
+  href?: string;
 }
 
 export interface Metric {

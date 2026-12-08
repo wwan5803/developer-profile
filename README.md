@@ -33,7 +33,8 @@ All content lives in one typed file: [`src/data/profile.ts`](src/data/profile.ts
 
 - **Placeholders.** An experience entry, metric or case study marked `placeholder: true` is shown with a visible tag, such as "Dates TBC", "TBC" or "Draft — details TBC". When the details are confirmed, update the entry and delete the flag, and the tag disappears.
 - **Animated numbers.** Metric values such as `40%`, `6` or `99%+` count up when they scroll into view, and always end on the exact text in `profile.ts`.
-- **PDF CV.** The contact section's "Print / save as PDF" button prints the page with a dedicated print stylesheet. The printout is a clean, black-on-white CV that drops the WebGL hero, the navigation and the full case dossiers. To offer a designed PDF as well, put it in `public/` (for example `public/Wesley-Wang-CV.pdf`) and add a link in `profile.ts`. The commented `identity.links` entry shows how.
+- **Plain CV and PDF.** `/cv/` is a single-column, two-page A4 CV built from the same `profile.ts`, with real text and standard headings so applicant tracking systems can parse it. Its "Download PDF" button prints it, and `/cv/?print` opens the print dialog straight away; the hero and the contact section link there. The interactive page keeps its own print stylesheet for anyone who presses Ctrl+P.
+- **Link previews.** `public/og.png` is the 1200×630 card that LinkedIn, Slack and email clients show for a shared link, and `index.html` carries schema.org `Person` data for search. Preview crawlers need an absolute image URL, so build with `SITE_URL=https://your-domain/ npm run build`. Without it the pages keep a relative path, which most crawlers ignore. The card's text is baked into the image, so regenerate it when the hero receipts change.
 - **Text safety.** Section modules escape every profile string, so plain text is all you need. Do not write HTML in `profile.ts`.
 
 ## Architecture

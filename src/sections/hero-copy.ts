@@ -8,23 +8,28 @@ import { esc, html } from '../ui/dom';
  */
 export function mountHeroCopy(root: HTMLElement, p: Profile): void {
   const id = p.identity;
-  const city = id.location.split(',')[0].trim().toUpperCase();
+  // The kicker carries the logistics a recruiter checks first; the header shows the full status.
+  const available = id.availability.split('·').pop()?.trim() ?? '';
   const opt = (cls: string, text: string) => (text ? `<p class="${cls}">${esc(text)}</p>` : '');
+  const proof = (id.proof ?? [])
+    .map((r) => {
+      const body = `<span class="hero__proof-value">${esc(r.value)}</span><span class="hero__proof-label">${esc(r.label)}</span>`;
+      return `<li>${r.href ? `<a class="hero__proof-item" href="${esc(r.href)}">${body}</a>` : `<span class="hero__proof-item">${body}</span>`}</li>`;
+    })
+    .join('');
 
   const copy = html(`
     <div class="hero__copy">
-      <p class="hero__kicker"><span class="hero__live" aria-hidden="true">●</span> LIVE — ${esc(city || 'MELBOURNE')} GRID</p>
+      <p class="hero__kicker"><span class="hero__live" aria-hidden="true">●</span><span>${esc(id.location)}${available ? ` · <strong>${esc(available)}</strong>` : ''}</span></p>
       <h1 class="hero__name" data-scramble>${esc(id.name)}</h1>
       ${opt('hero__title', id.title)}
       ${opt('hero__tagline', id.tagline)}
       ${opt('hero__summary', id.summary)}
-      <ul class="hero__meta" aria-label="Status">
-        ${id.location ? `<li><span class="hero__meta-key">LOC</span> ${esc(id.location)}</li>` : ''}
-        ${id.availability ? `<li><span class="hero__meta-key">STATUS</span> ${esc(id.availability)}</li>` : ''}
-      </ul>
+      ${proof ? `<ul class="hero__proof" aria-label="Highlights">${proof}</ul>` : ''}
       <div class="hero__cta">
-        <a class="btn btn--primary" href="#career" data-magnetic>Explore the system</a>
-        <a class="btn btn--ghost" href="#contact" data-magnetic>Get in touch</a>
+        <a class="btn btn--primary" href="#work" data-magnetic>See how I build</a>
+        <a class="btn btn--ghost hero__play" href="./game/" data-magnetic><span aria-hidden="true">▶</span> Play my career · 90s</a>
+        <a class="btn btn--ghost" href="./cv/" data-magnetic>One-page CV</a>
       </div>
       <p class="hero__hint" aria-hidden="true">Click the grid to send a pulse</p>
     </div>`);

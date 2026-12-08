@@ -40,7 +40,7 @@ export function mount(root: HTMLElement, p: Profile): () => void {
       <header class="section__head" data-reveal>
         <p class="eyebrow"><span>06</span> Contact</p>
         <h2 class="section__title" id="contact-title">Open a channel</h2>
-        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'd like to hear about it.</p>
+        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm available to start immediately, and I'd like to hear about it.</p>
       </header>
 
       <p class="contact__display" data-reveal>Let's build something that <em>stays up.</em></p>
@@ -49,9 +49,9 @@ export function mount(root: HTMLElement, p: Profile): () => void {
 
       <ul class="contact__links" role="list" data-reveal="stagger">
         ${pills}
-        <li><button type="button" class="contact__link btn btn--ghost" data-print data-magnetic>
-          ${icon('pdf', 'contact__icon')}<span>Print / save as PDF</span>
-        </button></li>
+        <li><a class="contact__link btn btn--ghost" href="./cv/?print" data-magnetic>
+          ${icon('pdf', 'contact__icon')}<span>Download CV (PDF)</span>
+        </a></li>
       </ul>
 
       <p class="contact__game" data-reveal><a href="./game/">Short on time? Fly through my career in 90 seconds <span aria-hidden="true">→</span></a></p>
@@ -67,10 +67,6 @@ export function mount(root: HTMLElement, p: Profile): () => void {
 
   const onClick = async (e: MouseEvent) => {
     const target = e.target as Element;
-    if (target.closest('[data-print]')) {
-      window.print();
-      return;
-    }
     const btn = target.closest<HTMLButtonElement>('[data-copy-email]');
     if (!btn) return;
     const address = btn.dataset.copyEmail!;
