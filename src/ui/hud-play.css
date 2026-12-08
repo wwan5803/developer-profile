@@ -1,0 +1,70 @@
+/* HUD "Play" pill linking to the Overdrive game. Kept out of the section nav. */
+.hud__end {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.hud__play {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45em;
+  flex: none;
+  height: 1.9rem;
+  padding: 0 0.8rem 0 0.7rem;
+  border: 1px solid var(--volt-dim);
+  border-radius: var(--radius-pill);
+  background: var(--volt-soft);
+  color: var(--volt);
+  text-decoration: none;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out-quart),
+    color var(--dur-fast) var(--ease-out-quart),
+    box-shadow var(--dur-base) var(--ease-out-quart);
+}
+
+.hud__play svg {
+  flex: none;
+}
+
+@media (hover: hover) {
+  .hud__play:hover {
+    background: var(--volt);
+    color: var(--volt-ink);
+    box-shadow: var(--volt-glow);
+  }
+}
+
+.hud__play:focus-visible {
+  outline: 2px solid var(--volt);
+  outline-offset: 2px;
+}
+
+/* Narrow: icon only, so the bar still fits at 360px. */
+@media (max-width: 759.98px) {
+  .hud__end {
+    gap: var(--space-2xs);
+  }
+  .hud__play {
+    width: 1.9rem;
+    padding: 0;
+    justify-content: center;
+  }
+  .hud__play-label {
+    display: none;
+  }
+}
+
+/* Very narrow: the availability light gives way to the Play pill, and the
+   index links tighten a little, so all six indices stay visible at 360px. */
+@media (max-width: 419.98px) {
+  .hud__status {
+    display: none;
+  }
+  .hud__nav a {
+    min-width: 2.05rem;
+    padding-inline: 0.3rem;
+  }
+}

@@ -1,5 +1,6 @@
 import type { Profile } from '../data/types';
 import { esc, $$ } from './dom';
+import './hud-play.css';
 
 const NAV = [
   ['impact', 'Impact'],
@@ -22,7 +23,13 @@ export function mountHud(root: HTMLElement, p: Profile) {
         <li><a href="#${id}" data-nav="${id}"><span class="hud__idx">0${i + 1}</span>${esc(label)}</a></li>`).join('')}
       </ol>
     </nav>
-    <span class="hud__status"><i aria-hidden="true"></i>${esc(p.identity.availability)}</span>`;
+    <div class="hud__end">
+      <a class="hud__play" href="./game/" aria-label="Play Overdrive: fly through my career in 90 seconds">
+        <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor"/></svg>
+        <span class="hud__play-label">Play</span>
+      </a>
+      <span class="hud__status"><i aria-hidden="true"></i>${esc(p.identity.availability)}</span>
+    </div>`;
 
   const links = $$<HTMLAnchorElement>('[data-nav]', root);
   const io = new IntersectionObserver(

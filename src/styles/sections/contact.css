@@ -115,6 +115,22 @@
   color: var(--ink-dim);
 }
 .contact__footer p { margin: 0; }
+
+.contact__game { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; font-size: var(--step-0, 1rem); }
+.contact__game a {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5em;
+  color: var(--volt);
+  text-decoration: none;
+  border-bottom: 1px solid var(--volt-dim, rgba(198, 255, 61, 0.55));
+  padding-bottom: 0.15em;
+  transition: border-color 0.2s ease;
+}
+.contact__game a span { transition: transform 0.25s ease; }
+.contact__game a:hover { border-bottom-color: var(--volt); }
+.contact__game a:hover span { transform: translateX(4px); }
+.contact__game a:focus-visible { outline: 2px solid var(--volt); outline-offset: 4px; }
 .contact__top { color: var(--ink); text-decoration: none; }
 .contact__top:hover, .contact__top:focus-visible { color: var(--volt); }
 
@@ -138,7 +154,7 @@
 }
 
 @media print {
-  [data-print], .contact__top, .contact__copy-tag, .contact__copy-hint, .contact__status { display: none !important; }
+  .contact__game, [data-print], .contact__top, .contact__copy-tag, .contact__copy-hint, .contact__status { display: none !important; }
   .contact__copy { border: 0; padding: 0; background: none; }
   /* Print the profile URLs; the shared print rules hide .btn::after. */
   .contact__links a[href^='http']::after {

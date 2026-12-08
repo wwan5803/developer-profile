@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en" class="od">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Overdrive | Fly through Wesley Wang's career in 90 seconds</title>
+    <meta name="description" content="Overdrive: a 90-second flight through six worlds, one per stage of Wesley Wang's software engineering career." />
+    <meta name="theme-color" content="#05070d" />
+    <meta property="og:title" content="Overdrive | Wesley Wang's career in 90 seconds" />
+    <meta property="og:description" content="Steer a pulse of energy through six worlds, one per career stage, and collect the stack on the way." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2305070d'/%3E%3Cpath d='M18 4 8 18h7l-2 10 10-14h-7z' fill='%23c6ff3d'/%3E%3C/svg%3E" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" />
+  </head>
+  <body>
+    <canvas class="od-canvas" data-canvas aria-hidden="true"></canvas>
+    <div class="od-vignette" data-vignette aria-hidden="true"></div>
+    <div class="od-flash" data-flash aria-hidden="true"><span>Grid online</span></div>
+    <div class="od-floaters" data-floaters aria-hidden="true"></div>
+
+    <!-- Title: static markup so it paints before any script runs. -->
+    <main class="od-title" data-screen="title" aria-labelledby="od-title-h">
+      <div class="od-title__inner">
+        <p class="od-eyebrow"><span class="od-eyebrow__dot" aria-hidden="true"></span>Wesley Wang · Career run · 6 worlds</p>
+        <h1 class="od-title__h" id="od-title-h">
+          <span class="od-title__word" data-text="OVERDRIVE">OVERDRIVE</span>
+        </h1>
+        <p class="od-title__sub">Fly through Wesley Wang’s career in 90&nbsp;seconds.</p>
+
+        <div class="od-title__launch">
+          <button type="button" class="od-launch" data-launch>
+            <span class="od-launch__label">Launch</span>
+            <span class="od-launch__arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </button>
+          <p class="od-launch__key" aria-hidden="true"><kbd>Enter</kbd> or <kbd>Space</kbd></p>
+        </div>
+
+        <p class="od-title__hint" data-controls-hint>Move your mouse to steer. Arrow keys and WASD work too. You can’t crash, so just fly.</p>
+
+        <div class="od-title__opts">
+          <button type="button" class="od-toggle" data-autopilot aria-pressed="false">
+            <span class="od-toggle__track" aria-hidden="true"><span class="od-toggle__thumb"></span></span>
+            <span class="od-toggle__label" data-autopilot-label>Autopilot</span>
+          </button>
+          <button type="button" class="od-toggle" data-sound aria-pressed="false">
+            <span class="od-toggle__track" aria-hidden="true"><span class="od-toggle__thumb"></span></span>
+            <span class="od-toggle__label">Sound</span>
+          </button>
+          <a class="od-link" href="../">
+            <span aria-hidden="true">←</span> Back to CV
+          </a>
+        </div>
+      </div>
+
+      <ol class="od-route" data-route aria-label="The six worlds"></ol>
+      <p class="od-best" data-best hidden></p>
+      <p class="od-fallback" data-fallback hidden>
+        Your browser can’t start WebGL, so the flight is unavailable here.
+        <a href="../#career">Read the career timeline instead</a>.
+      </p>
+    </main>
+
+    <!-- In-run HUD. -->
+    <header class="od-hud" data-hud hidden tabindex="-1" aria-label="Run status">
+      <div class="od-hud__left">
+        <p class="od-chip" data-stage-chip><span class="od-chip__dot" aria-hidden="true"></span><span data-stage-chip-text>—</span></p>
+        <p class="od-hud__skills"><span class="od-hud__k">Skills</span> <b data-skills>0</b></p>
+      </div>
+      <div class="od-hud__right">
+        <p class="od-stat"><span class="od-hud__k">Uptime</span> <b data-uptime>100.0%</b></p>
+        <p class="od-stat"><span class="od-hud__k">Score</span> <b data-score>0</b><i class="od-combo" data-combo hidden></i></p>
+      </div>
+      <ol class="od-progress" data-progress aria-hidden="true"></ol>
+    </header>
+
+    <nav class="od-ctrl" data-ctrl aria-label="Run controls" hidden>
+      <button type="button" class="od-btn od-btn--icon" data-pause aria-label="Pause (P)">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
+      </button>
+      <button type="button" class="od-btn od-btn--icon" data-sound-hud aria-pressed="false" aria-label="Sound">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="od-snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+      <span class="od-ctrl__sp"></span>
+      <button type="button" class="od-btn" data-skip><span>Skip</span> <span aria-hidden="true">▸▸</span> <kbd aria-hidden="true">N</kbd></button>
+      <button type="button" class="od-btn" data-skip-all><span>Skip to results</span> <kbd aria-hidden="true">Esc</kbd></button>
+    </nav>
+
+    <div class="od-card" data-card aria-hidden="true">
+      <p class="od-card__meta"><span data-card-idx></span><span data-card-year></span></p>
+      <p class="od-card__role"><span data-card-company></span><span class="od-card__sep" aria-hidden="true">/</span><span data-card-title></span></p>
+      <p class="od-card__verb" data-card-verb></p>
+      <p class="od-card__world" data-card-world></p>
+      <p class="od-card__ins" data-card-ins></p>
+    </div>
+
+    <div class="od-toast" data-toast aria-hidden="true"><span class="od-toast__tag">Fact</span><span data-toast-text></span></div>
+
+    <section class="od-results" data-screen="results" aria-labelledby="od-res-h" hidden tabindex="-1"></section>
+
+    <div class="od-pause" data-pause-menu role="dialog" aria-modal="true" aria-labelledby="od-pause-h" hidden>
+      <div class="od-pause__panel">
+        <h2 id="od-pause-h">Paused</h2>
+        <div class="od-pause__actions">
+          <button type="button" class="od-launch od-launch--sm" data-resume>Resume</button>
+          <button type="button" class="od-btn" data-restart>Restart run</button>
+          <button type="button" class="od-btn" data-pause-results>Skip to results</button>
+          <a class="od-btn" href="../">Back to CV</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="od-sr" aria-live="polite" data-live></div>
+    <pre class="od-debug" data-debug hidden aria-hidden="true"></pre>
+
+    <noscript><p class="od-noscript">Overdrive needs JavaScript. <a href="../">Back to the CV</a>.</p></noscript>
+    <script type="module" src="/src/game/main.ts"></script>
+  </body>
+</html>

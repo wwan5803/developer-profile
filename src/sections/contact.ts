@@ -54,6 +54,8 @@ export function mount(root: HTMLElement, p: Profile): () => void {
         </button></li>
       </ul>
 
+      <p class="contact__game" data-reveal><a href="./game/">Short on time? Fly through my career in 90 seconds <span aria-hidden="true">→</span></a></p>
+
       <footer class="contact__footer">
         <p>© ${year} ${esc(name)} · Built with Vite, TypeScript &amp; Three.js · Designed as a live system</p>
         <a class="contact__top" href="#top">Back to top <span aria-hidden="true">↑</span></a>
