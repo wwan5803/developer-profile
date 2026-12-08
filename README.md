@@ -37,6 +37,16 @@ All content lives in one typed file: [`src/data/profile.ts`](src/data/profile.ts
 - **Link previews.** `public/og.png` is the 1200×630 card that LinkedIn, Slack and email clients show for a shared link, and `index.html` carries schema.org `Person` data for search. Preview crawlers need an absolute image URL, so build with `SITE_URL=https://your-domain/ npm run build`. Without it the pages keep a relative path, which most crawlers ignore. The card's text is baked into the image, so regenerate it when the hero receipts change.
 - **Text safety.** Section modules escape every profile string, so plain text is all you need. Do not write HTML in `profile.ts`.
 
+## Deploy
+
+Every push to `main` builds the site and publishes it to GitHub Pages through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Hosting is free and served from GitHub's CDN.
+
+To move to a custom domain:
+
+1. At the domain's DNS provider, add a `CNAME` record for `www` that points to `wwan5803.github.io`, and four `A` records for the apex (`@`): `185.199.108.153`, `185.199.109.153`, `185.199.110.153` and `185.199.111.153`.
+2. In the repository's Settings → Pages, enter the domain and, once the certificate is issued, tick "Enforce HTTPS".
+3. In Settings → Secrets and variables → Actions → Variables, set `SITE_URL` to `https://your-domain/`, then re-run the deploy workflow.
+
 ## Architecture
 
 [`ARCHITECTURE.md`](ARCHITECTURE.md) covers the design tokens, file ownership, module contracts and budgets. In short:
