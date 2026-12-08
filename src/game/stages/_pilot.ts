@@ -137,6 +137,17 @@ export class Pilot {
     return true;
   }
 
+  /**
+   * Read-only view of the goal chosen this frame (after the stage's
+   * autopilot() ran): writes it into `out` and returns true, or returns false
+   * when the stage listed no goal. No allocations.
+   */
+  currentGoal(out: Vector3): boolean {
+    if (!this.has) return false;
+    out.set(this.gx, this.gy, this.gz);
+    return true;
+  }
+
   /** Forget the last choice, e.g. when a stage starts again. */
   reset() {
     this.lastX = this.lastY = 0;

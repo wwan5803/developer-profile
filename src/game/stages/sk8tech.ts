@@ -3,7 +3,10 @@
 // the grid as they approach, a scrolling grid floor carries data packets, and a
 // giant power glyph sits on the horizon. Mechanic: collect glowing component
 // tokens labelled with the role's real stack, strung along sinuous trails. Near
-// the end a few "jQuery spaghetti" tangles teach dodging.
+// the end a few "jQuery spaghetti" tangles teach dodging. The city is
+// decoration, so it is drawn in dim, desaturated tones; only the tokens (volt
+// and flow, with the shared ring and reticle) and the tangles (heat, with
+// hazard tape) are bright.
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -20,11 +23,9 @@ import {
   Quaternion,
   RingGeometry,
   ShaderMaterial,
-  TorusGeometry,
   TorusKnotGeometry,
   Vector3,
   BoxGeometry,
-  type Texture,
 } from 'three';
 import { BOUNDS, DESPAWN_Z, SPAWN_Z, type Stage, type StageContext } from '../contract';
 import meta from './sk8tech.meta';
@@ -36,14 +37,13 @@ import {
   GLSL_OUT,
   HIDDEN,
   makeFogUniforms,
-  makeLabelAtlas,
   rng,
   Sparks,
   syncFog,
   type FogUniforms,
-  type LabelAtlas,
 } from './_shared-a/kit';
 import { Pilot } from './_pilot';
+import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './_shared/interactive';
 
 
 const FALLBACK_STACK = ['AngularJS', 'React', 'Node.js', 'MongoDB'];
@@ -99,9 +99,11 @@ const BUILDING_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uBoot;
 uniform float uFlicker;
-uniform vec3 uCyan;
-uniform vec3 uVolt;
-uniform vec3 uInk;
+uniform float uScan;
+uniform float uBootGlow;
+uniform vec3 uDecA;
+uniform vec3 uDecB;
+uniform vec3 uDecC;
 varying vec3 vLocal;
 varying vec3 vScale;
 varying float vSeed;
@@ -119,7 +121,7 @@ void main() {
   float aa = fwidth(mid) * 1.2 + 0.004;
   float edge = 1.0 - smoothstep(0.03, 0.03 + aa, mid);
   float halo = exp(-mid * 14.0) * 0.2;
-  vec3 tint = vTint < 0.5 ? uCyan : (vTint < 1.5 ? uVolt : uInk);
+  vec3 tint = vTint < 0.5 ? uDecA : (vTint < 1.5 ? uDecB : uDecC);
   vec3 col = vec3(0.004, 0.009, 0.024);
   bool top = d.y <= mn + 1e-4;
 #ifndef LOW
@@ -132,23 +134,23 @@ void main() {
     float h = hash21(cell + vSeed * 37.0);
     float lit = step(0.7, h);
     float blink = 1.0 - uFlicker * step(0.995, hash11(floor(uTime * 3.0) + h * 91.0));
-    col += mix(tint, uInk, 0.25) * win * lit * (0.05 + 0.14 * fract(h * 13.0)) * blink;
+    col += mix(tint, uDecC, 0.4) * win * lit * (0.04 + 0.08 * fract(h * 13.0)) * blink;
   }
   // A slow scan band climbs each tower.
   float sweep = pow(max(0.0, sin(vWorldY * 0.35 - uTime * 2.2 + vSeed * 6.283)), 30.0);
-  col += tint * sweep * 0.22;
+  col += tint * sweep * 0.15;
 #endif
-  // Static CRT scanlines.
-  col *= 0.82 + 0.18 * sin(gl_FragCoord.y * 1.7);
+  // CRT scanlines (off in comfort mode: a fine screen-space pattern shimmers in motion).
+  col *= 1.0 - uScan * (0.09 - 0.09 * sin(gl_FragCoord.y * 1.7));
   float drop = uFlicker * step(0.988, hash11(floor(uTime * 16.0) + vSeed * 97.0));
-  float topBoost = top ? 1.35 : 1.0;
-  col += tint * (edge * 0.8 * topBoost + halo) * (1.0 - 0.75 * drop);
-  // Boot wave: the city is revealed from the player outwards, with a bright front.
+  float topBoost = top ? 1.25 : 1.0;
+  col += tint * (edge * 0.6 * topBoost + halo * 0.8) * (1.0 - 0.75 * drop);
+  // Boot wave: the city is revealed from the player outwards behind a soft front.
   float front = uBoot * 175.0;
   float dist = -vZ;
-  float rv = smoothstep(front, front - 10.0, dist);
+  float rv = smoothstep(front, front - 18.0, dist);
   col *= rv;
-  col += uVolt * (edge + halo) * exp(-abs(dist - front) * 0.22) * (1.0 - uBoot) * 1.5;
+  col += uDecA * (edge + halo) * exp(-abs(dist - front) * 0.12) * (1.0 - uBoot) * uBootGlow;
   col = mix(col, uFogColor, fogAmount());
   gl_FragColor = vec4(col, 1.0);
   ${GLSL_OUT}
@@ -169,8 +171,11 @@ const FLOOR_FRAG = /* glsl */ `
 uniform float uTravel;
 uniform float uTime;
 uniform float uBoot;
+uniform float uBootGlow;
+uniform float uPacket;
 uniform vec3 uCyan;
-uniform vec3 uVolt;
+uniform vec3 uDecA;
+uniform vec3 uDecC;
 varying vec3 vWorld;
 ${GLSL_FOG_FRAG}
 ${GLSL_HASH}
@@ -188,20 +193,20 @@ void main() {
   vec3 col = vec3(0.003, 0.006, 0.016);
   // Fake reflection: a soft sheen that brightens towards the horizon.
   col += uCyan * 0.03 * smoothstep(20.0, 95.0, depth);
-  col += uCyan * minor * 0.16;
-  col += mix(uCyan, uVolt, 0.35) * major * 0.35;
-  // Volt rails along the corridor edges.
+  col += uDecA * minor * 0.16;
+  col += uDecA * major * 0.3;
+  // Dim rails along the corridor edges.
   float rail = exp(-abs(abs(x) - 4.7) * (6.0 - depth * 0.04));
-  col += uVolt * rail * 0.7;
-  // Data packets racing along the major lines.
+  col += uDecC * rail * 0.32;
+  // Data packets drifting along the major lines.
   float lane = floor(x / 8.0 + 0.5);
-  float pk = fract(z * 0.03 - uTime * 0.55 + hash11(lane + 3.0) * 7.0);
-  col += mix(uVolt, uCyan, step(0.5, hash11(lane))) * majX * smoothstep(0.9, 1.0, pk) * 2.2;
-  // Boot reveal: a wavefront sweeps out from the player.
+  float pk = fract(z * 0.03 - uTime * 0.55 * uPacket + hash11(lane + 3.0) * 7.0);
+  col += uDecA * majX * smoothstep(0.9, 1.0, pk) * 0.9;
+  // Boot reveal: a soft wavefront sweeps out from the player.
   float front = uBoot * 175.0;
   float dist = -vWorld.z;
-  col *= smoothstep(front, front - 12.0, dist);
-  col += uVolt * (major + 0.15) * exp(-abs(dist - front) * 0.18) * (1.0 - uBoot) * 2.0;
+  col *= smoothstep(front, front - 18.0, dist);
+  col += uDecA * (major + 0.15) * exp(-abs(dist - front) * 0.12) * (1.0 - uBoot) * uBootGlow;
   col = mix(col, uFogColor, fogAmount());
   gl_FragColor = vec4(col, 1.0);
   ${GLSL_OUT}
@@ -213,7 +218,8 @@ uniform float uBoot;
 uniform float uFlicker;
 uniform float uHorizon;
 uniform vec3 uCyan;
-uniform vec3 uVolt;
+uniform vec3 uDecA;
+uniform vec3 uDecB;
 varying vec3 vWorld;
 ${GLSL_HASH}
 float sdSeg(vec2 p, vec2 a, vec2 b) {
@@ -227,7 +233,7 @@ void main() {
   vec3 col = vec3(0.0);
   // Horizon glow.
   col += uCyan * exp(-max(above, 0.0) * 0.12) * 0.1;
-  col += mix(uCyan, uVolt, 0.4) * exp(-abs(above) * 0.9) * 0.1;
+  col += uDecA * exp(-abs(above) * 0.9) * 0.1;
   // A giant power glyph rising from the horizon: the machine booting.
   vec2 c = vec2(0.0, uHorizon + 9.0);
   vec2 q = p - c;
@@ -246,9 +252,9 @@ void main() {
     float k = (4.0 - q.y) / (R + 4.0);
     slit = step(k * 0.55, fract(q.y * 0.16 + uTime * 0.35 * (1.0 - uFlicker * 0.0)));
   }
-  vec3 gcol = mix(uCyan, uVolt, smoothstep(-R, R, q.y));
-  float pulse = 0.85 + 0.15 * sin(uTime * 2.0);
-  col += gcol * (stroke * 0.9 + glow * 0.3) * slit * pulse * 0.4;
+  vec3 gcol = mix(uDecA, uDecB, smoothstep(-R, R, q.y));
+  float pulse = 0.92 + 0.08 * sin(uTime * 1.2);
+  col += gcol * (stroke * 0.9 + glow * 0.3) * slit * pulse * 0.45;
   // Pixel stars.
   vec2 cell = floor(p / 5.0);
   float h = hash21(cell);
@@ -279,15 +285,15 @@ void main() {
 }`;
 
 const STREAK_FRAG = /* glsl */ `
-uniform vec3 uCyan;
-uniform vec3 uVolt;
+uniform vec3 uDecA;
+uniform vec3 uDecC;
 uniform float uBoot;
 varying float vV;
 varying float vTint;
 ${GLSL_FOG_FRAG}
 void main() {
   float a = (1.0 - vV) * (1.0 - vV);
-  vec3 col = mix(uCyan, uVolt, step(0.75, vTint)) * a * 0.7 * uBoot;
+  vec3 col = mix(uDecA, uDecC, step(0.75, vTint)) * a * 0.45 * uBoot;
   col *= 1.0 - fogAmount();
   gl_FragColor = vec4(col, 1.0);
   ${GLSL_OUT}
@@ -321,9 +327,9 @@ ${GLSL_FOG_FRAG}
 void main() {
   float ndv = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
   float rim = 1.0 - ndv;
-  vec3 col = mix(mix(vCol, vec3(1.0), 0.55) * 0.95, vCol * 1.5, smoothstep(0.1, 0.85, rim));
+  vec3 col = mix(mix(vCol, vec3(1.0), 0.2) * 0.95, vCol * 1.4, smoothstep(0.1, 0.85, rim));
   // Circuit bands sliding over the surface.
-  float band = smoothstep(0.85, 1.0, sin(vY * 26.0 - uTime * 5.0));
+  float band = smoothstep(0.85, 1.0, sin(vY * 26.0 - uTime * 2.5));
   col += vCol * band * 0.6 * ndv;
   col = mix(col, uFogColor, fogAmount());
   gl_FragColor = vec4(col, 1.0);
@@ -357,16 +363,6 @@ void main() {
   ${GLSL_OUT}
 }`;
 
-const RING_FRAG = /* glsl */ `
-uniform float uAlpha;
-varying vec3 vCol;
-varying vec2 vUv;
-${GLSL_FOG_FRAG}
-void main() {
-  gl_FragColor = vec4(vCol * 1.4 * uAlpha * (1.0 - fogAmount()), 1.0);
-  ${GLSL_OUT}
-}`;
-
 const SHOCK_FRAG = /* glsl */ `
 varying vec3 vCol;
 varying vec2 vUv;
@@ -375,35 +371,7 @@ ${GLSL_FOG_FRAG}
 void main() {
   float k = clamp((vInstScale - 0.4) / 1.4, 0.0, 1.0);
   float a = (1.0 - k) * (1.0 - k);
-  gl_FragColor = vec4(vCol * 1.6 * a * (1.0 - fogAmount()), 1.0);
-  ${GLSL_OUT}
-}`;
-
-const LABEL_VERT = /* glsl */ `
-attribute vec3 aCol;
-attribute vec4 aRect;
-varying vec3 vCol;
-varying vec2 vUv;
-${GLSL_FOG_VERT}
-void main() {
-  vec4 mv = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vCol = aCol;
-  vUv = mix(aRect.xy, aRect.zw, uv);
-  vFogDepth = -mv.z;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const LABEL_FRAG = /* glsl */ `
-uniform sampler2D uMap;
-varying vec3 vCol;
-varying vec2 vUv;
-${GLSL_FOG_FRAG}
-void main() {
-  vec4 t = texture2D(uMap, vUv);
-  float f = 1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.62, vFogDepth);
-  vec3 col = mix(vCol, vec3(1.0), 0.35 * t.r) * t.rgb;
-  gl_FragColor = vec4(col, t.a * f);
-  if (gl_FragColor.a < 0.01) discard;
+  gl_FragColor = vec4(vCol * 0.7 * a * (1.0 - fogAmount()), 1.0);
   ${GLSL_OUT}
 }`;
 
@@ -431,8 +399,8 @@ varying vec3 vV;
 ${GLSL_FOG_FRAG}
 void main() {
   float ndv = clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0);
-  float stripe = smoothstep(0.4, 0.6, fract(vUv.x * 18.0 - uTime * 1.6));
-  vec3 hot = mix(uHeat, vec3(1.0, 0.86, 0.4), 0.55);
+  float stripe = smoothstep(0.4, 0.6, fract(vUv.x * 18.0 - uTime * 0.5));
+  vec3 hot = mix(uHeat, vec3(1.0, 0.3, 0.2), 0.4);
   vec3 col = mix(uHeat * 0.45, hot * 1.5, stripe) * (0.45 + 0.75 * ndv);
   col += uHeat * (1.0 - ndv) * (1.0 - ndv) * 1.2;
   col = mix(col, uFogColor, fogAmount());
@@ -459,14 +427,14 @@ let nextSpawn = 0;
 let labels: string[] = [];
 let stackCount = 0;
 let labelCursor = 0;
-let atlas: LabelAtlas | null = null;
+let calm = true;
 let facts: string[] = [];
 let factsDone = 0;
 
 let orbs: InstancedMesh | null = null;
-let rings: InstancedMesh | null = null;
 let halos: InstancedMesh | null = null;
-let tags: InstancedMesh | null = null;
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
 let knots: InstancedMesh | null = null;
 let shocks: InstancedMesh | null = null;
 let sparks: Sparks | null = null;
@@ -478,6 +446,8 @@ const tokZ = new Float32Array(MAX_TOK);
 const tokPh = new Float32Array(MAX_TOK);
 const tokLabel = new Int16Array(MAX_TOK);
 const tokLive = new Uint8Array(MAX_TOK);
+/** Drawn y (with bob) this frame, for target(). */
+const tokDY = new Float32Array(MAX_TOK);
 const hazX = new Float32Array(MAX_HAZ);
 const hazY = new Float32Array(MAX_HAZ);
 const hazZ = new Float32Array(MAX_HAZ);
@@ -574,7 +544,7 @@ function buildSchedule(r: () => number): Spawn[] {
 }
 
 function spawnToken(x: number, y: number, z: number): void {
-  if (!ctx || !orbs || !tags) return;
+  if (!ctx || !orbs) return;
   for (let i = 0; i < MAX_TOK; i++) {
     if (tokLive[i]) continue;
     tokLive[i] = 1;
@@ -590,16 +560,9 @@ function spawnToken(x: number, y: number, z: number): void {
     const orbCol = orbs.geometry.getAttribute('aCol') as InstancedBufferAttribute;
     orbCol.setXYZ(i, _c.r, _c.g, _c.b);
     orbCol.needsUpdate = true;
-    const tagCol = tags.geometry.getAttribute('aCol') as InstancedBufferAttribute;
-    tagCol.setXYZ(i, _c.r, _c.g, _c.b);
-    tagCol.needsUpdate = true;
     const haloCol = (halos as InstancedMesh).geometry.getAttribute('aCol') as InstancedBufferAttribute;
     haloCol.setXYZ(i, _c.r * 0.8, _c.g * 0.8, _c.b * 0.8);
     haloCol.needsUpdate = true;
-    const rect = tags.geometry.getAttribute('aRect') as InstancedBufferAttribute;
-    const a = atlas as LabelAtlas;
-    rect.setXYZW(i, a.rects[li * 4], a.rects[li * 4 + 1], a.rects[li * 4 + 2], a.rects[li * 4 + 3]);
-    rect.needsUpdate = true;
     return;
   }
 }
@@ -633,6 +596,7 @@ const stage: Stage = {
     ctx = c;
     const q = c.quality === 'low' ? 0.4 : c.quality === 'medium' ? 0.7 : 1;
     const low = c.quality === 'low';
+    calm = c.comfort !== false || c.reduced;
     const r = rng(2015);
     travel = 0;
     labelCursor = 0;
@@ -646,8 +610,8 @@ const stage: Stage = {
     const stack = c.role.stack.length ? c.role.stack : FALLBACK_STACK;
     stackCount = stack.length;
     labels = [...stack, HAZARD_LABEL];
-    atlas = makeLabelAtlas(labels, { pill: true, px: 44 });
-    bin.add(atlas.texture);
+    pills = bin.add(new LabelPills(labels.map((text, i) => ({ text, tone: i === stack.length ? 'bad' : 'good' })), c.renderer, c.palette, 4));
+    markers = bin.add(new Markers(MAX_TOK + MAX_HAZ * 2, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm));
     const hl = c.role.highlights;
     facts = [hl[0], hl[2] ?? hl[1]].filter((x): x is string => !!x);
 
@@ -657,7 +621,14 @@ const stage: Stage = {
       uTime: u(0),
       uTravel: u(0),
       uBoot: u(c.reduced ? 0.3 : 0),
-      uFlicker: u(c.reduced ? 0 : 1),
+      uFlicker: u(calm ? 0 : 1),
+      uScan: u(calm ? 0 : 1),
+      uBootGlow: u(calm ? 0.35 : 1.1),
+      uPacket: u(calm ? 0.35 : 1),
+      // Decoration tones: the city never uses the bright interactive colours.
+      uDecA: u(new Color(decor(c.palette.flow, 0.45, 0.8))),
+      uDecB: u(new Color(decor(c.palette.volt, 0.8, 0.5))),
+      uDecC: u(new Color(decor(c.palette.ink, 0.3, 0.55))),
       uFloorY: u(FLOOR_Y),
       uHorizon: u(FLOOR_Y),
       uCyan: u(new Color(c.palette.flow)),
@@ -746,13 +717,14 @@ const stage: Stage = {
     );
     sGeo.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1]), 2));
     sGeo.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]);
-    const sCount = Math.round(90 * q);
+    // Few, dim streaks in comfort mode: dense near-field streaks drive vection.
+    const sCount = Math.round(90 * q * (calm ? 0.35 : 1));
     const sA = new Float32Array(sCount * 4);
     const sB = new Float32Array(sCount * 2);
     for (let i = 0; i < sCount; i++) {
       const side = r() < 0.5 ? -1 : 1;
       const high = r() < 0.3;
-      sA[i * 4] = high ? (r() * 2 - 1) * 9 : side * (4.9 + r() * 4.5);
+      sA[i * 4] = high ? (r() * 2 - 1) * 9 : side * ((calm ? 7 : 4.9) + r() * 4.5);
       sA[i * 4 + 1] = high ? 3.4 + r() * 4 : FLOOR_Y + 0.15 + r() * 6;
       sA[i * 4 + 2] = Z_MIN + r() * SPAN;
       sA[i * 4 + 3] = 3 + r() * 9;
@@ -780,24 +752,6 @@ const stage: Stage = {
     oGeo.setAttribute('aCol', new InstancedBufferAttribute(new Float32Array(MAX_TOK * 3), 3));
     orbs = new InstancedMesh(oGeo, material({ uniforms: U, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK);
 
-    const rGeo = bin.add(new TorusGeometry(0.62, 0.026, 6, 48));
-    const rCol = new Float32Array(MAX_TOK * 3);
-    _c.setHex(c.palette.volt);
-    for (let i = 0; i < MAX_TOK; i++) rCol.set([_c.r, _c.g, _c.b], i * 3);
-    rGeo.setAttribute('aCol', new InstancedBufferAttribute(rCol, 3));
-    rings = new InstancedMesh(
-      rGeo,
-      material({
-        uniforms: { ...U, uAlpha: u(0.9) },
-        vertexShader: ADD_VERT,
-        fragmentShader: RING_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-      MAX_TOK,
-    );
-
     const hGeo = bin.add(new PlaneGeometry(1, 1));
     const hCol = new Float32Array((MAX_TOK + MAX_HAZ) * 3);
     _c.setHex(c.palette.heat);
@@ -815,29 +769,6 @@ const stage: Stage = {
       }),
       MAX_TOK + MAX_HAZ,
     );
-
-    const tGeo = bin.add(new PlaneGeometry(1, 1));
-    const tCol = new Float32Array((MAX_TOK + MAX_HAZ) * 3);
-    const tRect = new Float32Array((MAX_TOK + MAX_HAZ) * 4);
-    const hi = labels.length - 1;
-    for (let i = 0; i < MAX_HAZ; i++) {
-      tCol.set([_c.r, _c.g, _c.b], (MAX_TOK + i) * 3);
-      tRect.set(atlas.rects.subarray(hi * 4, hi * 4 + 4), (MAX_TOK + i) * 4);
-    }
-    tGeo.setAttribute('aCol', new InstancedBufferAttribute(tCol, 3));
-    tGeo.setAttribute('aRect', new InstancedBufferAttribute(tRect, 4));
-    tags = new InstancedMesh(
-      tGeo,
-      material({
-        uniforms: { ...U, uMap: u<Texture>(atlas.texture) },
-        vertexShader: LABEL_VERT,
-        fragmentShader: LABEL_FRAG,
-        transparent: true,
-        depthWrite: false,
-      }),
-      MAX_TOK + MAX_HAZ,
-    );
-    tags.renderOrder = 2;
 
     const kGeo = bin.add(new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5));
     knots = new InstancedMesh(
@@ -867,17 +798,17 @@ const stage: Stage = {
     // Pop particles.
     sparks = bin.add(new Sparks(low ? 140 : 320, c.renderer.getPixelRatio()));
 
-    for (const m of [orbs, rings, halos, tags, knots, shocks]) {
+    for (const m of [orbs, halos, knots, shocks]) {
       for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDDEN);
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;
     }
-    c.root.add(sky, floor, city, streaks, orbs, rings, halos, knots, tags, shocks, sparks.points);
+    c.root.add(sky, floor, city, streaks, orbs, halos, knots, shocks, sparks.points, markers.mesh, pills.mesh);
     schedule = buildSchedule(r);
   },
 
   update(t, dt, p) {
-    if (!ctx || !U || !orbs || !rings || !halos || !tags || !knots || !shocks || !sparks) return;
+    if (!ctx || !U || !orbs || !halos || !knots || !shocks || !sparks || !markers || !pills) return;
     const c = ctx;
     const move = c.speed * dt;
     travel += move;
@@ -905,22 +836,23 @@ const stage: Stage = {
     const pp = c.player.pos;
     const pr = c.player.radius;
     const bob = c.reduced ? 0 : 1;
+    markers.begin(pp);
+    pills.begin();
 
     // Tokens.
     for (let i = 0; i < MAX_TOK; i++) {
       if (!tokLive[i]) continue;
       tokZ[i] += move;
       let x = tokX[i];
-      let y = tokY[i] + Math.sin(t * 2.4 + tokPh[i]) * 0.12 * bob;
+      let y = tokY[i] + goodBob(t, tokPh[i], calm) * bob;
       const z = tokZ[i];
       if (z > DESPAWN_Z) {
         tokLive[i] = 0;
         orbs.setMatrixAt(i, HIDDEN);
-        rings.setMatrixAt(i, HIDDEN);
         halos.setMatrixAt(i, HIDDEN);
-        tags.setMatrixAt(i, HIDDEN);
         continue;
       }
+      let pulled = false;
       if (z > -3 && z < 3) {
         // A gentle magnet makes sweeping feel generous.
         const dx = pp.x - x;
@@ -933,18 +865,18 @@ const stage: Stage = {
           tokY[i] += dy * k;
           x = tokX[i];
           y = tokY[i];
+          pulled = true;
         }
         const rr = pr + TOKEN_R + 0.35;
         if (d2 < rr * rr) {
           tokLive[i] = 0;
           c.emit({ type: 'collect', label: labels[tokLabel[i]], points: 10 });
           const hex = tokLabel[i] % 2 === 0 ? c.palette.volt : c.palette.flow;
-          sparks.burst(x, y, z, hex, 26, 6);
-          shock(x, y, z);
+          sparks.burst(x, y, z, hex, calm ? 16 : 26, calm ? 4 : 6);
+          // The expanding ring sits right at the camera, so comfort mode skips it.
+          if (!calm) shock(x, y, z);
           orbs.setMatrixAt(i, HIDDEN);
-          rings.setMatrixAt(i, HIDDEN);
           halos.setMatrixAt(i, HIDDEN);
-          tags.setMatrixAt(i, HIDDEN);
           continue;
         }
       }
@@ -955,37 +887,30 @@ const stage: Stage = {
       _s.setScalar(grow);
       _m.compose(_p, _q, _s);
       orbs.setMatrixAt(i, _m);
-      _s.setScalar(grow * 2.6);
+      _s.setScalar(grow * 2.2);
       _m.compose(_p, _q, _s);
       halos.setMatrixAt(i, _m);
-      _e.set(1.1 + Math.sin(t + tokPh[i]) * 0.4, t * 1.8 + tokPh[i], 0.3);
-      _q.setFromEuler(_e);
-      _s.setScalar(grow);
-      _m.compose(_p, _q, _s);
-      rings.setMatrixAt(i, _m);
+      // Shared good signature: ring, reticle, tether while magnetised, label above.
+      tokDY[i] = y;
       const li = tokLabel[i];
-      const a = (atlas as LabelAtlas).aspects[li];
-      _q.identity();
-      _p.set(x, y + 0.82, z);
-      _s.set(0.4 * a * grow, 0.4 * grow, 1);
-      _m.compose(_p, _q, _s);
-      tags.setMatrixAt(i, _m);
+      markers.good(x, y, z, TOKEN_R * Math.max(grow, 0.01), li % 2 === 0 ? GOOD : GOOD_ALT, Math.min(1, grow * 1.5), tokPh[i]);
+      if (pulled) markers.tether(x, y, z, li % 2 === 0 ? GOOD : GOOD_ALT);
+      pills.add(li, x, y + TOKEN_R * 1.9, z, 0.36);
     }
 
     // Hazards.
-    const ha = (atlas as LabelAtlas).aspects[labels.length - 1];
+    const sway = calm ? 0.15 : 0.25;
     for (let i = 0; i < MAX_HAZ; i++) {
       if (!hazLive[i]) continue;
       hazZ[i] += move;
-      const x = hazX[i] + Math.sin(t * 1.3 + i) * 0.25 * bob;
-      const y = hazY[i] + Math.cos(t * 1.1 + i * 2) * 0.2 * bob;
+      const x = hazX[i] + Math.sin(t * 1.3 + i) * sway * bob;
+      const y = hazY[i] + Math.cos(t * 1.1 + i * 2) * sway * 0.8 * bob;
       const z = hazZ[i];
       const hIdx = MAX_TOK + i;
       if (z > DESPAWN_Z) {
         hazLive[i] = 0;
         knots.setMatrixAt(i, HIDDEN);
         halos.setMatrixAt(hIdx, HIDDEN);
-        tags.setMatrixAt(hIdx, HIDDEN);
         continue;
       }
       if (z > -3 && z < 3) {
@@ -999,24 +924,22 @@ const stage: Stage = {
           sparks.burst(x, y, z, c.palette.heat, 40, 7);
           knots.setMatrixAt(i, HIDDEN);
           halos.setMatrixAt(hIdx, HIDDEN);
-          tags.setMatrixAt(hIdx, HIDDEN);
           continue;
         }
       }
       _p.set(x, y, z);
       _e.set(t * 0.9 + i, t * 1.3, t * 0.5);
       _q.setFromEuler(_e);
-      _s.setScalar(1 + Math.sin(t * 6 + i) * 0.05 * bob);
+      _s.setScalar(1 + Math.sin(t * 3 + i) * 0.04 * bob);
       _m.compose(_p, _q, _s);
       knots.setMatrixAt(i, _m);
       _q.identity();
-      _s.setScalar(4.2);
+      _s.setScalar(3.4);
       _m.compose(_p, _q, _s);
       halos.setMatrixAt(hIdx, _m);
-      _p.set(x, y + 1.15, z);
-      _s.set(0.42 * ha, 0.42, 1);
-      _m.compose(_p, _q, _s);
-      tags.setMatrixAt(hIdx, _m);
+      // Shared bad signature: hazard tape and chevrons, label above.
+      markers.hazard(x, y, z, HAZ_R * 0.9, 1, i);
+      pills.add(labels.length - 1, x, y + HAZ_R * 1.55, z, 0.38);
     }
 
     // Shock rings.
@@ -1036,14 +959,15 @@ const stage: Stage = {
     }
 
     sparks.update(dt, move);
+    markers.end(t);
+    pills.end(c.camera);
 
     orbs.instanceMatrix.needsUpdate = true;
-    rings.instanceMatrix.needsUpdate = true;
     halos.instanceMatrix.needsUpdate = true;
-    tags.instanceMatrix.needsUpdate = true;
     knots.instanceMatrix.needsUpdate = true;
     shocks.instanceMatrix.needsUpdate = true;
   },
+
 
   autopilot(out) {
     if (!ctx) return false;
@@ -1059,9 +983,10 @@ const stage: Stage = {
       for (const o of [...ctx.root.children]) o.removeFromParent();
     }
     bin.dispose();
-    orbs = rings = halos = tags = knots = shocks = null;
+    orbs = halos = knots = shocks = null;
     sparks = null;
-    atlas = null;
+    markers = null;
+    pills = null;
     U = null;
     ctx = null;
   },

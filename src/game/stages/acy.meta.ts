@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Ride the green, dodge the red',
   duration: 14,
   fog: { color: 0x020604, near: 16, far: 94 },
+  legend: { good: 'Green lanes', bad: 'Red candles' },
 };
 
 export default meta;

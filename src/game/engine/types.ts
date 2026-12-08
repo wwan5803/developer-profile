@@ -34,5 +34,7 @@ export interface UiHooks {
   hit(label: string | undefined, sx: number, sy: number): void;
   fact(text: string): void;
   finale(): void;
+  /** Where the horizon sits on screen (0 = top, 1 = bottom), for the HUD's fixed horizon ticks. */
+  horizon(y: number): void;
   results(s: RunSummary): void;
 }

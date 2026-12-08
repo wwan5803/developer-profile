@@ -5,9 +5,14 @@
 // amber-oem-platform case study) send up energy streams to fly through, and
 // vendor quirks glitch in the way. In the last three seconds every collected
 // spark streams into the hub and the grid comes online in a volt shockwave.
+// The grid is decoration (muted nodes and packets); vendor streams carry the
+// shared gate ring and reticle, quirks carry hazard tape. In comfort mode the
+// floor never ripples, nothing flashes on collect, and the finale fades in
+// gently without a shockwave or a white-out.
 import {
   AdditiveBlending,
   BoxGeometry,
+  NormalBlending,
   Euler,
   Group,
   InstancedBufferAttribute,
@@ -43,6 +48,7 @@ import {
   type U,
 } from './_shared-c/kit';
 import { Pilot } from './_pilot';
+import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
 const GROUND = -3.9;
 const LOOP = 140;
@@ -106,11 +112,17 @@ uniform vec3 uInk;
 uniform float uFade;
 uniform float uDive;
 uniform float uReduced;
+/** 1 in comfort mode: a still floor, no flashes, a soft finale. */
+uniform float uCalm;
+/** Decoration tones (see _shared/interactive.ts): muted volt and flow. */
+uniform vec3 uDecVolt;
+uniform vec3 uDecFlow;
 ${GLSL_UTIL}
+${GLSL_DECOR}
 const vec3 WIRE = vec3(0.30, 0.42, 1.0);
 
 float terrain(vec2 p) {
-  float t = uTime;
+  float t = uTime * (1.0 - uCalm);
   float h = sin(p.x * 0.17 + t * 0.13) * 0.35
           + sin(p.y * 0.21 - t * 0.09 + p.x * 0.06) * 0.3
           + sin((p.x + p.y) * 0.47 + t * 0.27) * 0.08;
@@ -167,19 +179,20 @@ void main() {
   float z = wrapZ(position.z, position.z, wz);
   vec2 g = vec2(position.x, wz);
   float e = energy(g);
-  vec3 p = vec3(position.x, groundY(g) + e * 0.25, z);
+  vec3 p = vec3(position.x, groundY(g) + e * 0.25 * (1.0 - uCalm), z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
 
   float d0 = length(g);
   float on = step(d0, uPower);
   float fw = (uPower - d0) * 0.25;
-  float flash = exp(-fw * fw) * step(d0, uPower) * (1.0 - step(250.0, uPower));
+  float flash = exp(-fw * fw) * step(d0, uPower) * (1.0 - step(250.0, uPower)) * (1.0 - uCalm * 0.7);
 
   float rate = 0.6 + fract(aData.x * 13.7) * 2.2;
   float tw = 0.6 + 0.4 * sin(uTime * rate + aData.x * 6.2831);
-  vColor = aData.z > 1.5 ? uFlow : aData.z > 0.5 ? uVolt : vec3(0.62, 0.72, 1.0);
-  vColor = mix(vColor, uVolt, clamp(e * 0.7, 0.0, 1.0));
+  // Decoration: device nodes are muted so they never read as pickups.
+  vColor = aData.z > 1.5 ? uDecFlow : aData.z > 0.5 ? uDecVolt : vec3(0.45, 0.52, 0.75);
+  vColor = mix(vColor, uDecVolt, clamp(e * 0.7, 0.0, 1.0));
   vHot = clamp(e + flash, 0.0, 1.5);
   float fog = 1.0 - fogAmt(-mv.z, uFog);
   vAlpha = on * (tw * 0.7 + e * 1.2 + flash * 1.6) * fog * uFade;
@@ -228,7 +241,7 @@ void main() {
   float z = wrapZ(position.z, aEdge.w, wz);
   vec2 g = vec2(position.x, wz);
   float e = energy(g);
-  vec3 p = vec3(position.x, groundY(g) + e * 0.25, z);
+  vec3 p = vec3(position.x, groundY(g) + e * 0.25 * (1.0 - uCalm), z);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
   vProg = aProg;
@@ -248,12 +261,12 @@ varying float vGlow;
 varying float vFog;
 void main() {
   if (vFog < 0.002) discard;
-  vec3 pc = vEdge.z > 1.5 ? uInk : vEdge.z > 0.5 ? uFlow : uVolt;
-  float head = fract(uTime * vEdge.y * (1.0 + uRush * 3.0) + vEdge.x) * 2.6 - 0.8;
+  vec3 pc = vEdge.z > 1.5 ? uInk * 0.6 : vEdge.z > 0.5 ? uDecFlow : uDecVolt;
+  float head = fract(uTime * vEdge.y * (1.0 + uRush * mix(3.0, 1.0, uCalm)) + vEdge.x) * 2.6 - 0.8;
   float d = vProg - head;
-  float packet = exp(-d * d * 140.0) * 2.2;
+  float packet = exp(-d * d * 140.0) * 1.6;
   float tail = d < 0.0 ? exp(d * 8.0) * 0.35 : 0.0;
-  vec3 c = WIRE * (0.09 + vGlow * 0.3) + pc * (packet + tail) * (0.8 + uRush) + uVolt * vGlow * 0.25;
+  vec3 c = WIRE * (0.09 + vGlow * 0.3) + pc * (packet + tail) * (0.8 + uRush * (1.0 - uCalm * 0.6)) + uDecVolt * vGlow * 0.25;
   gl_FragColor = vec4(c * vFog, 1.0);
   ${GLSL_OUT}
 }
@@ -337,7 +350,7 @@ void main() {
     vec2 w = fract(L / vec2(0.55, 0.5));
     float win = step(0.3, w.x) * step(w.x, 0.7) * step(0.35, w.y) * step(w.y, 0.7) * step(0.5, abs(vN.z) + abs(vN.x));
     float lit = step(0.55, hash21(floor(L / vec2(0.55, 0.5)) + vKind.z * 17.0));
-    c += mix(uVolt, uInk, 0.6) * win * lit * 0.35;
+    c += decor(uInk, 0.3, 0.6) * win * lit * 0.3;
   } else if (kind < 1.5) {
     // Solar panel: blue cells with cyan grid lines and a moving glint.
     vec2 cell = abs(fract(L / vec2(0.2, 0.17)) - 0.5);
@@ -349,14 +362,14 @@ void main() {
     c += uFlow * edge * 0.9;
   } else {
     // Home battery: charge bars that fill when its vendor's stream is collected.
-    c += uVolt * edge * 0.8;
+    c += uDecVolt * edge * 0.8;
     float front = step(0.5, vN.z);
     vec2 q = L / vDim;
     float bar = step(0.25, q.x) * step(q.x, 0.75);
     float slot = fract(q.y * 5.0);
     float lvl = 0.35 + drained * 0.65;
     float filled = step(q.y, lvl) * step(0.18, slot) * step(slot, 0.82);
-    c += front * bar * (filled * uVolt * (0.7 + drained * 0.8) + (1.0 - filled) * WIRE * 0.06);
+    c += front * bar * (filled * mix(uDecVolt, uVolt, drained) * (0.6 + drained * 0.4) + (1.0 - filled) * WIRE * 0.06);
   }
   c *= 1.0 + drained * 0.6;
   gl_FragColor = vec4(c * vFog + uFogColor * (1.0 - vFog), 1.0);
@@ -444,61 +457,15 @@ void main() {
   float x = (vUv.x - 0.5) * 2.0;
   float core = exp(-x * x * 40.0);
   float glow = exp(-x * x * 5.0);
-  float bands = 0.6 + 0.4 * sin(vUv.y * 40.0 - uTime * 9.0);
+  float bands = 0.6 + 0.4 * sin(vUv.y * 40.0 - uTime * mix(9.0, 3.0, uCalm));
   float top = 1.0 - smoothstep(0.6, 1.0, vUv.y);
   float bottom = smoothstep(0.0, 0.06, vUv.y);
   vec3 c = uVolt * (glow * 0.22 * bands + core * 0.6) + vec3(1.0) * core * 0.25;
   // The collect flash happens right at the camera, so keep it volt, not white.
-  c += mix(uVolt, vec3(1.0), 0.25) * vFlash * glow * 0.9;
-  gl_FragColor = vec4(c * top * bottom * (vA + vFlash * 0.5), 1.0);
-  ${GLSL_OUT}
-}
-`;
-
-const labelVert = /* glsl */ `
-${COMMON}
-attribute vec4 aL; // x, y, world z, atlas row
-varying vec2 vUv;
-varying float vRow;
-varying float vA;
-uniform float uW;
-uniform float uH;
-uniform float uGlitch;
-void main() {
-  vec3 p = vec3(aL.x + position.x * uW, aL.y + position.y * uH, aL.z + uTravel);
-  float q = floor(uTime * 14.0);
-  p.x += uGlitch * (1.0 - uReduced) * (hash21(vec2(q, aL.w)) - 0.5) * step(0.75, hash21(vec2(aL.w, q))) * 0.5;
-  vec4 mv = modelViewMatrix * vec4(p, 1.0);
-  gl_Position = projectionMatrix * mv;
-  vUv = uv;
-  vRow = aL.w;
-  vA = (1.0 - fogAmt(-mv.z, uFog)) * uFade * (1.0 - smoothstep(-7.0, -2.0, p.z));
-}
-`;
-
-const labelFrag = /* glsl */ `
-${COMMON}
-uniform sampler2D uAtlas;
-uniform float uRows;
-uniform vec3 uTint;
-uniform float uGlitch;
-varying vec2 vUv;
-varying float vRow;
-varying float vA;
-void main() {
-  if (vA < 0.002) discard;
-  vec2 st = vec2(vUv.x, 1.0 - (vRow + 1.0 - vUv.y) / uRows);
-  float a = texture2D(uAtlas, st).a;
-  vec3 c = uTint * a * 1.1 + vec3(1.0) * pow(a, 4.0) * 0.5;
-  if (uGlitch > 0.5) {
-    // RGB split and scanlines for the quirk labels.
-    float off = 0.006 * (1.0 - uReduced);
-    float ar = texture2D(uAtlas, st + vec2(off, 0.0)).a;
-    float ab = texture2D(uAtlas, st - vec2(off, 0.0)).a;
-    c = vec3(ar, a * 0.35, ab * 0.5) * uTint * 1.4;
-    c *= 0.75 + 0.25 * step(0.5, fract(gl_FragCoord.y * 0.5));
-  }
-  gl_FragColor = vec4(c * vA, 1.0);
+  // Comfort mode: no collect flash at all.
+  float fl = vFlash * (1.0 - uCalm);
+  c += mix(uVolt, vec3(1.0), 0.25) * fl * glow * 0.9;
+  gl_FragColor = vec4(c * top * bottom * (vA + fl * 0.5), 1.0);
   ${GLSL_OUT}
 }
 `;
@@ -524,7 +491,7 @@ void main() {
   vec3 off = aQ2.xyz;
   // Glitch: shards jump sideways on quantised frames.
   float q = floor(uTime * 12.0 + s * 5.0);
-  float jump = step(0.82, hash21(vec2(q, s * 31.0))) * (1.0 - uReduced);
+  float jump = step(0.82, hash21(vec2(q, s * 31.0))) * (1.0 - max(uReduced, uCalm));
   off.x += (hash21(vec2(s, q)) - 0.5) * 0.7 * jump;
   if (since >= 0.0) off *= 1.0 + since * 7.0;
   vec3 p = vec3(aQ.x, aQ.y, aQ.z + uTravel) + off + lp;
@@ -543,11 +510,11 @@ varying float vA;
 varying vec3 vN;
 void main() {
   if (vA < 0.002) discard;
-  float stat = hash21(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 30.0) * (1.0 - uReduced) * 13.1);
+  float stat = hash21(floor(gl_FragCoord.xy / 2.0) + floor(uTime * 30.0) * (1.0 - max(uReduced, uCalm)) * 13.1);
   float facet = 0.45 + 0.55 * abs(vN.z);
-  float scan = 0.7 + 0.3 * step(0.5, fract(gl_FragCoord.y * 0.33));
+  float scan = mix(0.7 + 0.3 * step(0.5, fract(gl_FragCoord.y * 0.33)), 0.9, uCalm);
   vec3 red = mix(uHeat, vec3(1.0, 0.08, 0.12), 0.55);
-  vec3 c = red * (0.25 + stat * 0.9) * facet * scan + vec3(1.0, 0.6, 0.5) * step(0.97, stat) * 0.5;
+  vec3 c = red * (0.25 + stat * mix(0.9, 0.5, uCalm)) * facet * scan + vec3(1.0, 0.6, 0.5) * step(0.97, stat) * 0.5 * (1.0 - uCalm);
   gl_FragColor = vec4(c * vA, 1.0);
   ${GLSL_OUT}
 }
@@ -569,7 +536,7 @@ void main() {
   float k = aS.y;
   float vis = clamp(uCharge - i, 0.0, 1.0);
   float tt = uTime - k * 0.03;
-  float sp = 2.2 + aS.z * 2.6;
+  float sp = (2.2 + aS.z * 2.6) * (1.0 - uCalm * 0.5);
   float ang = tt * sp + aS.w * 6.2832;
   float rad = 0.62 + aS.z * 0.5;
   float tilt = aS.w * 3.1416;
@@ -607,6 +574,8 @@ const HUB = /* glsl */ `
 uniform float uHubVis;
 uniform float uHubGlow;
 uniform float uGroundLocal;
+/** Finale brightness: 1 normally, lower in comfort mode so the hub never whites out. */
+uniform float uFinaleK;
 `;
 
 const orbVert = /* glsl */ `
@@ -646,7 +615,7 @@ void main() {
   vec3 c = uVolt * 0.03 + uVolt * rim * 1.1
          + uFlow * (gLon + gLat) * 0.3 * (0.3 + facing)
          + mix(uVolt, vec3(1.0), 0.4) * pulse * 1.2
-         + mix(uVolt, vec3(1.0), 0.6) * core * (0.05 + charge * 0.9);
+         + mix(uVolt, vec3(1.0), 0.6 * uFinaleK) * core * (0.05 + charge * 0.9 * uFinaleK);
   gl_FragColor = vec4(c * uHubVis, 1.0);
   ${GLSL_OUT}
 }
@@ -675,8 +644,8 @@ void main() {
   float ring = exp(-(rr - 1.02) * (rr - 1.02) * 300.0) * 0.6;
   float fade = 1.0 - smoothstep(0.8, 1.0, r);
   float outside = smoothstep(0.85, 1.05, rr);
-  vec3 c = (mix(uVolt, vec3(1.0), 0.25) * (glow + rays) + mix(uFlow, vec3(1.0), 0.4) * wash) * outside + vec3(1.0) * ring;
-  c *= (0.5 + uHubGlow * 0.4) * fade * uHubVis;
+  vec3 c = (mix(uVolt, vec3(1.0), 0.25) * (glow + rays) + mix(uFlow, vec3(1.0), 0.4) * wash) * outside + mix(uVolt, vec3(1.0), uFinaleK) * ring;
+  c *= (0.5 + uHubGlow * 0.4 * uFinaleK) * fade * uHubVis * mix(0.6, 1.0, uFinaleK);
   gl_FragColor = vec4(c, 1.0);
   ${GLSL_OUT}
 }
@@ -770,6 +739,7 @@ void main() {
 const flashFrag = /* glsl */ `
 ${COMMON}
 uniform float uFlash;
+uniform float uFinaleK;
 uniform vec3 uHubNdc; // x, y, aspect
 varying vec2 vP;
 void main() {
@@ -779,8 +749,9 @@ void main() {
   float rad = uFlash * 3.4;
   float k = smoothstep(rad, rad - 1.3, d);
   // Pale volt rather than pure white, so the frame never clips to a blank sheet.
-  vec3 tint = mix(mix(uVolt, vec3(1.0), 0.6), mix(uVolt, uFlow, 0.35), smoothstep(0.0, max(rad, 0.01), d));
-  vec3 c = tint * k * (0.6 + uFlash) * 0.45;
+  vec3 tint = mix(mix(uVolt, vec3(1.0), 0.6 * uFinaleK), mix(uVolt, uFlow, 0.35), smoothstep(0.0, max(rad, 0.01), d));
+  // Comfort mode: a soft volt wash (about a fifth of full brightness), never a white sheet.
+  vec3 c = tint * k * (0.6 + uFlash) * 0.45 * mix(0.35, 1.0, uFinaleK);
   gl_FragColor = vec4(c, 1.0);
   ${GLSL_OUT}
 }
@@ -875,6 +846,9 @@ let sparkN = 1;
 let hub: Group | null = null;
 let rings: InstancedMesh | null = null;
 let shock: Mesh | null = null;
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
+let calm = true;
 const pilot = new Pilot();
 const ringM = new Matrix4();
 const ringQ = new Quaternion();
@@ -892,6 +866,7 @@ const stage: Stage = {
     const q = c.quality;
     const low = q === 'low';
     const pal = c.palette;
+    calm = c.comfort !== false || c.reduced;
     travel = 0;
     factsDone = 0;
     collected = 0;
@@ -928,6 +903,10 @@ const stage: Stage = {
       uFade: { value: 0 },
       uDive: { value: 1 },
       uReduced: { value: c.reduced ? 1 : 0 },
+      uCalm: { value: calm ? 1 : 0 },
+      uDecVolt: { value: col(decor(pal.volt, 0.7, 0.5)) },
+      uDecFlow: { value: col(decor(pal.flow, 0.55, 0.6)) },
+      uFinaleK: { value: calm ? 0.35 : 1 },
       uBloom: { value: 0 },
       uScale: { value: 1 },
       uRip: { value: Array.from({ length: RIPPLES }, () => new Vector3(0, 0, -1e3)) },
@@ -1062,28 +1041,10 @@ const stage: Stage = {
     const beams = new Mesh(beamGeo, mat(beamVert, beamFrag));
     beams.frustumCulled = false;
 
-    // Vendor labels above each stream.
-    const vAtlas = textAtlas(vendors.map((v) => ({ text: v, sub: 'TELEMETRY' })), { w: 1024, rowH: 256, spacing: 0.06, glow: 12 });
-    const vl = new Float32Array(STREAMS * 4);
-    for (let s = 0; s < STREAMS; s++) {
-      vl[s * 4] = STREAM_X[s];
-      vl[s * 4 + 1] = 3.5;
-      vl[s * 4 + 2] = -(STREAM_D0 + s * STREAM_GAP);
-      vl[s * 4 + 3] = s % vendors.length;
-    }
-    const vlGeo = instanced(new PlaneGeometry(1, 1), STREAMS, { aL: { data: vl, size: 4 } });
-    owned.push(vAtlas, vlGeo);
-    const vLabels = new Mesh(vlGeo, mat(labelVert, labelFrag, {}, {
-      uAtlas: { value: vAtlas }, uRows: { value: vendors.length }, uTint: { value: col(pal.volt) },
-      uW: { value: 3.0 }, uH: { value: 0.75 }, uGlitch: { value: 0 },
-    }));
-    vLabels.frustumCulled = false;
-
     // Vendor quirks: glitching red shards between the streams.
     const shardsPer = count(q, 9, 4);
     const qa = new Float32Array(QUIRKS * shardsPer * 4);
     const qb = new Float32Array(QUIRKS * shardsPer * 4);
-    const ql = new Float32Array(QUIRKS * 4);
     for (let k = 0; k < QUIRKS; k++) {
       const x = (STREAM_X[k] + STREAM_X[k + 1]) / 2;
       const y = QUIRK_Y[k];
@@ -1102,10 +1063,6 @@ const stage: Stage = {
         qb[o + 2] = (r() - 0.5) * 0.6;
         qb[o + 3] = r();
       }
-      ql[k * 4] = x;
-      ql[k * 4 + 1] = y + 1.35;
-      ql[k * 4 + 2] = z;
-      ql[k * 4 + 3] = k % quirkLabels.length;
     }
     const shardGeo = instanced(new OctahedronGeometry(0.5, 0), QUIRKS * shardsPer, {
       aQ: { data: qa, size: 4 },
@@ -1114,14 +1071,15 @@ const stage: Stage = {
     owned.push(shardGeo);
     const shards = new Mesh(shardGeo, mat(shardVert, shardFrag));
     shards.frustumCulled = false;
-    const qAtlas = textAtlas(quirkLabels.map((t) => ({ text: t.toUpperCase() })), { w: 1024, rowH: 160, spacing: 0.14, glow: 8 });
-    const qlGeo = instanced(new PlaneGeometry(1, 1), QUIRKS, { aL: { data: ql, size: 4 } });
-    owned.push(qAtlas, qlGeo);
-    const qLabels = new Mesh(qlGeo, mat(labelVert, labelFrag, {}, {
-      uAtlas: { value: qAtlas }, uRows: { value: quirkLabels.length }, uTint: { value: col(pal.heat) },
-      uW: { value: 3.0 }, uH: { value: 0.47 }, uGlitch: { value: 1 },
-    }));
-    qLabels.frustumCulled = false;
+    // Shared interactivity language: stream gates, quirk hazard tape, pills.
+    markers = new Markers(STREAMS + QUIRKS, pal, { near: stage.meta.fog.near, far: stage.meta.fog.far * 0.9 }, calm);
+    pills = new LabelPills(
+      [...vendors.map((text) => ({ text })), ...quirkLabels.map((text) => ({ text, tone: 'bad' as const }))],
+      c.renderer,
+      pal,
+      3,
+    );
+    owned.push(markers, pills);
 
     // Collected charge: sparks orbiting the player, each with a short trail.
     sparkN = count(q, 80, 28);
@@ -1223,10 +1181,11 @@ const stage: Stage = {
     // Hub label: the retailer and its optimiser, from the profile.
     const company = /Amber[\w ]*/.exec(role.company)?.[0]?.trim() ?? 'Amber';
     const smart = amber?.diagram.nodes.find((n) => n.id === 'smartshift');
-    const hAtlas = textAtlas([{ text: company.toUpperCase(), sub: smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined }], { w: 1024, rowH: 200, spacing: 0.22, glow: 16 });
+    const hAtlas = textAtlas([{ text: company.toUpperCase(), sub: smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined }], { w: 2048, rowH: 400, spacing: 0.16, glow: 0 });
     const hLabelGeo = new PlaneGeometry(HUB_R * 3.2, HUB_R * 3.2 * 200 / 1024);
     owned.push(hAtlas, hLabelGeo);
-    const hLabel = new Mesh(hLabelGeo, mat(quadVert, hubLabelFrag, {}, { uAtlas: { value: hAtlas } }));
+    const hLabel = new Mesh(hLabelGeo, mat(quadVert, hubLabelFrag, { blending: NormalBlending, premultipliedAlpha: true }, { uAtlas: { value: hAtlas } }));
+    hLabel.renderOrder = 4;
     hLabel.position.set(0, HUB_R * 1.55, 0);
 
     const shockGeo = new PlaneGeometry(1, 1);
@@ -1244,7 +1203,7 @@ const stage: Stage = {
     flash.frustumCulled = false;
     flash.renderOrder = 100;
 
-    group.add(boxMesh, beams, streamPts, vLabels, shards, qLabels, sparks, flash);
+    group.add(boxMesh, beams, streamPts, shards, sparks, flash, markers.mesh, pills.mesh);
     const probe = bloomProbe(uniforms.uBloom as U<number>);
     boxMesh.onBeforeRender = sky.onBeforeRender = lines.onBeforeRender = probe;
     c.root.add(group);
@@ -1263,7 +1222,7 @@ const stage: Stage = {
     U.uTravel.value = travel;
     U.uFade.value = smooth(0, 0.7, t);
     const dive = clamp01(1 - t / 1.8);
-    U.uDive.value = c.reduced ? dive * 0.4 : dive;
+    U.uDive.value = calm ? dive * 0.4 : dive;
     // The power-up front sweeps out from the start; afterwards everything stays on.
     U.uPower.value = t < 0.35 ? 0 : t < 3.5 ? (t - 0.35) * 90 : 1e6;
     U.uScale.value = pixelScale(c.renderer, c.camera);
@@ -1281,9 +1240,12 @@ const stage: Stage = {
         collected++;
         const label = collectLabels[s % collectLabels.length];
         c.emit({ type: 'collect', label, points: 100 });
-        const rp = R.uRip.value[ripNext];
-        ripNext = (ripNext + 1) % RIPPLES;
-        rp.set(STREAM_X[s], -(STREAM_D0 + s * STREAM_GAP), t);
+        // Comfort mode: no ripple through the floor.
+        if (!calm) {
+          const rp = R.uRip.value[ripNext];
+          ripNext = (ripNext + 1) % RIPPLES;
+          rp.set(STREAM_X[s], -(STREAM_D0 + s * STREAM_GAP), t);
+        }
       }
     }
     charge += (collected * (sparkN / STREAMS) - charge) * (1 - Math.exp(-dt * 6));
@@ -1304,10 +1266,34 @@ const stage: Stage = {
       }
     }
 
+    // Shared signatures: the next streams (gate reticle at the player's height,
+    // since only x matters), quirks (hazard tape) and their labels.
+    if (markers && pills) {
+      const drained = A.uDrainT.value;
+      const gy = Math.max(-1.6, Math.min(1.6, pos.y));
+      markers.begin(pos);
+      pills.begin();
+      for (let s = 0; s < STREAMS; s++) {
+        const z = travel - (STREAM_D0 + s * STREAM_GAP);
+        if (z < -100 || z > 2 || drained[s] >= 0) continue;
+        markers.gate(STREAM_X[s], gy, z, 1.0, GOOD, 1, s);
+        pills.add(s % vendors.length, STREAM_X[s], gy + 1.55, z, 0.4);
+      }
+      for (let k = 0; k < QUIRKS; k++) {
+        const z = travel - (STREAM_D0 + (k + 0.5) * STREAM_GAP);
+        if (z < -100 || z > 2 || quirkHit[k]) continue;
+        markers.hazard(quirkX[k], QUIRK_Y[k], z, 0.85, 1, k);
+        pills.add(vendors.length + (k % quirkLabels.length), quirkX[k], QUIRK_Y[k] + 1.3, z, 0.36);
+      }
+      markers.end(t);
+      pills.end(c.camera);
+    }
+
     // The hub: far beacon during play, then it rushes in and fills the view.
     const play = smooth(0, CONVERGE_AT, p);
     const approach = smooth(0, 0.62, conv);
-    const hz = -200 + 88 * play + (112 - 30) * approach;
+    // Comfort mode: the hub stops further out, so it never fills the whole view.
+    const hz = -200 + 88 * play + (calm ? 112 - 58 : 112 - 30) * approach;
     const hy = 9 - 6.5 * approach;
     const hs = 1 + 0.25 * approach;
     hub.position.set(0, hy, hz);
@@ -1333,14 +1319,14 @@ const stage: Stage = {
     const shockAt = 0.76;
     if (!shockFired && conv >= shockAt) {
       shockFired = true;
-      V.uShock.value.set(0, hz - travel, t);
+      if (!calm) V.uShock.value.set(0, hz - travel, t);
       c.emit({ type: 'gate', label: 'Delivered to Amber', points: 100 + collected * 50 });
     }
     const sr = shockFired ? clamp01((conv - shockAt) / (1 - shockAt)) : 0;
-    U.uShockR.value = c.reduced ? 0 : sr;
+    U.uShockR.value = calm ? 0 : sr;
     shock.position.set(0, hy, hz + HUB_R * hs * 1.05);
     shock.scale.setScalar((2 * HUB_R * hs * (1 + sr * 2.6)) / 0.9);
-    U.uFlash.value = c.reduced ? smooth(0.62, 1, conv) : smooth(0.8, 1, conv);
+    U.uFlash.value = calm ? smooth(0.62, 1, conv) : smooth(0.8, 1, conv);
     hubNdc.copy(hubWorld).project(c.camera);
     V.uHubNdc.value.set(hubNdc.x, hubNdc.y, c.camera.aspect);
 
@@ -1349,6 +1335,7 @@ const stage: Stage = {
       factsDone++;
     }
   },
+
 
   autopilot(out) {
     const c = ctx;
@@ -1374,6 +1361,8 @@ const stage: Stage = {
     hub = null;
     rings = null;
     shock = null;
+    markers = null;
+    pills = null;
     uniforms = {};
   },
 };
@@ -1384,9 +1373,18 @@ ${HUB}
 uniform sampler2D uAtlas;
 varying vec2 vUv;
 void main() {
-  float a = texture2D(uAtlas, vUv).a;
-  vec3 c = mix(uVolt, vec3(1.0), 0.3) * a * 1.2;
-  gl_FragColor = vec4(c * uHubVis * (1.0 - smoothstep(0.6, 1.0, uHubGlow)), 1.0);
+  // A dark plate with a volt hairline and light text (premultiplied, normal
+  // blending), kept below the bloom threshold so it reads against the glow.
+  vec2 p = (vUv - 0.5) * vec2(2.0 * ${(1024 / 200).toFixed(3)}, 2.0);
+  vec2 q = abs(p) - vec2(${(1024 / 200).toFixed(3)} - 1.0, 0.0);
+  float d = length(max(q, 0.0)) - 0.92;
+  float plate = 1.0 - smoothstep(-0.02, 0.02, d);
+  float line = 1.0 - smoothstep(0.0, 0.05, abs(d + 0.03));
+  float t = texture2D(uAtlas, vUv).a;
+  float vis = uHubVis * (1.0 - smoothstep(0.6, 1.0, uHubGlow));
+  vec3 c = vec3(0.012, 0.018, 0.03) * plate + uVolt * 0.45 * line + uInk * 0.6 * t * plate;
+  float a = max(plate * 0.9, line);
+  gl_FragColor = vec4(c * vis, a * vis);
   ${GLSL_OUT}
 }
 `;

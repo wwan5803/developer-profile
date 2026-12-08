@@ -4,7 +4,9 @@
 // (always leaving a gap, and telegraphed by red glows on the wall), test
 // shields are there to collect, and SSR gates give a short boost that
 // stretches the speed lines. All motion is analytic in the shaders; the CPU
-// mirrors the same formulas only for objects near z = 0.
+// mirrors the same formulas only for objects near z = 0. In comfort mode the
+// walls never breathe and no light waves run down the tunnel: the heartbeat is
+// a calm ECG glow and the distant heart's pulse, and the speed lines are few.
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -24,10 +26,10 @@ import {
 import type { GameEvent, Stage, StageContext } from '../contract';
 import meta from './centr.meta';
 import { profile } from '../../data/profile';
-import { LabelLayer, LabelItem } from './_shared-b/labels';
 import { RingLayer, RingSpec } from './_shared-b/rings';
 import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
 import { Pilot } from './_pilot';
+import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
 
 const BEAT = 0.6; // seconds per beat, 100 bpm
@@ -105,8 +107,12 @@ let bugDead: InstancedBufferAttribute | null = null;
 let bugCount = 0;
 let shieldState: InstancedBufferAttribute | null = null;
 let rings: RingLayer | null = null;
-let labels: LabelLayer | null = null;
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
 let clock = 0;
+let calm = true;
+/** How much an SSR gate speeds up the world (lower in comfort mode). */
+let boostGain = 0.6;
 const pilot = new Pilot();
 const shieldEvents: GameEvent[] = [];
 const gateEvent: GameEvent = { type: 'gate', label: 'SSR boost', points: 150 };
@@ -126,6 +132,8 @@ const u = {
   uPlayerX: { value: 0 },
   uScale: { value: 600 },
   uFlicker: { value: 1 },
+  /** 1 in comfort mode: no breathing walls, no beat waves, calm swarms. */
+  uCalm: { value: 1 },
 };
 
 function beatAt(t: number, reduced: boolean) {
@@ -166,7 +174,9 @@ function buildTunnel(c: StageContext) {
       uWarn: { value: warn },
       uHeat: { value: new Color(c.palette.heat) },
       uVolt: { value: new Color(c.palette.volt) },
-      uAmp: { value: c.reduced ? 0.012 : 0.035 },
+      uTraceA: { value: new Color(decor(c.palette.heat, 0.5, 0.75)) },
+      uTraceB: { value: new Color(decor(c.palette.volt, 0.55, 0.7)) },
+      uAmp: { value: calm ? 0 : c.reduced ? 0.012 : 0.035 },
       ...fogUniforms(meta.fog),
     },
     side: BackSide,
@@ -176,6 +186,7 @@ function buildTunnel(c: StageContext) {
       uniform float uBeat;
       uniform float uPulse;
       uniform float uAmp;
+      uniform float uCalm;
       varying vec2 vRing;
       varying float vW;
       varying float vZ;
@@ -187,6 +198,8 @@ function buildTunnel(c: StageContext) {
         float wz = (z - uPulse) / 9.0;
         float wave = exp(-wz * wz);
         float r = 1.0 + uAmp * uBeat * (0.5 + 0.5 * wave) + 0.03 * sin(ang * 3.0 + w * 0.05) + uAmp * wave * 0.6;
+        // Comfort: the radius never pulses (uAmp is 0) and the wall shape is gentler.
+        r -= uCalm * 0.015 * sin(ang * 3.0 + w * 0.05);
         vec3 p = vec3(cos(ang) * ${TUNNEL_A.toFixed(2)} * r, sin(ang) * ${TUNNEL_B.toFixed(2)} * r + 0.4, z);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
@@ -205,6 +218,9 @@ function buildTunnel(c: StageContext) {
       uniform vec4 uWarn[${WARN}];
       uniform vec3 uHeat;
       uniform vec3 uVolt;
+      uniform vec3 uTraceA;
+      uniform vec3 uTraceB;
+      uniform float uCalm;
       varying vec2 vRing;
       varying float vW;
       varying float vZ;
@@ -243,16 +259,20 @@ function buildTunnel(c: StageContext) {
         #ifdef REDUCED
           wave *= 0.25;
         #endif
+        // Comfort: no light waves rushing down the tunnel.
+        wave *= 1.0 - uCalm;
         float near = exp(-abs(vZ) * 0.06);
-        vec3 trace = mix(uHeat, uVolt, uHealthy);
-        vec3 hot = mix(vec3(1.0, 0.3, 0.07), vec3(0.6, 1.0, 0.15), uHealthy);
-        float energy = min(1.6, 0.7 + 0.5 * uBeat * near + 0.8 * wave + uBoost * 0.5);
+        // Decoration tones: the wall is muted so red stays the colour of bugs.
+        vec3 trace = mix(uTraceA, uTraceB, uHealthy);
+        vec3 hot = trace * 1.35;
+        float beatK = mix(0.5, 0.12, uCalm);
+        float energy = min(1.6, 0.7 + beatK * uBeat * near + 0.8 * wave + uBoost * 0.5 * (1.0 - uCalm * 0.7));
         vec3 col = base;
         #ifndef LOW
-          col += uHeat * fib * 0.012;
+          col += uTraceA * fib * 0.012;
         #endif
-        col += uHeat * rib * (0.05 + 0.35 * wave + 0.12 * uBeat * near);
-        col += trace * halo * 0.12 * energy + hot * core * 0.75 * energy;
+        col += uTraceA * rib * (0.05 + 0.35 * wave + 0.12 * uBeat * near * (1.0 - uCalm * 0.7));
+        col += trace * halo * 0.12 * energy + hot * core * 0.6 * energy;
         // Pulse wave tint across the whole wall.
         col += vec3(0.9, 0.18, 0.08) * wave * 0.035;
         // Crash-bug telegraph: red glow on the wall beside each incoming swarm.
@@ -262,17 +282,15 @@ function buildTunnel(c: StageContext) {
           float wu = atan(wv.y, wv.x) / 6.28318 + 0.5;
           float du = abs(fract(vU - wu + 0.5) - 0.5) * CIRC;
           float dz = abs(vZ - wv.z);
-          float blink = 1.0;
-          #ifndef REDUCED
-            blink = 0.65 + 0.35 * sin(uTime * 10.0);
-          #endif
+          // A slow hazard pulse, never a fast blink.
+          float blink = 0.85 + 0.15 * sin(uTime * 3.0);
           float glow = exp(-du * 0.55) * exp(-dz * 0.16) * wv.w * blink;
           vec2 cell = abs(fract(vec2(lat, vW) * 0.8) - 0.5);
           float hexLine = 1.0 - smoothstep(0.38, 0.46, max(cell.x, cell.y));
           col += vec3(1.0, 0.04, 0.06) * glow * (0.08 + 0.3 * (1.0 - hexLine));
         }
         // SSR boost: streaks along the walls.
-        float streak = pow(max(0.0, 0.5 + 0.5 * sin(lat * 3.0 + 1.7)), 60.0) * uBoost * exp(-vDepth * 0.03);
+        float streak = pow(max(0.0, 0.5 + 0.5 * sin(lat * 3.0 + 1.7)), 60.0) * uBoost * exp(-vDepth * 0.03) * (1.0 - uCalm * 0.8);
         col += vec3(1.0, 0.5, 0.2) * streak * 0.18;
         col = mix(col, uFogColor, fogF(vDepth));
         gl_FragColor = vec4(col, 1.0);
@@ -291,7 +309,13 @@ function buildTunnel(c: StageContext) {
 function buildHeart(c: StageContext) {
   const geo = new PlaneGeometry(60, 60);
   const mat = new ShaderMaterial({
-    uniforms: { uBeat: u.uBeat, uTime: u.uTime, uHealthy: u.uHealthy, uHeat: { value: new Color(c.palette.heat) }, uVolt: { value: new Color(c.palette.volt) } },
+    uniforms: {
+      uBeat: u.uBeat,
+      uTime: u.uTime,
+      uHealthy: u.uHealthy,
+      uHeat: { value: new Color(decor(c.palette.heat, 0.35, 0.85)) },
+      uVolt: { value: new Color(decor(c.palette.volt, 0.4, 0.8)) },
+    },
     transparent: true,
     depthWrite: false,
     depthTest: false,
@@ -317,7 +341,7 @@ function buildHeart(c: StageContext) {
         float glow = exp(-r * 3.2 / k) * 0.35;
         float rays = pow(max(0.0, 0.5 + 0.5 * sin(atan(vP.y, vP.x) * 9.0 + uTime * 0.4)), 6.0) * exp(-r * 4.0) * 0.12;
         vec3 tint = mix(uHeat, uVolt, uHealthy);
-        vec3 col = tint * (glow + rays) * (0.7 + 0.5 * uBeat) + mix(vec3(1.0, 0.55, 0.3), vec3(0.85, 1.0, 0.6), uHealthy) * core * (0.6 + 0.6 * uBeat);
+        vec3 col = tint * (glow + rays) * (0.7 + 0.5 * uBeat) + mix(vec3(0.85, 0.55, 0.42), vec3(0.75, 0.85, 0.6), uHealthy) * core * (0.5 + 0.45 * uBeat);
         gl_FragColor = vec4(col * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
         ${OUT_GLSL}
       }
@@ -332,7 +356,8 @@ function buildHeart(c: StageContext) {
 
 // ---------------------------------------------------------------- speed lines
 function buildSpeedLines(c: StageContext) {
-  const n = c.quality === 'high' ? 260 : c.quality === 'medium' ? 180 : 90;
+  // Few, dim and wall-bound in comfort mode: dense streaks drive vection.
+  const n = Math.round((c.quality === 'high' ? 260 : c.quality === 'medium' ? 180 : 90) * (calm ? 0.3 : 1));
   const r = rng(2021);
   const data = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) data.set([r() * Math.PI * 2, 0.72 + r() * 0.22, r(), 3 + r() * 6], i * 4);
@@ -354,14 +379,15 @@ function buildSpeedLines(c: StageContext) {
       uniform float uTime;
       uniform float uBoost;
       uniform float uPlayerX;
+      uniform float uCalm;
       varying float vT;
       varying float vA;
       varying float vDepth;
       void main() {
         float a = aLine.x;
-        float z0 = -100.0 + mod(aLine.z * 112.0 + uDist * 1.6 + uTime * 8.0, 112.0);
+        float z0 = -100.0 + mod(aLine.z * 112.0 + uDist * mix(1.6, 1.0, uCalm) + uTime * 8.0 * (1.0 - uCalm), 112.0);
         float mine = smoothstep(-0.2, 0.7, cos(a) * sign(uPlayerX + 0.001));
-        float stretch = 1.0 + uBoost * (1.5 + 4.0 * mine);
+        float stretch = 1.0 + uBoost * (1.5 + 4.0 * mine) * (1.0 - uCalm * 0.8);
         float len = aLine.w * stretch;
         vec2 rad = vec2(cos(a) * ${TUNNEL_A.toFixed(2)}, sin(a) * ${TUNNEL_B.toFixed(2)} + 0.4 / aLine.y) * aLine.y;
         vec2 tang = normalize(vec2(-sin(a) * ${TUNNEL_A.toFixed(2)}, cos(a) * ${TUNNEL_B.toFixed(2)}));
@@ -370,7 +396,7 @@ function buildSpeedLines(c: StageContext) {
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
         vT = t;
-        vA = (0.2 + 0.25 * uBoost) * (1.0 - smoothstep(4.0, 10.0, z0));
+        vA = (0.2 + 0.25 * uBoost) * (1.0 - smoothstep(4.0, 10.0, z0)) * (1.0 - uCalm * 0.6) * (1.0 - uCalm * smoothstep(-20.0, -6.0, z0));
         vDepth = -mv.z;
       }
     `,
@@ -428,7 +454,7 @@ function buildEmbers(c: StageContext) {
         float px = (0.04 + 0.06 * aSeed.w) * (1.0 + 0.35 * uBeat) * uScale / max(0.1, -mv.z);
         gl_PointSize = clamp(px, 1.5, 16.0);
         vA = clamp(px / 1.5, 0.0, 1.0) * (1.0 - fogF(-mv.z)) * (1.0 - smoothstep(3.0, 10.0, z)) * (0.5 + 0.5 * aSeed.y);
-        vCol = mix(vec3(1.0, 0.3, 0.12), vec3(1.0, 0.75, 0.45), aSeed.w);
+        vCol = mix(vec3(0.7, 0.32, 0.2), vec3(0.75, 0.6, 0.48), aSeed.w) * 0.7;
       }
     `,
     fragmentShader: /* glsl */ `
@@ -482,6 +508,7 @@ function buildBugs(c: StageContext) {
   geo.setAttribute('aB', new InstancedBufferAttribute(bugB, 4));
   bugDead = new InstancedBufferAttribute(dead, 1);
   geo.setAttribute('aDead', bugDead);
+  geo.setAttribute('aAmb', new InstancedBufferAttribute(Float32Array.from(bugAmbient), 1));
   geo.instanceCount = bugCount;
   base.dispose();
   const mat = new ShaderMaterial({
@@ -495,13 +522,16 @@ function buildBugs(c: StageContext) {
       attribute vec4 aA;
       attribute vec4 aB;
       attribute float aDead;
+      attribute float aAmb;
       uniform float uDist;
       uniform float uTime;
+      uniform float uCalm;
       varying vec2 vQ;
       varying float vAge;
       varying float vDepth;
       varying float vSeed;
       varying float vLeg;
+      varying float vAmb;
       ${BUG_GLSL}
       void main() {
         float t = uTime;
@@ -519,7 +549,8 @@ function buildBugs(c: StageContext) {
         vAge = age;
         vDepth = -mv.z;
         vSeed = aA.w;
-        vLeg = sin(t * 18.0 + aA.w * 5.0);
+        vLeg = sin(t * mix(18.0, 6.0, uCalm) + aA.w * 5.0);
+        vAmb = aAmb;
         if (c.z < -96.0 || c.z > 9.0 || age > 0.5) gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
       }
     `,
@@ -531,7 +562,9 @@ function buildBugs(c: StageContext) {
       varying float vDepth;
       varying float vSeed;
       varying float vLeg;
+      varying float vAmb;
       ${FOG_GLSL}
+      ${GLSL_DECOR}
       float seg(vec2 p, vec2 a, vec2 b) {
         vec2 pa = p - a, ba = b - a;
         float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
@@ -558,7 +591,8 @@ function buildBugs(c: StageContext) {
         float spots = (1.0 - smoothstep(0.1, 0.14, length(ax - vec2(0.3, -0.05)))) + (1.0 - smoothstep(0.08, 0.12, length(ax - vec2(0.26, -0.55))));
         float halo = exp(-max(min(shape, legs - 0.05), 0.0) * 4.5) * (1.0 - smoothstep(1.2, 1.75, length(q)));
         float flick = mix(1.0, 0.7 + 0.3 * sin(uTime * 23.0 + vSeed * 9.0) * sin(uTime * 7.0 + vSeed), uFlicker);
-        vec3 red = vec3(1.0, 0.05, 0.07);
+        // Ambient swarms outside the corridor never collide, so they are decoration: muted.
+        vec3 red = vAmb > 0.5 ? decor(vec3(1.0, 0.05, 0.07), 0.7, 0.35) : vec3(1.0, 0.05, 0.07);
         float cov = max(fill, rim);
         vec3 col = vec3(0.025, 0.0, 0.004) * fill + red * 0.55 * spots * fill + red * 1.25 * rim * flick + red * split * 0.4;
         float ha = halo * 0.3 * flick * (1.0 - cov);
@@ -675,12 +709,12 @@ function buildShields(c: StageContext) {
         float chk = min(seg(q, vec2(-0.4, 0.0), vec2(-0.1, -0.32)), seg(q, vec2(-0.1, -0.32), vec2(0.45, 0.35)));
         float check = 1.0 - smoothstep(0.06, 0.12, chk);
         float halo = exp(-max(h, 0.0) * 3.2) * 0.45 * (1.0 - smoothstep(1.2, 1.65, length(q)));
-        float pulse = 0.85 + 0.15 * sin(uTime * 4.0 + vZ);
-        vec3 col = uVolt * (ring * 1.1 + fill + halo * 0.8 + dash * 0.6) * pulse + vec3(0.95, 1.0, 0.85) * check * 1.0;
+        float pulse = 0.9 + 0.1 * sin(uTime * 2.2 + vZ);
+        vec3 col = uVolt * (ring * 1.1 + fill + halo * 0.8 + dash * 0.0) * pulse + mix(uVolt, vec3(1.0), 0.6) * check * 0.85;
         float a = 1.0 - fogF(vDepth);
         if (vAge >= 0.0) {
           float k = clamp(vAge / 0.6, 0.0, 1.0);
-          col = (uVolt + vec3(0.6)) * ring * 2.0 * (1.0 - k);
+          col = uVolt * ring * 1.1 * (1.0 - k);
         }
         a *= 1.0 - smoothstep(3.0, 8.0, vZ);
         gl_FragColor = vec4(col * a, 1.0);
@@ -743,7 +777,10 @@ const stage: Stage = {
     u.uTime.value = 0;
     u.uBoost.value = 0;
     u.uHealthy.value = 0;
-    u.uFlicker.value = c.reduced ? 0.15 : 1;
+    calm = c.comfort !== false || c.reduced;
+    boostGain = calm ? 0.2 : 0.6;
+    u.uCalm.value = calm ? 1 : 0;
+    u.uFlicker.value = calm ? 0 : 1;
     u.uScale.value = pointScale(c.renderer, c.camera);
 
     const names = shieldLabels(c.role);
@@ -754,29 +791,22 @@ const stage: Stage = {
     endFact.text = crashFact(c.role);
 
     const low = c.quality === 'low';
-    rings = new RingLayer(SSR_GATES, { color: 0xff9a3d, hit: c.palette.volt, ticks: 24, low, reduced: c.reduced }, meta.fog);
-    const items: LabelItem[] = SHIELDS.map((s, i) => ({
-      text: names[i],
-      x: s.x,
-      y: s.y + SHIELD_R * 1.55,
-      s: s.s,
-      height: 0.3,
-      bob: SHIELD_BOB,
-    }));
-    for (const g of SSR_GATES) items.push({ text: 'SSR', x: g.x - 0.35, y: g.y + g.r * 1.42, s: g.s, height: 0.5 });
-    labels = new LabelLayer(items, c.palette.volt, meta.fog);
+    // SSR gates are gates: volt, with the shared ring and reticle.
+    rings = new RingLayer(SSR_GATES, { color: c.palette.volt, hit: c.palette.flow, low, reduced: c.reduced }, meta.fog);
+    markers = new Markers(SHIELDS.length + SSR_GATES.length + WARN + 4, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm);
+    pills = new LabelPills([...names.map((text) => ({ text })), { text: 'SSR boost' }], c.renderer, c.palette, 3);
 
-    meshes.push(buildHeart(c), buildTunnel(c), buildEmbers(c), buildSpeedLines(c), rings.mesh, buildBugs(c), buildShields(c), labels.mesh);
+    meshes.push(buildHeart(c), buildTunnel(c), buildEmbers(c), buildSpeedLines(c), rings.mesh, buildBugs(c), buildShields(c), markers.mesh, pills.mesh);
     for (const m of meshes) c.root.add(m);
   },
 
   update(t, dt, p) {
     const c = ctx;
-    if (!c || !rings || !labels || !bugDead || !shieldState) return;
+    if (!c || !rings || !markers || !pills || !bugDead || !shieldState) return;
     clock = t;
     boost = Math.max(0, boost - dt / 1.4);
     const k = boost * boost * (3 - 2 * boost);
-    dist += c.speed * dt * (1 + 0.6 * k);
+    dist += c.speed * dt * (1 + boostGain * k);
     const ph = (t % BEAT) / BEAT;
     u.uDist.value = dist;
     u.uTime.value = t;
@@ -787,7 +817,6 @@ const stage: Stage = {
     u.uHealthy.value = Math.min(1, Math.max(0, (p - 0.86) / 0.08));
     u.uScale.value = pointScale(c.renderer, c.camera);
     rings.set(dist, t);
-    labels.set(dist, t);
     updateWarnings(t);
 
     const px = c.player.pos.x;
@@ -801,7 +830,6 @@ const stage: Stage = {
       const dy = py - g.y;
       if (dx * dx + dy * dy < g.r * g.r * 0.9) {
         rings.mark(nextGate, t, 1);
-        labels.hide(SHIELDS.length + nextGate, t);
         boost = 1;
         c.emit(gateEvent);
         if (!ssrFactSent) {
@@ -853,10 +881,42 @@ const stage: Stage = {
       if (dx * dx + dy * dy + dz * dz < grab * grab) {
         got[i] = t;
         shieldState.needsUpdate = true;
-        labels.hide(i, t);
         c.emit(shieldEvents[i]);
       }
     }
+
+    // Shared signatures: shields and gates (good), live swarms (bad), and labels.
+    markers.begin(c.player.pos);
+    pills.begin();
+    for (let i = 0; i < SHIELDS.length; i++) {
+      if (got[i] >= 0) continue;
+      const s = SHIELDS[i];
+      const z = dist - s.s;
+      if (z < -96 || z > 2) continue;
+      const y = s.y + SHIELD_BOB * Math.sin(t * 2.2 + s.s * 0.37);
+      markers.good(s.x, y, z, SHIELD_R * 0.9, GOOD, 1, i);
+      pills.add(i, s.x, y + SHIELD_R * 1.4, z, 0.36);
+    }
+    for (let i = nextGate; i < SSR_GATES.length; i++) {
+      const g = SSR_GATES[i];
+      const z = dist - g.s;
+      if (z < -96) break;
+      markers.gate(g.x, g.y, z, g.r, GOOD, 1, i);
+      pills.add(SHIELDS.length, g.x, g.y + g.r * 1.35, z, 0.42);
+    }
+    for (let w = 0; w < WAVES.length; w++) {
+      const wave = WAVES[w];
+      const z = dist - wave.s;
+      if (z < -80 || z > 2) continue;
+      for (let ci = 0; ci < wave.clusters.length; ci++) {
+        const cl = wave.clusters[ci];
+        if (cl.ambient) continue;
+        const cx = cl.x + cl.drift * Math.sin(t * 0.8 + wave.s * 0.1);
+        markers.hazard(cx, cl.y, z, 0.9 * Math.sqrt(cl.n ?? 1), 0.8, w + ci);
+      }
+    }
+    markers.end(t);
+    pills.end(c.camera);
 
     if (!endFactSent && p >= 0.84) {
       endFactSent = true;
@@ -864,11 +924,12 @@ const stage: Stage = {
     }
   },
 
+
   autopilot(out) {
     const c = ctx;
     if (!c || !bugDead || !shieldState) return false;
     const k = boost * boost * (3 - 2 * boost);
-    const v = c.speed * (1 + 0.6 * k);
+    const v = c.speed * (1 + boostGain * k);
     pilot.begin(c.player, v);
     const got = shieldState.array as Float32Array;
     for (let i = 0; i < SHIELDS.length; i++) {
@@ -891,9 +952,11 @@ const stage: Stage = {
     for (const m of meshes) m.removeFromParent();
     for (const d of disposables) d.dispose();
     rings?.dispose();
-    labels?.dispose();
+    markers?.dispose();
+    pills?.dispose();
     rings = null;
-    labels = null;
+    markers = null;
+    pills = null;
     bugDead = null;
     shieldState = null;
     ctx = null;

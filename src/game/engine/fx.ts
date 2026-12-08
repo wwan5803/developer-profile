@@ -11,6 +11,8 @@ export class Fx {
   private geo = new RingGeometry(0.92, 1, 72, 1);
   private pool: Burst[] = [];
   private head = 0;
+  /** Peak opacity of every burst; comfort mode lowers it. */
+  gain = 0.8;
 
   constructor() {
     for (let i = 0; i < POOL; i++) {
@@ -36,7 +38,7 @@ export class Fx {
     b.mesh.position.set(x, y, z);
     b.mesh.scale.setScalar(0.4);
     b.mat.color.setHex(color);
-    b.mat.opacity = 1;
+    b.mat.opacity = 0;
     b.age = 0;
     b.life = life;
     b.size = size;
@@ -55,7 +57,8 @@ export class Fx {
       }
       const e = 1 - Math.pow(1 - u, 3);
       b.mesh.scale.setScalar(0.4 + e * b.size);
-      b.mat.opacity = (1 - u) * (1 - u);
+      // Ease in over the first fifth of its life, then fade out: no hard flash.
+      b.mat.opacity = this.gain * Math.min(1, u / 0.2) * (1 - u) * (1 - u);
       if (b.drift) b.mesh.position.z += speed * dt * 0.5;
     }
   }

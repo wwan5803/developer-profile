@@ -1,6 +1,8 @@
 // Instanced glowing gate rings drawn as a ring SDF on camera-facing quads.
 // One draw call for every ring in a stage. Each ring keeps a state slot
-// (time of pass and result) so the shader can flash or dim it.
+// (time of pass and result) so the shader can brighten or dim it. The thin
+// rotating ring and the approach reticle come from the shared Markers
+// (_shared/interactive.ts), so every gate in the game reads the same way.
 import {
   AdditiveBlending,
   Color,
@@ -22,8 +24,6 @@ export interface RingSpec {
 export interface RingStyle {
   color: number;
   hit: number;
-  /** Number of segments in the rotating outer dial. */
-  ticks: number;
   low: boolean;
   reduced: boolean;
 }
@@ -67,7 +67,7 @@ export class RingLayer {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      defines: { TICKS: style.ticks.toFixed(1), ...(style.low ? { LOW: 1 } : {}), ...(style.reduced ? { REDUCED: 1 } : {}) },
+      defines: { ...(style.low ? { LOW: 1 } : {}), ...(style.reduced ? { REDUCED: 1 } : {}) },
       vertexShader: /* glsl */ `
         attribute vec4 aRing;
         attribute vec2 aState;
@@ -81,8 +81,8 @@ export class RingLayer {
         void main() {
           float z = uDist - aRing.z;
           float age = aState.x < 0.0 ? 0.0 : uTime - aState.x;
-          float grow = aState.y > 0.5 ? 1.0 + 0.45 * (1.0 - exp(-age * 6.0)) : 1.0;
-          vL = position.xy * 3.0;
+          float grow = aState.y > 0.5 ? 1.0 + 0.2 * (1.0 - exp(-age * 6.0)) : 1.0;
+          vL = position.xy * 2.6;
           vec3 p = vec3(aRing.xy + vL * aRing.w * grow, z);
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
@@ -106,29 +106,23 @@ export class RingLayer {
         void main() {
           float d = length(vL);
           if (d > 1.5) discard;
-          float ang = atan(vL.y, vL.x) / 6.28318 + 0.5;
           float band = abs(d - 1.0);
           float px = fwidth(d) * 1.2;
           float core = 1.0 - smoothstep(0.035, 0.035 + px, band);
           float glow = exp(-band * 16.0) * 0.42 + exp(-band * 5.0) * 0.1;
-          float spin = uTime * 0.25 + vSeed * 0.13;
-          float t1 = step(0.45, fract(ang * TICKS + spin * TICKS * 0.25));
-          float ticks = t1 * (1.0 - smoothstep(0.02, 0.02 + px, abs(d - 1.2)));
-          float arcs = step(0.4, fract(ang * 3.0 - spin * 1.7)) * (1.0 - smoothstep(0.018, 0.018 + px, abs(d - 0.86)));
           float approach = smoothstep(-30.0, -4.0, vZ);
-          float fill = (1.0 - smoothstep(0.0, 1.0, d)) * 0.05 * (1.0 + approach);
+          float fill = (1.0 - smoothstep(0.0, 1.0, d)) * 0.04 * (1.0 + approach);
           #ifdef LOW
-            float shape = core + glow + ticks * 0.6;
+            float shape = core + glow;
           #else
-            float shape = core + glow + ticks * 0.6 + arcs * 0.55 + fill;
+            float shape = core + glow + fill;
           #endif
-          vec3 col = uColor * (0.8 + 0.5 * approach);
+          vec3 col = uColor * (0.75 + 0.35 * approach);
           float a = 1.0;
           if (vState.y > 0.5) {
-            // Threaded: flash to the hit colour, then fade as it expands.
-            float k = exp(-vState.x * 8.0);
-            col = mix(uHit, uColor, 0.25) * 1.4 + vec3(k * 0.6);
-            a = clamp(1.0 - vState.x / 0.18, 0.0, 1.0);
+            // Threaded: tint to the hit colour and fade as it widens (no white flash).
+            col = mix(uHit, uColor, 0.35) * 1.1;
+            a = clamp(1.0 - vState.x / 0.25, 0.0, 1.0);
           } else if (vState.y < -0.5) {
             col = uColor * 0.35;
             a = clamp(1.0 - vState.x / 0.6, 0.0, 1.0) * 0.6;

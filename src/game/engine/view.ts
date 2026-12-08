@@ -1,6 +1,6 @@
 // Renderer, sizing, optional bloom and the adaptive-quality governor.
 import { ACESFilmicToneMapping, SRGBColorSpace, WebGLRenderer, type PerspectiveCamera, type Scene } from 'three';
-import type { Quality } from '../contract';
+import { OVERLAY_LAYER, type Quality } from '../contract';
 import type { Bloom } from './bloom';
 
 const DPR_CAP: Record<Quality, number> = { high: 2, medium: 1.5, low: 1 };
@@ -134,8 +134,19 @@ export class View {
   }
 
   render() {
+    const { renderer, scene, camera } = this;
+    camera.layers.set(0);
     if (this.bloom) this.bloom.render();
-    else this.renderer.render(this.scene, this.camera);
+    else renderer.render(scene, camera);
+    // Labels go on top in a second pass, so bloom never washes over the text.
+    const bg = scene.background;
+    scene.background = null;
+    renderer.autoClear = false;
+    camera.layers.set(OVERLAY_LAYER);
+    renderer.render(scene, camera);
+    camera.layers.set(0);
+    renderer.autoClear = true;
+    scene.background = bg;
   }
 
   dispose() {

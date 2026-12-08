@@ -1,11 +1,14 @@
 // Engine-owned scenery: warp streaks, a far starfield, and the energy grid with
 // its horizon glow (title, finale and results only). Allocation free per frame.
+// In comfort mode the streaks are fewer, shorter and dimmer, stay out of the
+// near field and the middle of the screen, and the starfield does not turn.
 import {
   AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
+  Vector3,
   Group,
   InstancedBufferAttribute,
   InstancedMesh,
@@ -44,6 +47,8 @@ export class Backdrop {
   private starMat: PointsMaterial;
   private scroll = 0;
   private n: number;
+  /** 0 = full effects, 1 = comfort, 2 = Story mode (reduced motion). */
+  private calm = 0;
 
   /** 0..1, how visible the grid floor and horizon glow are. */
   gridLevel = 1;
@@ -69,17 +74,27 @@ export class Backdrop {
     }
     geo.setAttribute('aColor', new InstancedBufferAttribute(color, 3));
     this.streakMat = new ShaderMaterial({
-      uniforms: { uOpacity: { value: 0.5 } },
+      uniforms: {
+        uOpacity: { value: 0.5 },
+        // Near fade start and end, then the far distance where streaks reach full strength.
+        uFade: { value: new Vector3(0.5, 6, 60) },
+        // Radius (in NDC) of the screen centre kept clear of streaks.
+        uClear: { value: 0.1 },
+      },
       vertexShader: /* glsl */ `
         attribute vec3 aColor;
+        uniform vec3 uFade;
+        uniform float uClear;
         varying vec3 vC;
         varying float vA;
         void main() {
           vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
           float d = -mv.z;
-          vA = smoothstep(185.0, 60.0, d) * smoothstep(0.5, 6.0, d);
+          vA = smoothstep(185.0, uFade.z, d) * smoothstep(uFade.x, uFade.y, d);
           vC = aColor;
           gl_Position = projectionMatrix * mv;
+          vec2 ndc = gl_Position.xy / max(gl_Position.w, 0.001);
+          vA *= smoothstep(uClear, uClear + 0.3, length(ndc));
         }`,
       fragmentShader: /* glsl */ `
         uniform float uOpacity;
@@ -209,9 +224,24 @@ export class Backdrop {
     this.group.add(this.stars, this.glow, this.grid, this.streaks);
   }
 
+  /** 0 = full effects, 1 = comfort, 2 = Story mode. */
+  setComfort(level: number) {
+    this.calm = level;
+    this.streaks.count = level === 0 ? this.n : Math.round(this.n * (level === 1 ? 0.4 : 0.25));
+    const u = this.streakMat.uniforms;
+    if (level === 0) {
+      (u.uFade.value as Vector3).set(0.5, 6, 60);
+      u.uClear.value = 0.1;
+    } else {
+      (u.uFade.value as Vector3).set(16, 34, 75);
+      u.uClear.value = 0.4;
+    }
+    for (let i = 0; i < this.n; i++) this.place(i, FAR + Math.random() * (NEAR - FAR));
+  }
+
   private place(i: number, z: number) {
     const a = Math.random() * Math.PI * 2;
-    const r = 6 + Math.pow(Math.random(), 0.7) * 26;
+    const r = (this.calm ? 9 : 6) + Math.pow(Math.random(), 0.7) * 26;
     this.sx[i] = Math.cos(a) * r;
     this.sy[i] = Math.sin(a) * r * 0.75;
     this.sz[i] = z;
@@ -222,9 +252,12 @@ export class Backdrop {
   update(dt: number, time: number, speed: number, warp: number) {
     this.scroll += speed * dt;
     const m = this.streaks.instanceMatrix.array as Float32Array;
-    const len = 0.6 + speed * 0.035 + warp * 16;
-    const move = speed * dt * (1 + warp * 0.6);
-    for (let i = 0; i < this.n; i++) {
+    const calm = this.calm > 0;
+    const len = calm ? 0.4 + speed * 0.018 : 0.5 + speed * 0.03 + warp * 10;
+    const thin = calm ? 0.7 : 1;
+    const move = speed * dt * (1 + warp * 0.4);
+    const count = this.streaks.count;
+    for (let i = 0; i < count; i++) {
       let z = this.sz[i] + move;
       if (z > NEAR) {
         this.place(i, FAR - Math.random() * 20);
@@ -232,7 +265,7 @@ export class Backdrop {
       }
       this.sz[i] = z;
       const o = i * 16;
-      const w = this.sw[i] * (1 + warp);
+      const w = this.sw[i] * (1 + warp) * thin;
       m[o] = w;
       m[o + 5] = w;
       m[o + 10] = len;
@@ -241,7 +274,7 @@ export class Backdrop {
       m[o + 14] = z;
     }
     this.streaks.instanceMatrix.needsUpdate = true;
-    this.streakMat.uniforms.uOpacity.value = this.streakLevel;
+    this.streakMat.uniforms.uOpacity.value = this.streakLevel * (calm ? 0.6 : 0.85);
 
     const g = this.gridLevel;
     this.gridMat.uniforms.uScroll.value = this.scroll % 3200;
@@ -250,9 +283,10 @@ export class Backdrop {
     this.glowMat.uniforms.uOpacity.value = g;
     this.glowMat.uniforms.uTime.value = time;
     this.grid.visible = this.glow.visible = g > 0.003;
-    this.starMat.opacity = 0.7 * this.starLevel;
+    this.starMat.opacity = (calm ? 0.5 : 0.7) * this.starLevel;
     this.stars.visible = this.starLevel > 0.01;
-    this.stars.rotation.z = time * 0.004;
+    // The far starfield never turns in comfort mode: it is the stable backdrop.
+    this.stars.rotation.z = calm ? 0 : time * 0.004;
   }
 
   dispose() {

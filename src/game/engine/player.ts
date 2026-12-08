@@ -69,6 +69,9 @@ export class Player {
   private nSparks: number;
 
   private pulse = 0;
+  /** Largest bank angle (radians) and how bright a flash may get, set by comfort mode. */
+  private bankMax = 0.6;
+  private flashGain = 0.8;
   private tmpA = new Vector3();
   private tmpB = new Vector3();
   private tmpT = new Vector3();
@@ -234,7 +237,13 @@ export class Player {
   }
 
   flash(k = 1) {
-    this.pulse = Math.max(this.pulse, k);
+    this.pulse = Math.max(this.pulse, k * this.flashGain);
+  }
+
+  /** 0 = full effects, 1 = comfort, 2 = Story mode. The mesh may bank a little; the camera never does. */
+  setComfort(level: number) {
+    this.bankMax = level === 0 ? 0.6 : level === 1 ? 0.4 : 0.25;
+    this.flashGain = level === 0 ? 0.8 : level === 1 ? 0.5 : 0.35;
   }
 
   /** Snap position and clear history, e.g. when a run restarts. */
@@ -260,16 +269,18 @@ export class Player {
     this.body.position.copy(this.pos);
     this.light.position.copy(this.pos);
 
-    const bank = Math.max(-0.9, Math.min(0.9, -this.vel.x * 0.09));
-    const pitch = Math.max(-0.6, Math.min(0.6, this.vel.y * 0.07));
-    this.body.rotation.z += (bank - this.body.rotation.z) * Math.min(1, dt * 10);
-    this.body.rotation.x += (pitch - this.body.rotation.x) * Math.min(1, dt * 10);
+    const bm = this.bankMax;
+    const bank = Math.max(-bm, Math.min(bm, -this.vel.x * 0.07));
+    const pitch = Math.max(-bm * 0.6, Math.min(bm * 0.6, this.vel.y * 0.05));
+    this.body.rotation.z += (bank - this.body.rotation.z) * Math.min(1, dt * 6);
+    this.body.rotation.x += (pitch - this.body.rotation.x) * Math.min(1, dt * 6);
     this.core.rotation.y = time * 1.7;
     this.core.rotation.x = time * 0.9;
     this.ring.rotation.z = time * 2.2;
     this.ring2.rotation.z = -time * 1.3;
 
-    this.pulse = Math.max(0, this.pulse - dt * 2.5);
+    // Flashes fade over ~0.4 s or more, never a hard blink.
+    this.pulse = Math.max(0, this.pulse - dt * 2);
     const breathe = 1 + Math.sin(time * 4) * 0.04;
     this.coreMat.uniforms.uTime.value = time;
     this.coreMat.uniforms.uPulse.value = this.pulse;

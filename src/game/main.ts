@@ -8,7 +8,7 @@ import { esc } from '../ui/dom';
 import type { Stage } from './contract';
 import type { Game } from './engine/game';
 import type { UiHooks } from './engine/types';
-import { Card } from './ui/card';
+import { Card, legendOf } from './ui/card';
 import { mountDebug } from './ui/debug';
 import { Floaters } from './ui/floaters';
 import { Hud } from './ui/hud';
@@ -27,11 +27,28 @@ const root = document.documentElement;
 root.dataset.quality = quality;
 if (reduced) root.dataset.reducedMotion = '';
 
+// Comfort mode is on unless the player turned it off (stored) or the URL says
+// ?comfort=0. The URL wins for this visit but is not stored.
+const COMFORT_KEY = 'overdrive.comfort';
+function readComfort(): boolean {
+  const p = params.get('comfort');
+  if (p === '0' || p === 'off' || p === 'false') return false;
+  if (p === '1' || p === 'on' || p === 'true') return true;
+  try {
+    return localStorage.getItem(COMFORT_KEY) !== '0';
+  } catch {
+    return true;
+  }
+}
+let comfort = readComfort();
+root.toggleAttribute('data-comfort', comfort || reduced);
+
 const canvas = q<HTMLCanvasElement>('[data-canvas]');
 const titleEl = q('[data-screen="title"]');
 const resultsEl = q('[data-screen="results"]');
 const launchBtn = q<HTMLButtonElement>('[data-launch]');
 const autoBtn = q<HTMLButtonElement>('[data-autopilot]');
+const comfortBtn = q<HTMLButtonElement>('[data-comfort-toggle]');
 const soundBtns = [q<HTMLButtonElement>('[data-sound]'), q<HTMLButtonElement>('[data-sound-hud]')];
 const pauseMenu = q('[data-pause-menu]');
 const live = q('[data-live]');
@@ -88,6 +105,19 @@ autoBtn.addEventListener('click', () => {
   game?.setAutopilot(autopilot);
 });
 
+setPressed(comfortBtn, comfort);
+comfortBtn.addEventListener('click', () => {
+  comfort = !comfort;
+  setPressed(comfortBtn, comfort);
+  root.toggleAttribute('data-comfort', comfort || reduced);
+  try {
+    localStorage.setItem(COMFORT_KEY, comfort ? '1' : '0');
+  } catch {
+    /* private mode: the choice lasts for this visit */
+  }
+  game?.setComfort(comfort);
+});
+
 function setSound(on: boolean) {
   soundOn = on;
   for (const b of soundBtns) setPressed(b, on);
@@ -106,9 +136,11 @@ const ui: UiHooks = {
     toast.hide();
     card.show(i, total, stage, role);
     hud.stage(i, stage, role);
+    const legend = legendOf(stage);
     announce(
       `Stage ${i + 1} of ${total}: ${stage.meta.year}, ${shortCompany(role.company)}, ${role.title}. ` +
-        `${stage.meta.world}. ${stage.meta.verb}: ${stage.meta.instruction}.`,
+        `${stage.meta.world}. ${stage.meta.verb}: ${stage.meta.instruction}. ` +
+        `Collect: ${legend.good}.${legend.bad ? ` Avoid: ${legend.bad}.` : ''}`,
     );
   },
   stagePlay() {
@@ -124,11 +156,19 @@ const ui: UiHooks = {
   },
   hit(label, x, y) {
     floaters.show(label ?? 'Hit', x, y, 'hit', '−uptime');
+    // An edge tint instead of camera shake: eased in and out, never a blink.
+    const calm = comfort || reduced;
     vignette.getAnimations().forEach((a) => a.cancel());
-    vignette.animate([{ opacity: 0 }, { opacity: 1, offset: 0.15 }, { opacity: 0 }], { duration: reduced ? 300 : 520, easing: 'ease-out' });
+    vignette.animate([{ opacity: 0 }, { opacity: calm ? 0.55 : 0.8, offset: 0.3 }, { opacity: 0 }], {
+      duration: calm ? 700 : 560,
+      easing: 'ease-in-out',
+    });
   },
   fact(text) {
     toast.show(text);
+  },
+  horizon(y) {
+    root.style.setProperty('--horizon', y.toFixed(4));
   },
   finale() {
     card.reset();
@@ -169,7 +209,7 @@ async function boot() {
     stages = loaded.stages;
     if (loaded.stubbed.length && DEBUG) console.info('[overdrive] stub stages:', loaded.stubbed.join(', '));
     hud.build(stages);
-    game = new Game({ canvas, quality, reduced, fast: FAST, stages, roles: profile.roles, ui });
+    game = new Game({ canvas, quality, reduced, comfort, fast: FAST, stages, roles: profile.roles, ui });
     game.setAutopilot(autopilot);
     game.sfx.setMuted(!soundOn);
     if (DEBUG) {

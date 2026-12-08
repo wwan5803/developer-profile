@@ -376,8 +376,12 @@
     color: var(--ink-faint);
   }
 
+  /* Fixed width for the longest month ("Sept 2019"), so the readout never
+     shifts as the clock ticks. */
   .timeline__clock {
-    min-width: 9ch;
+    flex: none;
+    width: calc(9ch + 9 * var(--tracking-mono));
+    white-space: nowrap;
     color: var(--volt);
   }
 
@@ -589,6 +593,67 @@
     animation: timeline-pulse 1.4s var(--ease-out-expo) infinite;
   }
 
+  /* ---- Scroll-driven scrub --------------------------------------------- */
+  /* Where supported, the compositor moves the line in step with the scroll:
+     only transforms animate, against a view timeline on the tall section.
+     Its "contain" range is exactly the pinned stretch. JS sets the --tl-*
+     lengths on resize and otherwise only updates the discrete state. */
+  @supports (animation-timeline: view()) and (animation-range: contain 0% contain 100%) {
+    .timeline--live {
+      view-timeline: --tl-scrub block;
+      /* Ignore the page's scroll-padding, so the range matches the pin. */
+      view-timeline-inset: 0px;
+    }
+
+    .timeline--live .timeline__track,
+    .timeline--live .timeline__charge,
+    .timeline--live .timeline__charge-inner,
+    .timeline--live .timeline__current {
+      animation-timing-function: linear;
+      animation-fill-mode: both;
+      animation-timeline: --tl-scrub;
+      animation-range: contain 0% contain 100%;
+    }
+
+    .timeline--live .timeline__track {
+      animation-name: timeline-track;
+      /* The track holds still at both ends; it pans only in between. */
+      animation-range: contain var(--tl-r0, 0%) contain var(--tl-r1, 100%);
+    }
+
+    .timeline--live .timeline__charge {
+      animation-name: timeline-charge;
+    }
+
+    .timeline--live .timeline__charge-inner {
+      animation-name: timeline-charge-inner;
+    }
+
+    .timeline--live .timeline__current {
+      animation-name: timeline-current;
+    }
+  }
+
+  @keyframes timeline-track {
+    from { transform: translate3d(var(--tl-x0, 0px), 0, 0); }
+    to { transform: translate3d(var(--tl-x1, 0px), 0, 0); }
+  }
+
+  @keyframes timeline-charge {
+    from { transform: translate3d(calc(-1 * var(--tl-w, 0px)), 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes timeline-charge-inner {
+    from { transform: translate3d(var(--tl-w, 0px), 0, 0); }
+    to { transform: translate3d(0, 0, 0); }
+  }
+
+  @keyframes timeline-current {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(var(--tl-w, 0px), 0, 0); }
+  }
+
   /* ---- Stations -------------------------------------------------------- */
   .timeline__stations {
     position: absolute;
@@ -657,6 +722,7 @@
     background: var(--bg);
     border: 2px solid color-mix(in oklab, var(--era) 45%, transparent);
     border-radius: 50%;
+    transform: scale(1);
     transition:
       transform var(--dur-base) var(--ease-spring),
       opacity var(--dur-base) var(--ease-out-expo);
@@ -759,12 +825,17 @@
   .timeline--live .timeline__item {
     grid-area: 1 / 1;
     min-height: 0;
+    /* A long role scrolls inside its panel, then hands the wheel back to the
+       page. overscroll-behavior: contain here would trap every wheel and
+       trackpad gesture that starts over a panel, which stalls the scrub. */
     overflow-y: auto;
-    overscroll-behavior: contain;
     scrollbar-width: thin;
     opacity: 0;
     visibility: hidden;
-    transform: translate3d(0, 0.75rem, 0);
+    /* 2D, and never "none": hidden panels stay off the compositor, and a
+       switch only changes the offset, not whether a transform exists, which
+       would relayout the panel on every frame of the fade. */
+    transform: translate(0, 0.75rem);
     transition:
       opacity var(--dur-base) var(--ease-out-expo),
       transform var(--dur-slow) var(--ease-out-expo),
@@ -774,7 +845,7 @@
   .timeline--live .timeline__item.is-active {
     opacity: 1;
     visibility: visible;
-    transform: none;
+    transform: translate(0, 0);
     transition-delay: 0s;
   }
 

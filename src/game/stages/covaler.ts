@@ -2,7 +2,9 @@
 // The player rides a river of data particles past holographic dashboards and
 // threads glowing filter rings. Every threaded ring fires a data packet to a
 // giant bar chart on the horizon, so the dashboard builds itself from the
-// player's run. All motion runs in shaders driven by distance and time.
+// player's run. All motion runs in shaders driven by distance and time. In
+// comfort mode the ribbons run straight (no twist around the corridor), the
+// side dashboards fade before they sweep past, and nothing scans or flickers.
 import {
   AdditiveBlending,
   BufferAttribute,
@@ -22,10 +24,10 @@ import {
 } from 'three';
 import type { GameEvent, Stage, StageContext } from '../contract';
 import meta from './covaler.meta';
-import { LabelLayer } from './_shared-b/labels';
 import { RingLayer, RingSpec } from './_shared-b/rings';
 import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
 import { Pilot } from './_pilot';
+import { GOOD, LabelPills, Markers } from './_shared/interactive';
 
 
 // Track layout (distance units; the world moves ~28 units per second).
@@ -80,12 +82,16 @@ let dist = 0;
 let nextRing = 0;
 let factsSent = 0;
 let rings: RingLayer | null = null;
-let labels: LabelLayer | null = null;
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
+let calm = true;
+/** Magnet pull of the next ring this frame (0..1), for the tether. */
+let pullK = 0;
 const pilot = new Pilot();
 const ringSpecs: RingSpec[] = [];
 // Path positions before the magnet pulls a ring towards the player.
 const ringHome = new Float32Array(48);
-const LABEL_LIFT = 1.45;
+const LABEL_LIFT = 1.4;
 const gateEvents: GameEvent[] = [];
 const facts: GameEvent[] = [];
 const barState = new Float32Array(24);
@@ -100,6 +106,8 @@ const uShared = {
   uDist: { value: 0 },
   uTime: { value: 0 },
   uScale: { value: 600 },
+  /** 1 in comfort mode: straight ribbons, no scanlines, calmer panels. */
+  uCalm: { value: 1 },
 };
 
 function pickHighlight(role: StageContext['role'], re: RegExp, fallback: string) {
@@ -140,6 +148,7 @@ function buildRiver(c: StageContext) {
       uniform float uTime;
       uniform float uScale;
       uniform float uSize;
+      uniform float uCalm;
       varying vec3 vCol;
       varying float vA;
       ${FOG_GLSL}
@@ -178,7 +187,8 @@ function buildRiver(c: StageContext) {
           float z = zFlow(r0, 1.45 + 0.06 * mod(k, 4.0), 6.0);
           float a0 = -0.55 + (k / 13.0) * 4.24;
           float R = 7.0 + mod(k * 3.7, 5.0);
-          float a = a0 + z * 0.01 + 0.32 * sin(z * 0.028 + k * 1.7 + uTime * 0.45);
+          // In comfort mode the ribbons do not twist around the corridor as they approach.
+          float a = a0 + (z * 0.01 + 0.32 * sin(z * 0.028 + k * 1.7 + uTime * 0.45)) * (1.0 - uCalm * 0.85);
           vec2 c = vec2(cos(a) * R * 1.35, sin(a) * R * 0.75 + 0.8);
           float t = (r1 - 0.5);
           vec2 tang = vec2(-sin(a), cos(a));
@@ -186,8 +196,7 @@ function buildRiver(c: StageContext) {
           p = vec3(c, z);
           float edge = 1.0 - abs(t) * 2.0;
           vCol = mix(CYAN, WHITE, smoothstep(0.6, 1.0, edge) * 0.8);
-          if (fract(r2 * 91.0) < 0.035) vCol = VOLT;
-          vA = 0.35 + 0.65 * edge;
+          vA = (0.35 + 0.65 * edge) * (1.0 - uCalm * 0.35);
           size = 0.07 + 0.05 * edge;
         } else {
           // Data motes: slow sparks drifting near the corridor walls.
@@ -195,11 +204,12 @@ function buildRiver(c: StageContext) {
           float x = (r1 * 2.0 - 1.0) * 15.0;
           float y = -3.6 + r2 * 10.0;
           if (abs(x) < 5.2 && y < 3.6) x = sign(x) * (5.2 + abs(x) * 0.6);
-          x += 0.6 * sin(uTime * 0.7 + r0 * 40.0);
-          y += 0.5 * sin(uTime * 0.9 + r1 * 30.0 + z * 0.05);
+          x += 0.6 * (1.0 - uCalm * 0.6) * sin(uTime * 0.7 + r0 * 40.0);
+          y += 0.5 * (1.0 - uCalm * 0.6) * sin(uTime * 0.9 + r1 * 30.0 + z * 0.05);
           p = vec3(x, y, z);
-          vCol = fract(r2 * 57.0) < 0.12 ? VOLT : mix(CYAN, WHITE, fract(r1 * 23.0));
-          vA = 0.6 + 0.4 * sin(uTime * 2.5 + r0 * 60.0);
+          // Decoration: cyan and white only, volt is kept for the filter rings.
+          vCol = mix(CYAN, WHITE, fract(r1 * 23.0)) * 0.8;
+          vA = 0.6 + 0.4 * sin(uTime * mix(2.5, 0.8, uCalm) + r0 * 60.0);
           size = 0.05 + 0.1 * fract(r1 * 17.0);
         }
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -303,10 +313,12 @@ function buildPanels(c: StageContext) {
       attribute vec4 aPanel; // x, y, s, type
       attribute vec4 aMeta;  // w, h, facing (cos), seed
       uniform float uDist;
+      uniform float uCalm;
       varying vec2 vUv;
       varying vec4 vMeta;
       varying float vType;
       varying float vDepth;
+      varying float vNear;
       void main() {
         float side = sign(aPanel.x);
         float z = -108.0 + mod(uDist + aPanel.z, 120.0);
@@ -319,14 +331,18 @@ function buildPanels(c: StageContext) {
         vMeta = aMeta;
         vType = aPanel.w;
         vDepth = -mv.z;
+        // Comfort: big panels fade out before they sweep across the edge of view.
+        vNear = 1.0 - uCalm * smoothstep(-38.0, -16.0, z);
       }
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uCalm;
       varying vec2 vUv;
       varying vec4 vMeta;
       varying float vType;
       varying float vDepth;
+      varying float vNear;
       ${FOG_GLSL}
       const vec3 CYAN = vec3(0.24, 0.88, 1.0);
       const vec3 VOLT = vec3(0.78, 1.0, 0.24);
@@ -352,7 +368,7 @@ function buildPanels(c: StageContext) {
           float word = step(0.25, fract(hx)) * step(h1(floor(hx) + seed), 0.75) * step(vUv.x, 0.55);
           content += word * step(0.035, hy) * step(hy, 0.085) * 0.55;
           float dot1 = 1.0 - smoothstep(0.012, 0.02, length((vUv - vec2(0.93, 0.94)) * vec2(sz.x / sz.y, 1.0)));
-          volt += dot1 * (0.6 + 0.4 * sin(uTime * 4.0 + seed));
+          volt += dot1 * (0.6 + 0.4 * sin(uTime * mix(4.0, 1.0, uCalm) + seed));
         } else {
           vec2 c = vec2((vUv.x - 0.06) / 0.88, (vUv.y - 0.08) / 0.75);
           if (c.x > 0.0 && c.x < 1.0 && c.y > 0.0 && c.y < 1.0) {
@@ -397,14 +413,15 @@ function buildPanels(c: StageContext) {
             }
           }
         }
-        float scan = 0.82 + 0.18 * sin(w.y * 40.0 - uTime * 3.0);
+        float scan = mix(0.82 + 0.18 * sin(w.y * 40.0 - uTime * 3.0), 1.0, uCalm);
         #ifdef LOW
           scan = 1.0;
         #endif
         float sweep = exp(-abs(fract(vUv.y - uTime * 0.12 + vMeta.w) - 0.5) * 30.0) * 0.25;
-        vec3 col = CYAN * (bg + grid + content * scan + frame * 0.9 + glowEdge + corner * 0.9 + sweep) + VOLT * volt;
-        float a = 1.0 - fogF(vDepth);
-        gl_FragColor = vec4(col * a * 0.34, 1.0);
+        // Decoration: volt accents are muted so they never read as a pickup.
+        vec3 col = CYAN * (bg + grid + content * scan + frame * 0.9 + glowEdge + corner * 0.9 + sweep) + mix(CYAN, VOLT, 0.4) * volt * 0.5;
+        float a = (1.0 - fogF(vDepth)) * vNear;
+        gl_FragColor = vec4(col * a * 0.3, 1.0);
           ${OUT_GLSL}
       }
     `,
@@ -437,6 +454,7 @@ function buildThread() {
       uniform float uDist;
       uniform float uTime;
       uniform float uScale;
+      uniform float uCalm;
       varying float vA;
       varying float vV;
       ${FOG_GLSL}
@@ -446,7 +464,7 @@ function buildThread() {
         vec3 p = vec3(trackPath(aS), z);
         vec4 mv = modelViewMatrix * vec4(p, 1.0);
         gl_Position = projectionMatrix * mv;
-        float pulse = 0.5 + 0.5 * sin(aS * 0.9 - uTime * 9.0);
+        float pulse = 0.5 + 0.5 * sin(aS * 0.9 - uTime * mix(9.0, 2.5, uCalm));
         float px = (0.07 + 0.05 * pulse) * uScale / max(0.1, -mv.z);
         gl_PointSize = clamp(px, 1.5, 14.0);
         vA = (1.0 - fogF(-mv.z)) * smoothstep(-70.0, -12.0, z) * (1.0 - smoothstep(-6.0, -1.0, z)) * (0.35 + 0.65 * pulse);
@@ -460,8 +478,8 @@ function buildThread() {
         vec2 q = gl_PointCoord - 0.5;
         float d = dot(q, q) * 4.0;
         if (d > 1.0) discard;
-        vec3 col = mix(vec3(0.24, 0.88, 1.0), vec3(0.78, 1.0, 0.24), vV);
-        gl_FragColor = vec4(col * exp(-d * 3.0) * vA, 1.0);
+        vec3 col = mix(vec3(0.24, 0.88, 1.0), vec3(0.5, 0.95, 0.65), vV);
+        gl_FragColor = vec4(col * exp(-d * 3.0) * vA * 0.8, 1.0);
           ${OUT_GLSL}
       }
     `,
@@ -500,6 +518,7 @@ function buildChart(role: StageContext['role']) {
   const mat = new ShaderMaterial({
     uniforms: {
       uTime: uShared.uTime,
+      uCalm: uShared.uCalm,
       uBar: { value: barState },
       uH: { value: barHeight },
       uN: { value: RING_N },
@@ -519,6 +538,7 @@ function buildChart(role: StageContext['role']) {
     `,
     fragmentShader: /* glsl */ `
       uniform float uTime;
+      uniform float uCalm;
       uniform float uBar[24];
       uniform float uH[24];
       uniform float uN;
@@ -593,7 +613,7 @@ function buildChart(role: StageContext['role']) {
             col += WHITE * (1.0 - smoothstep(0.003, 0.009, ld)) * 0.9 + CYAN * exp(-ld * 60.0) * 0.3;
           }
         }
-        float scan = 0.9 + 0.1 * sin(uv.y * 400.0 - uTime * 6.0);
+        float scan = mix(0.9 + 0.1 * sin(uv.y * 400.0 - uTime * 6.0), 1.0, uCalm);
         gl_FragColor = vec4(col * scan * uFade, 1.0);
           ${OUT_GLSL}
       }
@@ -699,6 +719,9 @@ const stage: Stage = {
     uShared.uDist.value = 0;
     uShared.uTime.value = 0;
     uShared.uScale.value = pointScale(c.renderer, c.camera);
+    calm = c.comfort !== false || c.reduced;
+    uShared.uCalm.value = calm ? 1 : 0;
+    pullK = 0;
 
     const names = buildRingLabels(c.role);
     const pt = { x: 0, y: 0 };
@@ -729,27 +752,24 @@ const stage: Stage = {
     );
 
     const low = c.quality === 'low';
-    rings = new RingLayer(ringSpecs, { color: c.palette.flow, hit: c.palette.volt, ticks: 16, low, reduced: c.reduced }, meta.fog);
-    labels = new LabelLayer(
-      ringSpecs.map((r, i) => ({ text: names[i], x: r.x, y: r.y + r.r * LABEL_LIFT + 0.1, s: r.s, height: 0.34 })),
-      c.palette.flow,
-      meta.fog,
-    );
+    // Filter rings are gates: volt, with the shared dashed ring and reticle.
+    rings = new RingLayer(ringSpecs, { color: c.palette.volt, hit: c.palette.flow, low, reduced: c.reduced }, meta.fog);
+    markers = new Markers(8, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm);
+    pills = new LabelPills(names.map((text) => ({ text })), c.renderer, c.palette, 3);
     const chart = buildChart(c.role);
     chartFade = chart.fade;
-    meshes.push(buildSky(), buildRiver(c), buildPanels(c), buildThread(), rings.mesh, labels.mesh, chart.mesh, buildPackets());
+    meshes.push(buildSky(), buildRiver(c), buildPanels(c), buildThread(), rings.mesh, chart.mesh, buildPackets(), markers.mesh, pills.mesh);
     for (const m of meshes) c.root.add(m);
   },
 
   update(t, dt, p) {
     const c = ctx;
-    if (!c || !rings || !labels) return;
+    if (!c || !rings || !markers || !pills) return;
     dist += c.speed * dt;
     uShared.uDist.value = dist;
     uShared.uTime.value = t;
     uShared.uScale.value = pointScale(c.renderer, c.camera);
     rings.set(dist, t);
-    labels.set(dist, t);
     if (chartFade) chartFade.value = Math.min(1, t / 1.5);
 
     // Filter magnet: the next ring leans towards a player who is close, so a
@@ -769,8 +789,8 @@ const stage: Stage = {
         r.x = hx + dx * inv;
         r.y = hy + dy * inv;
         rings.move(nextRing, r.x, r.y);
-        labels.move(nextRing, r.x, r.y + r.r * LABEL_LIFT + 0.1);
-      }
+        pullK = reach * Math.min(1, (z + 16) / 12);
+      } else pullK = 0;
     }
 
     while (nextRing < RING_N && dist >= ringSpecs[nextRing].s) {
@@ -780,7 +800,6 @@ const stage: Stage = {
       const ok = dx * dx + dy * dy < r.r * r.r * 0.9;
       if (ok) {
         rings.mark(nextRing, t, 1);
-        labels.hide(nextRing, t);
         c.emit(gateEvents[nextRing]);
         const slot = packetNext++ % PACKETS;
         packetFrom[slot].set(c.player.pos.x, c.player.pos.y, 0);
@@ -796,10 +815,26 @@ const stage: Stage = {
         barState[nextRing] = -2;
       }
       nextRing++;
+      pullK = 0;
     }
+
+    // Shared good signature on the upcoming rings, the magnet tether and labels.
+    markers.begin(c.player.pos);
+    pills.begin();
+    for (let i = nextRing; i < Math.min(RING_N, nextRing + 6); i++) {
+      const r = ringSpecs[i];
+      const z = dist - r.s;
+      if (z < -96) break;
+      markers.gate(r.x, r.y, z, r.r, GOOD, 1, i);
+      if (i === nextRing && pullK > 0.05) markers.tether(r.x, r.y, z, GOOD, pullK);
+      pills.add(i, r.x, r.y + r.r * LABEL_LIFT, z, 0.36);
+    }
+    markers.end(t);
+    pills.end(c.camera);
 
     if (factsSent < facts.length && p >= FACT_DUE[factsSent]) c.emit(facts[factsSent++]);
   },
+
 
   autopilot(out) {
     if (!ctx) return false;
@@ -819,9 +854,11 @@ const stage: Stage = {
     for (const m of meshes) m.removeFromParent();
     for (const d of disposables) d.dispose();
     rings?.dispose();
-    labels?.dispose();
+    markers?.dispose();
+    pills?.dispose();
     rings = null;
-    labels = null;
+    markers = null;
+    pills = null;
     chartFade = null;
     ctx = null;
     meshes.length = 0;

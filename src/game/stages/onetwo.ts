@@ -2,7 +2,10 @@
 // Conductor, a cathedral of DSL code columns, catches incoming tickets and
 // routes each one through the matching lane gate: routine tickets left to
 // Automate, complex tickets right to Escalate. An Ops time meter drains
-// towards the real result from the Conductor V2 case study.
+// towards the real result from the Conductor V2 case study. The code walls and
+// the ticket storm overhead are decoration (muted); live tickets carry the
+// shared ring and reticle, and while a ticket is carried the matching gate gets
+// the gate reticle and the wrong one gets hazard tape.
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -34,10 +37,10 @@ import {
   pixelScale,
   rng,
   smooth,
-  textAtlas,
   type U,
 } from './_shared-c/kit';
 import { Pilot } from './_pilot';
+import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './_shared/interactive';
 
 const FLOOR_Y = -4.6;
 /** Columns live in a z loop that wraps behind the camera. */
@@ -74,7 +77,10 @@ uniform float uFade;
 uniform float uReduced;
 /** Distance of the closing automation wave from the camera, or < 0 when idle. */
 uniform float uWave;
+/** 1 in comfort mode: calm glyph rain, no execution flashes, no white surges. */
+uniform float uCalm;
 ${GLSL_UTIL}
+${GLSL_DECOR}
 `;
 
 const columnVert = /* glsl */ `
@@ -140,23 +146,25 @@ void main() {
 #else
     // Glyph rain: each glyph column has a falling bright head and a fading trail.
     float ci = floor(vFace.x / 0.078);
-    float rate = 2.0 + hash11(ci + vSeed * 50.0) * 5.0;
+    float rate = (2.0 + hash11(ci + vSeed * 50.0) * 5.0) * (1.0 - uCalm * 0.7);
     float head = fract(hash11(ci * 1.7 + vSeed * 13.0) - uTime * rate / 24.0) * 24.0;
     float dy = mod(vFace.y - head, 24.0);
-    float rain = exp(-dy * 0.5) * 1.8 + exp(-dy * 6.0) * 1.5;
+    float rain = (exp(-dy * 0.5) * 1.8 + exp(-dy * 6.0) * 1.5) * (1.0 - uCalm * 0.7);
 #endif
-    // Now and then a line of DSL "executes" and flashes white.
+    // Now and then a line of DSL "executes" and flashes (never in comfort mode).
     float li = floor((vFace.y - scroll) / 0.2);
-    float exec = step(0.992, hash21(vec2(li, floor(uTime * 2.5) + vSeed * 31.0))) * (1.0 - uReduced * 0.7);
+    float exec = step(0.992, hash21(vec2(li, floor(uTime * 2.5) + vSeed * 31.0))) * (1.0 - max(uReduced * 0.7, uCalm));
     float wv = uWave > 0.0 ? exp(-abs(vDepth - uWave) * 0.3) : 0.0;
-    c += (tx.rgb * (0.45 + rain + wv * 3.0) + exec * tx.a * uInk * 1.1) * inset;
+    // Decoration: the code is muted so its volt and heat tokens never read as gameplay.
+    vec3 code = decor(tx.rgb, 0.55, 0.75);
+    c += (code * (0.45 + rain + wv * mix(3.0, 0.8, uCalm)) + exec * tx.a * uInk * 1.1) * inset;
     // Faint scan band sweeping up the wall.
     float band = fract(vFace.y / 30.0 - uTime * 0.12 - vSeed);
     c += uFlow * 0.04 * exp(-(band - 0.5) * (band - 0.5) * 324.0) * inset;
   }
   // Glowing vertical edges, and floor seams on the front faces.
   float wave = uWave > 0.0 ? exp(-abs(vDepth - uWave) * 0.3) : 0.0;
-  c += (uFlow * 0.45 + vec3(0.2) + uVolt * wave * 1.5) * edge;
+  c += (uFlow * 0.4 + vec3(0.15) + uFlow * wave * mix(1.5, 0.5, uCalm)) * edge;
   if (vFront > 0.5) {
     float seam = abs(fract(vFace.y / 4.0) - 0.5) * 4.0;
     c += uFlow * 0.05 * exp(-seam * 30.0);
@@ -202,18 +210,18 @@ void main() {
   c += uInk * 0.12 * grid(g, 10.0);
   // Lane tint: Automate (left) is cyan, Escalate (right) is volt. Heat is
   // kept for mistakes, as in every other world.
-  float lane = (1.0 - smoothstep(3.0, 5.0, ax)) * 0.022;
+  float lane = (1.0 - smoothstep(3.0, 5.0, ax)) * 0.018;
   c += (vW.x < 0.0 ? uFlow : uVolt) * lane;
   // Corridor rails and the dashed centre divider.
   float fw = fwidth(vW.x);
   float rail = 1.0 - smoothstep(0.0, fw * 1.5 + 0.02, abs(ax - 4.0));
   float centre = 1.0 - smoothstep(0.0, fw * 1.5 + 0.03, ax);
   float dash = step(0.45, fract(wz / 3.0));
-  c += uInk * 0.35 * rail + uVolt * 0.6 * centre * dash;
+  c += uInk * 0.3 * rail + uInk * 0.3 * centre * dash;
   // Data packets travelling towards the player on the rails.
-  float pk = fract(wz / 24.0 + uTime * 0.9 + step(0.0, vW.x) * 0.5);
-  c += uVolt * rail * exp(-(pk - 0.5) * (pk - 0.5) * 900.0) * 1.6;
-  if (uWave > 0.0) c += uVolt * 0.3 * exp(-abs(vDepth - uWave) * 0.4);
+  float pk = fract(wz / 24.0 + uTime * 0.9 * (1.0 - uCalm * 0.6) + step(0.0, vW.x) * 0.5);
+  c += decor(uFlow, 0.4, 0.8) * rail * exp(-(pk - 0.5) * (pk - 0.5) * 900.0) * 0.8;
+  if (uWave > 0.0) c += uFlow * mix(0.3, 0.1, uCalm) * exp(-abs(vDepth - uWave) * 0.4);
   // Light pools under the code walls.
   c += uFlow * 0.07 * exp(-(ax - 6.4) * (ax - 6.4) * 0.4);
   c = mix(c, uFogColor, fogAmt(vDepth, uFog));
@@ -270,7 +278,7 @@ ${COMMON}
 varying float vLit;
 varying float vPacket;
 void main() {
-  vec3 c = uInk * 0.12 + uFlow * vLit * 0.9 + uVolt * vPacket * 2.0;
+  vec3 c = uInk * 0.12 + uFlow * vLit * 0.7 + mix(uFlow, uInk, 0.5) * vPacket * 1.0;
   gl_FragColor = vec4(c * uFade * 0.9, 1.0);
   ${GLSL_OUT}
 }
@@ -291,7 +299,7 @@ void main() {
   float rim = smoothstep(0.66, 0.78, d) * (1.0 - smoothstep(0.86, 1.0, d));
   float fill = 1.0 - smoothstep(0.6, 0.66, d);
   vec3 tint = mix(uInk * 0.25, uFlow, clamp(vLit * 1.4, 0.0, 1.0));
-  vec3 c = tint * rim * (0.6 + vLit) + uFlow * fill * vLit * 0.35 + (uVolt + 0.4) * vPacket * (fill + rim) * 1.2;
+  vec3 c = tint * rim * (0.6 + vLit) + uFlow * fill * vLit * 0.35 + mix(uFlow, uInk, 0.5) * vPacket * (fill + rim) * 0.8;
   gl_FragColor = vec4(c * uFade, 1.0);
   ${GLSL_OUT}
 }
@@ -395,7 +403,8 @@ varying float vType;
 varying float vAlpha;
 void main() {
   vec4 k = ticketCard(vUv, vType, 0.0, 0.6);
-  gl_FragColor = vec4(k.rgb * k.a * vAlpha * 0.7, 1.0);
+  // Decoration: ambient tickets are grey ghosts, so only live tickets look catchable.
+  gl_FragColor = vec4(decor(k.rgb, 0.85, 0.5) * k.a * vAlpha * 0.6, 1.0);
   ${GLSL_OUT}
 }
 `;
@@ -461,7 +470,6 @@ void main() {
 const gateFrag = /* glsl */ `
 ${COMMON}
 ${CARD}
-uniform sampler2D uLabels;
 varying vec2 vUv;
 varying vec4 vG;
 varying vec4 vZ;
@@ -484,17 +492,14 @@ void main() {
   vec2 ip = (L - vec2(${(GATE_W / 2).toFixed(3)}, 3.0)) / 1.25;
   float ic = type < 0.5 ? sdGear(ip) : sdPerson(ip);
   float icon = inF * (fillOf(ic * 0.2) * 0.07 + exp(-abs(ic) * 22.0) * 0.28);
-  // Lane label above the frame.
-  float band = step(top + 0.05, L.y);
-  vec2 lu = vec2(vUv.x, (L.y - top - 0.05) / (${GATE_H.toFixed(2)} - top - 0.05));
-  float txt = band * texture2D(uLabels, vec2(lu.x, 1.0 - (type + 1.0 - lu.y) / 2.0)).a;
+  // The lane label is a shared pill above the frame (see update()).
   vec3 c = tc * (frame + bracket * 1.4 + inner + icon + inF * 0.035) + vec3(1.0) * bracket * 0.3;
-  c += tc * txt * 1.1 + vec3(1.0) * pow(max(txt, 0.0), 3.0) * 0.6;
-  // Feedback: a white surge when sorted correctly, heat static when misrouted.
+  // Feedback: a volt glow when sorted correctly (a white surge outside comfort
+  // mode), slow heat when misrouted.
   float good = vZ.y;
-  c += mix(tc, vec3(1.0), 0.5) * good * (frame * 1.5 + inF * 0.25 + bracket);
+  c += mix(tc, vec3(1.0), 0.5 * (1.0 - uCalm)) * good * (frame * mix(1.5, 0.7, uCalm) + inF * mix(0.25, 0.08, uCalm) + bracket);
   float bad = vZ.z;
-  float stat = mix(hash21(floor(L * 9.0) + floor(uTime * 24.0)), 0.6, uReduced);
+  float stat = mix(hash21(floor(L * 9.0) + floor(uTime * 24.0)), 0.6 + 0.2 * sin(uTime * 3.0), max(uReduced, uCalm));
   c += uHeat * bad * inF * (0.15 + stat * 0.5);
   gl_FragColor = vec4(c * vFade * vG.w, 1.0);
   ${GLSL_OUT}
@@ -531,7 +536,7 @@ void main() {
   // 0 automate (flow), 1 escalate (volt), 2 misrouted (heat).
   vec3 tc = vB2.x < 0.5 ? uFlow : vB2.x < 1.5 ? uVolt : uHeat;
   float k = (1.0 - vB.w) * (1.0 - vB.w);
-  gl_FragColor = vec4(mix(tc, vec3(1.0), 0.3) * ring * k * 1.4, 1.0);
+  gl_FragColor = vec4(mix(tc, vec3(1.0), 0.3 * (1.0 - uCalm)) * ring * k * mix(1.4, 0.8, uCalm), 1.0);
   ${GLSL_OUT}
 }
 `;
@@ -568,7 +573,7 @@ void main() {
   float dy = min(L.y, 1.8 - L.y);
   float d = min(dx, dy);
   vec3 c = vec3(0.004, 0.008, 0.016);
-  float a = 0.62;
+  float a = 0.7;
   c += uFlow * (smoothstep(0.03, 0.0, d) * 0.7 + step(d, 0.06) * step(dx, 0.4) * step(dy, 0.4) * 1.2);
   // Labels.
   float lab = region(L, vec4(0.2, 1.24, 2.2, 1.62), vec4(0.0, 0.25, 0.5, 0.5));
@@ -789,7 +794,7 @@ let pct = 100;
 let pulse = 0;
 let factsDone = 0;
 let waveAt = -1;
-const owned: (BufferGeometry | Material | CanvasTexture)[] = [];
+const owned: (BufferGeometry | Material | CanvasTexture | { dispose(): void })[] = [];
 let uniforms: Record<string, U<unknown>> = {};
 let ticketT: InstancedBufferAttribute | null = null;
 let ticketS: InstancedBufferAttribute | null = null;
@@ -798,6 +803,13 @@ let burstA: InstancedBufferAttribute | null = null;
 let burstB: InstancedBufferAttribute | null = null;
 let facts: string[] = [];
 const pilot = new Pilot();
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
+let calm = true;
+/** Pill indices: lane names (good tone), the same in bad tone, then ticket kinds. */
+const PILL_LANE = 0;
+const PILL_WRONG = 2;
+const PILL_TICKET = 4;
 
 const stage: Stage = {
   meta,
@@ -807,6 +819,7 @@ const stage: Stage = {
     const q = c.quality;
     const low = q === 'low';
     const pal = c.palette;
+    calm = c.comfort !== false || c.reduced;
     travel = 0;
     carrying = -1;
     sorted = 0;
@@ -851,6 +864,7 @@ const stage: Stage = {
       uReduced: { value: c.reduced ? 1 : 0 },
       uBloom: { value: 0 },
       uWave: { value: -1 },
+      uCalm: { value: calm ? 1 : 0 },
     };
     const U = uniforms;
     const mat = (vertexShader: string, fragmentShader: string, extra: Partial<ConstructorParameters<typeof ShaderMaterial>[0]> = {}, own: Record<string, U<unknown>> = {}) => {
@@ -983,12 +997,8 @@ const stage: Stage = {
       aZ: { data: new Float32Array(nGate * 4), size: 4, dynamic: true },
     });
     gateZ = gateGeo.getAttribute('aZ') as InstancedBufferAttribute;
-    const labels = textAtlas(
-      [{ text: 'AUTOMATE', sub: 'ROUTINE TICKETS' }, { text: 'ESCALATE', sub: 'COMPLEX TICKETS' }],
-      { w: 1024, rowH: 248, spacing: 0.16, glow: 10 },
-    );
-    owned.push(gateGeo, labels);
-    const gates = new Mesh(gateGeo, mat(gateVert, gateFrag, add, { uLabels: { value: labels } }));
+    owned.push(gateGeo);
+    const gates = new Mesh(gateGeo, mat(gateVert, gateFrag, add));
     gates.frustumCulled = false;
     gates.renderOrder = 4;
 
@@ -1020,8 +1030,25 @@ const stage: Stage = {
     uniforms.uPulse = (meter.material as ShaderMaterial).uniforms.uPulse;
 
 
+    // Shared interactivity language: rings, reticles, hazard tape and pills.
+    markers = new Markers(TICKETS * 3, pal, { near: stage.meta.fog.near, far: stage.meta.fog.far * 0.9 }, calm);
+    pills = new LabelPills(
+      [
+        { text: 'Automate' },
+        { text: 'Escalate' },
+        { text: 'Wrong lane', tone: 'bad' },
+        { text: 'Wrong lane', tone: 'bad' },
+        { text: 'Routine ticket' },
+        { text: 'Complex ticket' },
+      ],
+      c.renderer,
+      pal,
+      3,
+    );
+    owned.push(markers, pills);
+
     const group = new Group();
-    group.add(sky, floor, columns, glow, gLines, gNodes, storm, gates, ticketMesh, burstMesh, meter);
+    group.add(sky, floor, columns, glow, gLines, gNodes, storm, gates, ticketMesh, burstMesh, meter, markers.mesh, pills.mesh);
     c.root.add(group);
   },
 
@@ -1052,7 +1079,7 @@ const stage: Stage = {
         tk.z = z;
         tk.tilt = Math.sin(t * 2 + i) * 0.12;
         tk.alpha = 1;
-        tk.y = TY[i] + Math.sin(t * 2.2 + i * 1.7) * 0.15;
+        tk.y = TY[i] + goodBob(t, i * 1.7, calm);
         if (Math.abs(z) < 3) {
           const dx = pos.x - tk.x;
           const dy = pos.y - tk.y;
@@ -1140,11 +1167,46 @@ const stage: Stage = {
           za[o] = z;
           za[o + 1] = gateGood[i * 2 + s];
           za[o + 2] = gateBad[i * 2 + s];
-          za[o + 3] = z > -110 && z < 8 ? 1 : 0;
+          // While a ticket is carried, the wrong gate dims so the right one stands out.
+          const focus = carrying >= 0 && TYPES[carrying] !== s ? 0.45 : 1;
+          za[o + 3] = z > -110 && z < 8 ? focus : 0;
         }
       }
     }
     gateZ.needsUpdate = true;
+
+    // Shared signatures: live tickets (good, tethered while carried), and the
+    // next gate pair (good for the matching lane, bad for the wrong one).
+    if (markers && pills) {
+      markers.begin(pos);
+      pills.begin();
+      for (let i = 0; i < TICKETS; i++) {
+        const tk = tickets[i];
+        if (tk.state === 1 && tk.z > -95) {
+          markers.good(tk.x, tk.y, tk.z, 1.05 * tk.s, TYPES[i] === 0 ? GOOD_ALT : GOOD, 1, i);
+          pills.add(PILL_TICKET + TYPES[i], tk.x, tk.y + 0.8 * tk.s, tk.z, 0.36);
+        } else if (tk.state === 2) {
+          markers.tether(tk.x, tk.y, tk.z, TYPES[i] === 0 ? GOOD_ALT : GOOD, 0.8);
+        }
+      }
+      for (let i = 0; i < TICKETS; i++) {
+        const z = travel - (TICKET_D0 + i * TICKET_GAP + GATE_AFTER);
+        if (z < -100 || z > 1) continue;
+        const gy = GATE_BOTTOM + 3.0;
+        for (let sd = 0; sd < 2; sd++) {
+          const gx = (sd === 0 ? -1 : 1) * (GATE_W / 2 + 0.05);
+          const wrong = carrying >= 0 && TYPES[carrying] !== sd;
+          if (carrying >= 0) {
+            if (wrong) markers.hazard(gx, gy, z, 1.2, 0.9, sd);
+            else markers.gate(gx, gy, z, 1.55, sd === 0 ? GOOD_ALT : GOOD, 1, sd);
+          }
+          pills.add(wrong ? PILL_WRONG + sd : PILL_LANE + sd, gx, GATE_BOTTOM + 6.15, z, 0.42);
+        }
+        break;
+      }
+      markers.end(t);
+      pills.end(c.camera);
+    }
 
     // Bursts.
     const ba = burstA.array as Float32Array;
@@ -1172,6 +1234,7 @@ const stage: Stage = {
     U.uWave.value = waveAt >= 0 && t - waveAt < 3 ? (t - waveAt) * 45 + 2 : -1;
   },
 
+
   autopilot(out) {
     const c = ctx;
     if (!c) return false;
@@ -1192,6 +1255,8 @@ const stage: Stage = {
     ctx?.root.clear();
     ctx = null;
     ticketT = ticketS = gateZ = burstA = burstB = null;
+    markers = null;
+    pills = null;
     uniforms = {};
   },
 };

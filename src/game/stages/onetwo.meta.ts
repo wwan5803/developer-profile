@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Steer tickets: automate left, escalate right',
   duration: 14,
   fog: { color: 0x04070f, near: 28, far: 100 },
+  legend: { good: 'Tickets → matching gate', bad: 'Wrong gate' },
 };
 
 export default meta;

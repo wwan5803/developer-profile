@@ -15,6 +15,13 @@ export const BOUNDS = { x: 4, y: 2.4 } as const;
 export const SPAWN_Z = -90;
 export const DESPAWN_Z = 10;
 
+/**
+ * Camera layer for in-world text (label pills). The engine draws this layer in
+ * a second pass after bloom and without tone mapping, so labels stay sharp and
+ * at full contrast. Put an object on it with `mesh.layers.set(OVERLAY_LAYER)`.
+ */
+export const OVERLAY_LAYER = 1;
+
 export type Quality = 'high' | 'medium' | 'low';
 
 export interface Palette {
@@ -44,12 +51,26 @@ export interface StageContext {
   renderer: WebGLRenderer;
   quality: Quality;
   reduced: boolean;
+  /**
+   * Motion-comfort mode. It is on by default; players can turn it off from the title screen.
+   * When it is on, stages must avoid anything that commonly causes motion sickness:
+   * - pulsing or breathing corridor walls or tunnel radius;
+   * - full-screen or large flashes and strobing;
+   * - fast flicker;
+   * - large background elements that move sideways or rotate across the view;
+   * - dense near-field streaks.
+   * Keep motion forward-only and the horizon stable.
+   */
+  comfort: boolean;
   palette: Palette;
   /** The profile role this stage represents. Use it for labels and facts. */
   role: Role;
   /** Player position (read only, updated each frame) and collision radius. */
   player: { pos: Vector3; radius: number };
-  /** Current forward speed in world units per second (~28, eased by the engine). */
+  /**
+   * Current forward speed in world units per second, eased by the engine:
+   * ~21 and the same in every world in comfort mode, ~27 otherwise.
+   */
   readonly speed: number;
   emit(e: GameEvent): void;
 }
@@ -71,6 +92,14 @@ export interface StageMeta {
    * this to tune how much glow bloom adds; never detect bloom to dim colours.
    */
   bloom?: number;
+  /**
+   * Optional legend for the title card: what to touch and what to avoid, in
+   * one or two words each (e.g. { good: 'Tokens', bad: 'Spaghetti' }). The card
+   * shows `good` next to the volt "collect / fly through" glyph and `bad` next
+   * to the heat "avoid" glyph. Leave `bad` out when the world has no hazards.
+   * Without a legend the card shows generic labels.
+   */
+  legend?: { good: string; bad?: string };
 }
 
 export interface Stage {

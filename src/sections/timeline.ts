@@ -41,6 +41,15 @@ interface Item {
 const LIVE_MQ = '(min-width: 900px) and (min-height: 620px)';
 const PX_PER_YEAR = 150;
 const LANE_Y = [44, 18];
+/**
+ * Scroll-driven animations let the compositor move the current in step with
+ * the scroll. Browsers without them (Firefox, older Safari) get the same
+ * motion written from an animation frame.
+ */
+const SCROLL_DRIVEN =
+  typeof CSS !== 'undefined' &&
+  CSS.supports('animation-timeline: view()') &&
+  CSS.supports('animation-range: contain 0% contain 100%');
 
 const toMonths = (ym: string): number => {
   const [y, m] = ym.split('-').map(Number);
@@ -327,26 +336,35 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   let active = -1;
   let trackW = 0;
   let viewW = 0;
-  let p = -1; // eased progress, 0..1 along the axis
-  let drawnP = -2;
+  // Section geometry, cached outside the scroll path so scrolling never reads layout.
+  let secTop = 0;
+  let range = 1;
+  let scrollPos = 0;
+  /** The current's scroll-driven animation, whose progress is the scrub position. */
+  let scrub: Animation | null = null;
+  let drawnP = -1;
   let drawnMonth = -1;
   let lockIdx = -1;
+  let lockP = 0;
   let lockUntil = 0;
-  let stopFrame: (() => void) | null = null;
+  let queued: (() => void) | null = null;
   let stopVisible: (() => void) | null = null;
   let inView = false;
 
   const setActive = (i: number) => {
     if (i === active) return;
+    const prev = active;
     active = i;
-    items.forEach((_, k) => {
+    // Touch only the outgoing and incoming station, so a switch restyles two
+    // elements of each kind rather than the whole stage.
+    for (const k of prev < 0 ? items.map((it) => it.idx) : [prev, i]) {
       const on = k === i;
       stops[k].setAttribute('aria-expanded', String(on));
       stops[k].tabIndex = on ? 0 : -1;
       stations[k].classList.toggle('is-active', on);
       panels[k].classList.toggle('is-active', on);
       segLabels[k].classList.toggle('is-active', on);
-    });
+    }
     count.textContent = `${String(i + 1).padStart(2, '0')}/${String(items.length).padStart(2, '0')}`;
     timeline.dataset.era = items[i].era;
   };
@@ -364,64 +382,90 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     return spanning >= 0 ? spanning : nearest;
   };
 
+  const PAD = 28;
+  /** Track offset for a progress value: the current rides at 42% of the view, clamped at both ends. */
+  const trackX = (prog: number) => clamp(viewW * 0.42 - prog * trackW, viewW - trackW - PAD, PAD);
+
+  // Runs outside the scroll path (mount, resize, entering view), where layout is already clean.
   const measure = () => {
     viewW = viewport.clientWidth;
     trackW = Math.max(viewW, (span / 12) * PX_PER_YEAR);
+    const r = timeline.getBoundingClientRect();
+    scrollPos = scrollY;
+    secTop = scrollPos + r.top;
+    range = Math.max(1, r.height - innerHeight);
     track.style.width = `${trackW}px`;
     // Hide duration labels that would not fit their segment.
     items.forEach((it, k) => segLabels[k].classList.toggle('is-tight', (it.months / span) * trackW < 52));
-    drawnP = -2;
+    if (SCROLL_DRIVEN) {
+      // The compositor animates the line from these. The track holds still
+      // until the current reaches 42% of the view, then pans, then holds again.
+      const a = viewW * 0.42;
+      const r0 = clamp((a - PAD) / trackW, 0, 1);
+      const r1 = Math.max(r0 + 1e-4, clamp((a - (viewW - trackW - PAD)) / trackW, 0, 1));
+      const st = timeline.style;
+      st.setProperty('--tl-w', `${trackW.toFixed(1)}px`);
+      st.setProperty('--tl-x0', `${trackX(r0).toFixed(1)}px`);
+      st.setProperty('--tl-x1', `${trackX(r1).toFixed(1)}px`);
+      st.setProperty('--tl-r0', `${(r0 * 100).toFixed(3)}%`);
+      st.setProperty('--tl-r1', `${(r1 * 100).toFixed(3)}%`);
+      scrub = current.getAnimations()[0] ?? null;
+    }
+    drawnP = -1;
   };
 
-  const draw = (prog: number) => {
-    const x = prog * trackW;
-    const pad = 28;
-    const tx = clamp(viewW * 0.42 - x, viewW - trackW - pad, pad);
-    track.style.transform = `translate3d(${tx.toFixed(1)}px,0,0)`;
-    charge.style.transform = `translate3d(${(x - trackW).toFixed(1)}px,0,0)`;
-    chargeInner.style.transform = `translate3d(${(trackW - x).toFixed(1)}px,0,0)`;
-    current.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+  /**
+   * Scrub position, 0..1. With scroll-driven animations it comes from the
+   * animation itself: the browser samples the scroll offset once at the start
+   * of the frame, so reading it never forces style or layout.
+   */
+  const progress = () => {
+    const p = scrub?.effect?.getComputedTiming().progress;
+    return p != null ? p : clamp((scrollPos - secTop) / range, 0, 1);
+  };
+
+  /** Writes only: called once per frame at most, after every read. */
+  const render = () => {
+    queued?.();
+    queued = null;
+    const prog = progress();
+    if (prog === drawnP) return;
+    drawnP = prog;
+    if (!SCROLL_DRIVEN) {
+      // Fallback: the same motion as the CSS animations, written per frame.
+      const x = prog * trackW;
+      track.style.transform = `translate3d(${trackX(prog).toFixed(1)}px,0,0)`;
+      charge.style.transform = `translate3d(${(x - trackW).toFixed(1)}px,0,0)`;
+      chargeInner.style.transform = `translate3d(${(trackW - x).toFixed(1)}px,0,0)`;
+      current.style.transform = `translate3d(${x.toFixed(1)}px,0,0)`;
+    }
     const month = Math.min(t1 - 1, Math.floor(t0 + prog * span));
     if (month !== drawnMonth) {
       drawnMonth = month;
       clock.textContent = fmtMonth(ymOf(month));
       items.forEach((it, k) => stations[k].classList.toggle('is-live', it.s <= month));
     }
-  };
-
-  const tick = (_t: number, dt: number) => {
-    // Read
-    const r = timeline.getBoundingClientRect();
-    const range = r.height - innerHeight;
-    const target = range > 0 ? clamp(-r.top / range, 0, 1) : 0;
-    // Write
-    p = p < 0 ? target : p + (target - p) * (1 - Math.exp(-dt * 10));
-    if (Math.abs(target - p) < 0.0004) p = target;
-    if (Math.abs(p - drawnP) < 0.00005) {
-      // Settled: leave the shared loop until the next scroll or resize.
-      if (p === target) { stopFrame?.(); stopFrame = null; }
-      return;
-    }
-    drawnP = p;
-    draw(p);
-    const now = performance.now();
-    if (lockIdx >= 0 && now < lockUntil && Math.abs(target - p) > 0.002) setActive(lockIdx);
+    if (lockIdx >= 0 && performance.now() < lockUntil && Math.abs(prog - lockP) > 0.002) setActive(lockIdx);
     else {
       lockIdx = -1;
-      setActive(roleAt(t0 + target * span));
+      setActive(roleAt(t0 + prog * span));
     }
   };
+
+  // One frame per change, no idle loop. Scroll events are dispatched in the
+  // same frame update as animation frames, before them, so a frame requested
+  // here runs in this frame, not the next one.
+  const schedule = () => { if (live && inView) queued ??= addFrame(render); };
 
   const jumpTo = (i: number, focus: boolean) => {
     const it = items[i];
     const prog = fx(it.s + Math.min(it.months * 0.4, 8));
-    const r = timeline.getBoundingClientRect();
-    const range = r.height - innerHeight;
     lockIdx = i;
+    lockP = prog;
     lockUntil = performance.now() + 1400;
     setActive(i);
     if (focus) stops[i].focus({ preventScroll: true });
-    scrollTo({ top: scrollY + r.top + prog * range + 1, behavior: 'smooth' });
+    scrollTo({ top: secTop + prog * range + 1, behavior: 'smooth' });
   };
 
   const onClick = (e: Event) => {
@@ -453,9 +497,17 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   viewport.addEventListener('scroll', onViewportScroll);
   summaries.forEach((s) => s.addEventListener('click', onSummaryClick));
 
-  const wake = () => { if (live && inView) stopFrame ??= addFrame(tick); };
-  const ro = new ResizeObserver(() => { if (live) { measure(); wake(); } });
+  // The fallback reads the scroll position here, before any frame callback
+  // writes styles. The scroll-driven path does not need it at all.
+  const onScroll = () => {
+    if (!scrub) scrollPos = scrollY;
+    schedule();
+  };
+  const remeasure = () => { if (live) { measure(); schedule(); } };
+  const ro = new ResizeObserver(remeasure);
   ro.observe(viewport);
+  // Content above the section can move it without resizing it.
+  ro.observe(document.body);
 
   const setLive = (on: boolean) => {
     if (on === live) return;
@@ -466,27 +518,27 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       allDetails.forEach((d) => (d.open = true));
       summaries.forEach((s) => (s.tabIndex = -1));
       measure();
-      p = -1;
       active = -1;
       drawnMonth = -1;
       setActive(0);
       stopVisible = whenVisible(
         timeline,
-        () => { inView = true; wake(); },
-        () => { inView = false; stopFrame?.(); stopFrame = null; },
+        () => { inView = true; measure(); schedule(); },
+        () => { inView = false; queued?.(); queued = null; },
       );
-      addEventListener('scroll', wake, { passive: true });
+      addEventListener('scroll', onScroll, { passive: true });
     } else {
-      removeEventListener('scroll', wake);
+      removeEventListener('scroll', onScroll);
       inView = false;
       stopVisible?.();
-      stopFrame?.();
-      stopVisible = stopFrame = null;
+      queued?.();
+      stopVisible = queued = null;
       allDetails.forEach((d) => (d.open = listItems.indexOf(d.parentElement as HTMLLIElement) === 0));
       summaries.forEach((s) => s.removeAttribute('tabindex'));
       panels.forEach((li) => li.classList.remove('is-active'));
       timeline.removeAttribute('data-era');
-      track.style.transform = '';
+      for (const el of [track, charge, chargeInner, current]) el.style.transform = '';
+      scrub = null;
     }
   };
 

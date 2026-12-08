@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Grab the components that started it all',
   duration: 14,
   fog: { color: 0x050a17, near: 24, far: 104 },
+  legend: { good: 'Tokens', bad: 'Spaghetti' },
   bloom: 0.7,
 };
 

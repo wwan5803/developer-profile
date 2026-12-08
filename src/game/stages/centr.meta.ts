@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Stay crash-free: grab test shields, dodge bugs',
   duration: 14,
   fog: { color: 0x0f0508, near: 12, far: 90 },
+  legend: { good: 'Test shields', bad: 'Crash bugs' },
 };
 
 export default meta;

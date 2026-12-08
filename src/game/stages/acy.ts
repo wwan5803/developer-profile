@@ -3,7 +3,9 @@
 // below, a ticker line is drawn overhead in real time and prices flicker in the
 // air. Mechanic: dodge the red candles that print across the corridor (each is
 // telegraphed as a pulsing outline in the fog) and ride the green boost lanes,
-// each tagged with part of the role's real stack.
+// each tagged with part of the role's real stack. The canyon walls are
+// decoration, so they are muted grey-green and grey-red; only hazard candles are
+// heat (with hazard tape) and only lanes are volt (with the shared gate ring).
 import {
   AdditiveBlending,
   BoxGeometry,
@@ -39,9 +41,9 @@ import {
   Sparks,
   syncFog,
   type FogUniforms,
-  type LabelAtlas,
 } from './_shared-a/kit';
 import { Pilot } from './_pilot';
+import { GLSL_HAZARD, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
 
 const FALLBACK_STACK = ['React', 'Redux', 'React Native', 'Node.js'];
@@ -70,6 +72,7 @@ attribute vec4 aC1;     // seed, amplitude, speed, sign (+1 green, -1 red)
 uniform float uTravel;
 uniform float uTime;
 uniform float uMotion;
+uniform float uNearMotion;
 varying vec3 vN;
 varying vec2 vUv;
 varying float vY01;
@@ -82,13 +85,15 @@ void main() {
   float z0 = aC0.y;
   float z = ${WRAP};
   float t = uTime * aC1.z * uMotion + aC1.x * 10.0;
-  // A live chart: bodies breathe and the mid price drifts.
-  float bodyH = aC1.y * (0.6 + 0.4 * sin(t)) + 0.2;
-  float mid = aC0.w + aC1.y * 0.5 * sin(t * 0.63 + aC1.x * 4.0);
+  // A live chart: bodies breathe and the mid price drifts, less so near the
+  // corridor where the motion would sit in the player's peripheral view.
+  float calmNear = mix(uNearMotion, 1.0, smoothstep(7.0, 15.0, abs(aC0.x)));
+  float bodyH = aC1.y * (0.6 + 0.4 * sin(t) * calmNear) + 0.2;
+  float mid = aC0.w + aC1.y * 0.5 * sin(t * 0.63 + aC1.x * 4.0) * calmNear;
   // Candles print in as they come out of the fog.
   float grow = smoothstep(-140.0, -92.0, z);
   bodyH *= grow;
-  float wickH = (bodyH + aC1.y * (0.7 + 0.5 * sin(t * 1.3 + 1.0))) * grow;
+  float wickH = (bodyH + aC1.y * (0.7 + 0.5 * sin(t * 1.3 + 1.0) * calmNear)) * grow;
   float h = aPart < 0.5 ? bodyH : wickH;
   vec3 p = position;
   p.xz *= aC0.z;
@@ -107,10 +112,10 @@ void main() {
 }`;
 
 const CANDLE_FRAG = /* glsl */ `
-uniform vec3 uGreenLo;
-uniform vec3 uGreenHi;
-uniform vec3 uRedLo;
-uniform vec3 uRedHi;
+uniform vec3 uDecUpLo;
+uniform vec3 uDecUpHi;
+uniform vec3 uDecDnLo;
+uniform vec3 uDecDnHi;
 uniform float uIntro;
 varying vec3 vN;
 varying vec2 vUv;
@@ -125,8 +130,8 @@ void main() {
   // The close end glows: top for green, bottom for red.
   float k = clamp(green ? vY01 : 1.0 - vY01, 0.0, 1.0);
   float hh = clamp(vH, 0.3, 40.0);
-  vec3 lo = green ? uGreenLo : uRedLo;
-  vec3 hi = green ? uGreenHi : uRedHi;
+  vec3 lo = green ? uDecUpLo : uDecDnLo;
+  vec3 hi = green ? uDecUpHi : uDecDnHi;
   vec3 base = mix(lo, hi, k);
   vec3 col;
   if (vPart > 0.5) {
@@ -172,8 +177,10 @@ void main() {
 }`;
 
 const HAZ_FRAG = /* glsl */ `
+${GLSL_HAZARD}
 uniform float uTime;
 uniform float uPulse;
+uniform float uFlashK;
 uniform vec3 uRedLo;
 uniform vec3 uRedHi;
 varying vec3 vLocal;
@@ -186,7 +193,7 @@ void main() {
   // Clear out of the way once a candle is past the player (z = 0), so it never fills the camera.
   float gone = 1.0 - smoothstep(0.9, 3.2, vWZ);
   float near = smoothstep(58.0, 30.0, vFogDepth); // 0 far (telegraph), 1 close (solid)
-  float pulse = mix(0.75, 0.55 + 0.45 * sin(uTime * 11.0 + vState.y * 6.0), uPulse);
+  float pulse = mix(0.85, hazardPulse(uTime + vState.y * 2.0), uPulse);
   vec3 base = mix(uRedLo, uRedHi, 1.0 - (vLocal.y + 0.5));
   if (vPart > 0.5) {
     float a = 0.9 * (1.0 - fogAmount() * 0.6) * gone;
@@ -198,12 +205,12 @@ void main() {
     float mid = d.x + d.y + d.z - mn - mx;
     float edge = 1.0 - smoothstep(0.04, 0.04 + fwidth(mid) * 1.5 + 0.01, mid);
     float glow = exp(-mid * 7.0);
-    // Warning hatching while far away.
-    float hatch = step(0.5, fract((vLocal.y * vScale.y + vLocal.x * vScale.x) * 1.6 - uTime * 2.0));
+    // Hazard tape: static diagonal stripes, strong while far, kept up close.
+    float hatch = hazardStripes(vec2(vLocal.y * vScale.y, vLocal.x * vScale.x + vLocal.z * vScale.z));
     vec3 col = base * (0.2 + 0.35 * (1.0 - (vLocal.y + 0.5))) * near;
-    col += base * hatch * 0.35 * (1.0 - near) * pulse;
-    col += mix(base, vec3(1.0, 0.85, 0.75), 0.12) * (edge * 1.2 + glow * 0.4) * mix(pulse, 1.0, near);
-    col += mix(base, vec3(1.0), 0.5) * vState.x * 0.45;
+    col += base * hatch * mix(0.35, 0.22, near) * pulse;
+    col += mix(base, vec3(1.0, 0.85, 0.75), 0.12) * (edge * 1.2 + glow * 0.4) * pulse;
+    col += mix(base, vec3(1.0), 0.5) * vState.x * uFlashK;
     float a = mix(max(edge, glow * 0.6) + hatch * 0.25, 0.92, near);
     a = max(a, vState.x * 0.8);
     float f = fogAmount() * 0.55; // hazards read through the fog early
@@ -232,6 +239,7 @@ void main() {
 
 const LANE_FRAG = /* glsl */ `
 uniform float uTime;
+uniform float uChev;
 uniform vec3 uGreenLo;
 uniform vec3 uGreenHi;
 varying vec3 vLocal;
@@ -246,7 +254,7 @@ void main() {
   vec3 col;
   if (vN.y > 0.5) {
     // Boost pad: chevrons racing forward.
-    float c = fract((lp.z + abs(lp.x) * 1.1) * 0.45 + uTime * 2.4);
+    float c = fract((lp.z + abs(lp.x) * 1.1) * 0.45 + uTime * uChev);
     float chev = smoothstep(0.0, 0.08, c) * smoothstep(0.42, 0.3, c);
     float side = smoothstep(0.38, 0.5, abs(vLocal.x));
     col = base * (0.12 + chev * 0.75 + side * 0.6) * (1.0 + vLit * 0.8);
@@ -309,8 +317,8 @@ void main() {
 }`;
 
 const TICKER_FRAG = /* glsl */ `
-uniform vec3 uVolt;
-uniform vec3 uFlow;
+uniform vec3 uDecUpHi;
+uniform vec3 uDecFlow;
 varying float vSide;
 varying float vS;
 varying float vLine;
@@ -322,11 +330,11 @@ void main() {
   if (vLine > 1.5) {
     float r = length(vQuad) * 2.0;
     float a = exp(-r * r * 6.0) * 1.4 + exp(-r * 3.0) * 0.4;
-    col = mix(uVolt, vec3(1.0), 0.5) * a * smoothstep(1.0, 0.8, r);
+    col = uDecUpHi * 1.4 * a * smoothstep(1.0, 0.8, r);
   } else {
     float core = exp(-vSide * vSide * 3.0);
     float head = smoothstep(0.75, 1.0, vS);
-    col = (vLine < 0.5 ? uVolt * (1.0 + head * 1.5) : uFlow * 0.7) * core;
+    col = (vLine < 0.5 ? uDecUpHi * (1.0 + head * 0.6) : uDecFlow * 0.7) * core;
   }
   gl_FragColor = vec4(col * fade, 1.0);
   ${GLSL_OUT}
@@ -367,31 +375,7 @@ ${GLSL_FOG_FRAG}
 void main() {
   vec4 t = texture2D(uMap, vUv);
   float f = 1.0 - fogAmount();
-  gl_FragColor = vec4(vCol * t.rgb * 0.6 * vA * f, 1.0);
-  ${GLSL_OUT}
-}`;
-
-const TAG_VERT = /* glsl */ `
-attribute vec4 aRect;
-varying vec2 vUv;
-${GLSL_FOG_VERT}
-void main() {
-  vUv = mix(aRect.xy, aRect.zw, uv);
-  vec4 mv = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
-  vFogDepth = -mv.z;
-  gl_Position = projectionMatrix * mv;
-}`;
-
-const TAG_FRAG = /* glsl */ `
-uniform sampler2D uMap;
-uniform vec3 uGreenHi;
-varying vec2 vUv;
-${GLSL_FOG_FRAG}
-void main() {
-  vec4 t = texture2D(uMap, vUv);
-  float f = 1.0 - smoothstep(uFogNear * 0.6, uFogFar * 0.65, vFogDepth);
-  gl_FragColor = vec4(mix(uGreenHi, vec3(1.0), 0.3 * t.r) * t.rgb, t.a * f);
-  if (gl_FragColor.a < 0.01) discard;
+  gl_FragColor = vec4(vCol * t.rgb * 0.45 * vA * f, 1.0);
   ${GLSL_OUT}
 }`;
 
@@ -406,8 +390,8 @@ void main() {
 const SKY_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uIntro;
-uniform vec3 uVolt;
-uniform vec3 uRedHi;
+uniform vec3 uDecUpHi;
+uniform vec3 uDecDnHi;
 uniform vec3 uInk;
 varying vec3 vWorld;
 void main() {
@@ -417,8 +401,8 @@ void main() {
   float line = smoothstep(0.25, 0.0, lv) * step(0.5, fract(p.x * 0.25));
   vec3 col = uInk * line * 0.05;
   // Glow on the horizon, green bias with a faint red undertow.
-  col += uVolt * exp(-abs(p.y + 6.0) * 0.06) * 0.06;
-  col += uRedHi * exp(-abs(p.y + 18.0) * 0.08) * 0.03;
+  col += uDecUpHi * exp(-abs(p.y + 6.0) * 0.06) * 0.08;
+  col += uDecDnHi * exp(-abs(p.y + 18.0) * 0.08) * 0.04;
   gl_FragColor = vec4(col * uIntro, 1.0);
   ${GLSL_OUT}
 }`;
@@ -446,11 +430,12 @@ let stack: readonly string[] = [];
 let laneCursor = 0;
 let facts: string[] = [];
 let factsDone = 0;
-let tagAtlas: LabelAtlas | null = null;
+let calm = true;
+let markers: Markers | null = null;
+let pills: LabelPills | null = null;
 
 let hazMesh: InstancedMesh | null = null;
 let laneMesh: InstancedMesh | null = null;
-let tagMesh: InstancedMesh | null = null;
 let sparks: Sparks | null = null;
 const pilot = new Pilot();
 
@@ -569,11 +554,6 @@ function spawnWave(w: Wave): void {
       lZ[l] = SPAWN_Z + LANE_LEN * 0.5 - 2.5;
       lRide[l] = 0;
       lLabel[l] = laneCursor++ % stack.length;
-      const rect = (tagMesh as InstancedMesh).geometry.getAttribute('aRect') as InstancedBufferAttribute;
-      const a = tagAtlas as LabelAtlas;
-      const li = lLabel[l];
-      rect.setXYZW(l, a.rects[li * 4], a.rects[li * 4 + 1], a.rects[li * 4 + 2], a.rects[li * 4 + 3]);
-      rect.needsUpdate = true;
       break;
     }
   }
@@ -588,6 +568,7 @@ const stage: Stage = {
     ctx = c;
     const q = c.quality === 'low' ? 0.4 : c.quality === 'medium' ? 0.7 : 1;
     const low = c.quality === 'low';
+    calm = c.comfort !== false || c.reduced;
     const r = rng(2017);
     travel = 0;
     nextWave = 0;
@@ -606,15 +587,27 @@ const stage: Stage = {
     const volt = new Color(c.palette.volt);
     const flow = new Color(c.palette.flow);
     const heat = new Color(c.palette.heat);
+    const decUp = new Color(decor(c.palette.volt, 0.72, 0.5));
+    const decDn = new Color(decor(c.palette.heat, 0.72, 0.45));
     U = {
       ...makeFogUniforms(meta.fog),
       uTime: u(0),
       uTravel: u(0),
       uIntro: u(0),
       uHead: u(8),
-      uMotion: u(c.reduced ? 0.35 : 1),
-      uFlicker: u(c.reduced ? 0 : 1),
+      uMotion: u(c.reduced ? 0.35 : calm ? 0.6 : 1),
+      // Breathing amplitude of the candles nearest the corridor.
+      uNearMotion: u(calm ? 0.15 : 0.6),
+      uFlicker: u(calm ? 0 : 1),
       uPulse: u(c.reduced ? 0 : 1),
+      uFlashK: u(calm ? 0.15 : 0.45),
+      uChev: u(calm ? 0.9 : 2.4),
+      // Decoration: the canyon's candles are muted, so they never read as hazards or lanes.
+      uDecUpLo: u(new Color(decor(c.palette.flow, 0.7, 0.32))),
+      uDecUpHi: u(decUp),
+      uDecDnLo: u(new Color(decor(0xff1f3d, 0.75, 0.3))),
+      uDecDnHi: u(decDn),
+      uDecFlow: u(new Color(decor(c.palette.flow, 0.5, 0.55))),
       uVolt: u(volt),
       uFlow: u(flow),
       uInk: u(new Color(c.palette.ink)),
@@ -743,7 +736,7 @@ const stage: Stage = {
       const overhead = r() < 0.25;
       nN.set([overhead ? (r() * 2 - 1) * 4 : side * (5.5 + r() * 5), overhead ? 3.8 + r() * 2 : -1 + r() * 6, Z_MIN + r() * SPAN, r()], i * 4);
       nRect.set(numAtlas.rects.subarray(li * 4, li * 4 + 4), i * 4);
-      const col = up ? volt : heat;
+      const col = up ? decUp : decDn;
       nCol.set([col.r, col.g, col.b], i * 3);
       nW[i] = 0.7 * numAtlas.aspects[li];
     }
@@ -784,36 +777,21 @@ const stage: Stage = {
       material({ uniforms: U, vertexShader: LANE_VERT, fragmentShader: LANE_FRAG }),
       MAX_L,
     );
-    tagAtlas = makeLabelAtlas(stack, { pill: true, px: 44 });
-    bin.add(tagAtlas.texture);
-    const tagGeo = bin.add(new PlaneGeometry(1, 1));
-    tagGeo.setAttribute('aRect', new InstancedBufferAttribute(new Float32Array(MAX_L * 4), 4));
-    tagMesh = new InstancedMesh(
-      tagGeo,
-      material({
-        uniforms: { ...U, uMap: u<Texture>(tagAtlas.texture) },
-        vertexShader: TAG_VERT,
-        fragmentShader: TAG_FRAG,
-        transparent: true,
-        depthWrite: false,
-      }),
-      MAX_L,
-    );
-    tagMesh.renderOrder = 3;
-
+    pills = bin.add(new LabelPills(stack.map((text) => ({ text })), c.renderer, c.palette, 3));
+    markers = bin.add(new Markers(MAX_H + MAX_L, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.85 }, calm));
     sparks = bin.add(new Sparks(low ? 120 : 280, c.renderer.getPixelRatio(), 0.6));
 
-    for (const m of [hazMesh, laneMesh, tagMesh]) {
+    for (const m of [hazMesh, laneMesh]) {
       for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDDEN);
       m.instanceMatrix.setUsage(DynamicDrawUsage);
       m.frustumCulled = false;
     }
-    c.root.add(sky, walls, ticker, nums, laneMesh, hazMesh, tagMesh, sparks.points);
+    c.root.add(sky, walls, ticker, nums, laneMesh, hazMesh, sparks.points, markers.mesh, pills.mesh);
     waves = buildWaves(r);
   },
 
   update(t, dt, p) {
-    if (!ctx || !U || !hazMesh || !laneMesh || !tagMesh || !sparks) return;
+    if (!ctx || !U || !hazMesh || !laneMesh || !sparks || !markers || !pills) return;
     const c = ctx;
     const move = c.speed * dt;
     travel += move;
@@ -836,6 +814,8 @@ const stage: Stage = {
     const pr = c.player.radius;
     const state = hazMesh.geometry.getAttribute('aState') as InstancedBufferAttribute;
     let stateDirty = false;
+    markers.begin(pp);
+    pills.begin();
 
     // Red candles.
     for (let i = 0; i < MAX_H; i++) {
@@ -876,6 +856,11 @@ const stage: Stage = {
       _q.identity();
       _m.compose(_p, _q, _s);
       hazMesh.setMatrixAt(i, _m);
+      // Shared bad signature on the face of the candle the player can reach.
+      if (hHit[i] === 0 && z > -70) {
+        const my = Math.max(-BOUNDS.y, Math.min(BOUNDS.y, (y0 + y1) * 0.5));
+        markers.hazard(hX[i], my, z + HAZ_DEPTH * 0.5 + 0.05, hW[i] * 0.95, grow, i);
+      }
     }
     if (stateDirty) state.needsUpdate = true;
 
@@ -890,7 +875,6 @@ const stage: Stage = {
       if (back > DESPAWN_Z) {
         lLive[l] = 0;
         laneMesh.setMatrixAt(l, HIDDEN);
-        tagMesh.setMatrixAt(l, HIDDEN);
         continue;
       }
       let riding = 0;
@@ -917,20 +901,22 @@ const stage: Stage = {
       _q.identity();
       _m.compose(_p, _q, _s);
       laneMesh.setMatrixAt(l, _m);
-      // Tag floats above the front end of the lane.
-      const a = (tagAtlas as LabelAtlas).aspects[lLabel[l]];
-      _p.set(lX[l], top + 0.55, z + LANE_LEN * 0.5 - 0.5);
-      _s.set(0.42 * a * grow, 0.42 * grow, 1);
-      _m.compose(_p, _q, _s);
-      tagMesh.setMatrixAt(l, _m);
+      // Shared good signature: a gate ring at the mouth of the lane, label above it.
+      const front = z + LANE_LEN * 0.5;
+      if (lRide[l] >= 0) {
+        markers.gate(lX[l], LANE_TOP + 0.75, Math.min(front, -0.5), 0.72, GOOD, grow, l);
+        pills.add(lLabel[l], lX[l], LANE_TOP + 1.75, Math.min(front, -0.5), 0.36, grow);
+      }
     }
     lit.needsUpdate = true;
 
     sparks.update(dt, move);
+    markers.end(t);
+    pills.end(c.camera);
     hazMesh.instanceMatrix.needsUpdate = true;
     laneMesh.instanceMatrix.needsUpdate = true;
-    tagMesh.instanceMatrix.needsUpdate = true;
   },
+
 
   autopilot(out) {
     if (!ctx) return false;
@@ -948,9 +934,10 @@ const stage: Stage = {
   exit() {
     if (ctx) for (const o of [...ctx.root.children]) o.removeFromParent();
     bin.dispose();
-    hazMesh = laneMesh = tagMesh = null;
+    hazMesh = laneMesh = null;
     sparks = null;
-    tagAtlas = null;
+    markers = null;
+    pills = null;
     U = null;
     ctx = null;
   },

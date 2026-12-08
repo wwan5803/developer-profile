@@ -105,9 +105,43 @@ html.od {
   z-index: 5;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(ellipse at center, transparent 45%, rgb(var(--heat-rgb) / 0.22) 75%, rgb(var(--heat-rgb) / 0.55) 100%);
-  box-shadow: inset 0 0 0 2px rgb(var(--heat-rgb) / 0.6);
+  /* An edge-only tint: the middle of the screen never changes brightness. */
+  background: radial-gradient(ellipse at center, transparent 58%, rgb(var(--heat-rgb) / 0.14) 80%, rgb(var(--heat-rgb) / 0.4) 100%);
+  box-shadow: inset 0 0 0 2px rgb(var(--heat-rgb) / 0.5);
 }
+
+/* A still frame and horizon ticks while flying: a fixed reference against the moving world. */
+.od-frame {
+  position: fixed;
+  inset: calc(max(0.9rem, env(safe-area-inset-top)) + 3.4rem) max(0.75rem, env(safe-area-inset-right))
+    calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem) max(0.75rem, env(safe-area-inset-left));
+  z-index: 4;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.8s;
+}
+.od.is-flying .od-frame {
+  opacity: 1;
+}
+.od-frame i {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  border: 0 solid rgb(232 236 247 / 0.22);
+}
+.od-frame i:nth-child(1) { top: 0; left: 0; border-width: 1.5px 0 0 1.5px; }
+.od-frame i:nth-child(2) { top: 0; right: 0; border-width: 1.5px 1.5px 0 0; }
+.od-frame i:nth-child(3) { bottom: 0; right: 0; border-width: 0 1.5px 1.5px 0; }
+.od-frame i:nth-child(4) { bottom: 0; left: 0; border-width: 0 0 1.5px 1.5px; }
+.od-frame b {
+  position: fixed;
+  top: calc(var(--horizon, 0.45) * 100%);
+  width: 26px;
+  height: 1.5px;
+  background: rgb(232 236 247 / 0.26);
+}
+.od-frame b:nth-of-type(1) { left: 0; }
+.od-frame b:nth-of-type(2) { right: 0; }
 
 .od-flash {
   position: fixed;
@@ -117,7 +151,7 @@ html.od {
   place-items: center;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(circle at 50% 50%, rgb(var(--volt-rgb) / 0.32), rgb(var(--flow-rgb) / 0.08) 45%, transparent 70%);
+  background: radial-gradient(circle at 50% 50%, rgb(var(--volt-rgb) / 0.14), rgb(var(--flow-rgb) / 0.05) 45%, transparent 70%);
 }
 .od-flash span {
   font-family: var(--font-display);
@@ -127,16 +161,21 @@ html.od {
   margin-right: -0.32em;
   text-transform: uppercase;
   color: var(--volt);
-  /* Dark halo first: this lands on the brightest frames of the run. */
-  text-shadow: 0 0 3px rgb(0 0 0 / 0.9), 0 2px 12px rgb(0 0 0 / 0.75), var(--volt-glow);
+  /* A dark plate: this lands on the brightest frames of the run. */
+  padding: 0.35em 0.4em 0.35em 0.75em;
+  background: rgb(var(--bg-rgb) / 0.82);
+  border: 1px solid rgb(var(--volt-rgb) / 0.35);
+  border-radius: var(--radius-m);
+  text-shadow: 0 0 18px rgb(var(--volt-rgb) / 0.35);
 }
+/* Eased in over ~0.45 s and out slowly: no strobe. */
 .od-flash.is-on {
-  animation: od-flash 2.4s var(--ease-out-quart) forwards;
+  animation: od-flash 2.6s ease-in-out forwards;
 }
 @keyframes od-flash {
   0% { opacity: 0; }
-  8% { opacity: 1; }
-  60% { opacity: 0.85; }
+  18% { opacity: 1; }
+  62% { opacity: 0.9; }
   100% { opacity: 0; }
 }
 
@@ -621,7 +660,8 @@ html.od {
   padding: calc(max(0.9rem, env(safe-area-inset-top)) + 6px) var(--gutter) 0;
   pointer-events: none;
   font-family: var(--font-mono);
-  font-size: var(--step--2);
+  font-size: max(0.75rem, var(--step--2));
+  font-weight: 500;
   letter-spacing: 0.1em;
   text-transform: uppercase;
   animation: od-fade 0.6s 0.3s both;
@@ -670,7 +710,7 @@ html.od {
   color: var(--ink);
   border: 1px solid var(--line-strong);
   border-radius: var(--radius-pill);
-  background: rgb(var(--bg-rgb) / 0.5);
+  background: rgb(var(--bg-rgb) / 0.8);
   -webkit-backdrop-filter: blur(10px);
   backdrop-filter: blur(10px);
   white-space: nowrap;
@@ -683,7 +723,7 @@ html.od {
   box-shadow: 0 0 8px var(--volt);
 }
 .od-hud__k {
-  color: #b3bbd1;
+  color: #c3c9db;
   margin-right: 0.35em;
 }
 .od-hud b {
@@ -691,10 +731,22 @@ html.od {
   color: var(--ink);
   font-variant-numeric: tabular-nums;
 }
+/* Dark plates, not just shadows, so the numbers stay AA over bright worlds and bloom. */
 .od-stat,
 .od-hud__skills {
+  display: inline-flex;
+  align-items: baseline;
   white-space: nowrap;
-  text-shadow: 0 1px 8px rgb(0 0 0 / 0.8);
+  padding: 0.3rem 0.75rem;
+  min-height: 2.25rem;
+  align-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  background: rgb(var(--bg-rgb) / 0.8);
+  line-height: 1.5;
+}
+.od-hud__skills {
+  align-items: center;
 }
 .od-stat b {
   font-family: var(--font-display);
@@ -705,6 +757,9 @@ html.od {
 .od-stat.is-hit b {
   color: var(--heat);
   animation: od-shudder 0.5s var(--ease-out-expo);
+}
+.od[data-comfort] .od-stat.is-hit b {
+  animation: none;
 }
 @keyframes od-shudder {
   20% { transform: translateX(-3px); }
@@ -814,42 +869,51 @@ html.od {
   position: absolute;
   top: 0;
   left: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.1rem;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.3rem 0.75rem 0.32rem;
   opacity: 0;
   white-space: nowrap;
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: var(--step-1);
-  letter-spacing: -0.01em;
+  font-size: max(18px, var(--step-1));
+  line-height: 1.2;
+  letter-spacing: -0.005em;
   color: var(--volt);
-  /* A tight dark halo first, so labels stay legible over bright worlds. */
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 1px 4px rgb(0 0 0 / 0.9), 0 0 16px rgb(var(--volt-rgb) / 0.55);
+  background: rgb(var(--bg-rgb) / 0.8);
+  border: 1px solid rgb(var(--volt-rgb) / 0.4);
+  border-radius: var(--radius-pill);
+  font-variant-numeric: tabular-nums;
   will-change: transform, opacity;
+}
+.od-float b {
+  font-weight: 700;
 }
 .od-float small {
   font-family: var(--font-mono);
   font-weight: 500;
-  font-size: 0.62em;
-  letter-spacing: 0.08em;
-  color: inherit;
+  font-size: 0.72em;
+  letter-spacing: 0.04em;
+  color: var(--ink);
 }
 .od-float[data-kind='gate'] {
-  font-size: var(--step-3);
   color: var(--flow);
+  border-color: rgb(var(--flow-rgb) / 0.45);
   text-transform: uppercase;
-  letter-spacing: 0.04em;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 1px 5px rgb(0 0 0 / 0.9), 0 0 22px rgb(0 0 0 / 0.55), 0 0 18px rgb(var(--flow-rgb) / 0.7);
+  letter-spacing: 0.03em;
 }
 .od-float[data-kind='hit'] {
   color: var(--heat);
-  font-size: var(--step-0);
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.95), 0 1px 4px rgb(0 0 0 / 0.9), 0 0 14px rgb(var(--heat-rgb) / 0.7);
+  border-color: rgb(var(--heat-rgb) / 0.5);
 }
 .od-float[data-kind='hit'] small {
-  color: var(--heat);
+  color: #ffb08f;
+}
+@media (max-width: 640px) {
+  .od-float {
+    font-size: 16px;
+  }
 }
 
 /* ---- Title card --------------------------------------------------------------- */
@@ -876,7 +940,7 @@ html.od {
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: radial-gradient(70% 50% at 50% 50%, rgb(var(--bg-rgb) / 0.7), rgb(var(--bg-rgb) / 0.2) 70%, transparent);
+  background: radial-gradient(75% 58% at 50% 52%, rgb(var(--bg-rgb) / 0.82), rgb(var(--bg-rgb) / 0.35) 72%, transparent);
 }
 .od-card__meta {
   display: flex;
@@ -928,16 +992,84 @@ html.od {
   letter-spacing: 0.3em;
   margin-right: -0.3em;
   text-transform: uppercase;
-  color: var(--flow);
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 10px rgb(0 0 0 / 0.8);
-}
-.od-card__ins {
-  font-size: var(--step-1);
   font-weight: 500;
+  color: var(--flow);
+  padding: 0.3em 0.4em 0.3em 0.7em;
+  border-radius: var(--radius-s);
+  background: rgb(var(--bg-rgb) / 0.78);
+}
+/* The one line players must read: large, on a near-opaque plate. */
+.od-card__ins {
+  margin-top: 0.5rem;
+  padding: 0.5rem 1.1rem 0.55rem;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 700;
+  line-height: 1.25;
   color: var(--ink);
-  max-width: 40ch;
+  max-width: min(30ch, 100%);
   text-wrap: balance;
-  text-shadow: 0 0 2px rgb(0 0 0 / 0.9), 0 1px 12px rgb(0 0 0 / 0.85);
+  background: rgb(var(--bg-rgb) / 0.88);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-m);
+}
+
+/* Legend: what to touch, what to avoid. */
+.od-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  list-style: none;
+}
+.od-legend__i {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.4rem 1rem 0.4rem 0.5rem;
+  text-align: left;
+  background: rgb(var(--bg-rgb) / 0.88);
+  border: 1px solid rgb(var(--volt-rgb) / 0.4);
+  border-radius: var(--radius-pill);
+}
+.od-legend__i--bad {
+  border-color: rgb(var(--heat-rgb) / 0.45);
+}
+.od-legend__i > span {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.od-legend small {
+  font-family: var(--font-mono);
+  font-size: max(0.72rem, var(--step--2));
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--volt);
+}
+.od-legend__i--bad small {
+  color: var(--heat);
+}
+.od-legend b {
+  font-family: var(--font-display);
+  font-size: var(--step-0);
+  font-weight: 700;
+  color: var(--ink);
+}
+.od-glyph {
+  flex: none;
+  width: 2.25rem;
+  height: 2.25rem;
+  color: var(--volt);
+}
+.od-legend__i--bad .od-glyph {
+  color: var(--heat);
+}
+.od-glyph__spin {
+  transform-origin: 20px 20px;
+  animation: od-spin 6s linear infinite;
 }
 
 .od-card.is-on > * {
@@ -960,6 +1092,19 @@ html.od {
 @keyframes od-card-out {
   to { opacity: 0; transform: scale(0.96); filter: blur(6px); }
 }
+/* Comfort: the card fades; it does not zoom or blur. */
+.od[data-comfort] .od-card.is-on .od-card__verb {
+  animation: od-fade-in 0.7s 0.1s ease-out both;
+}
+.od[data-comfort] .od-card.is-out > * {
+  animation: od-fade-out 0.5s ease-in-out both !important;
+}
+@keyframes od-fade-in {
+  from { opacity: 0; }
+}
+@keyframes od-fade-out {
+  to { opacity: 0; }
+}
 
 /* ---- Fact toast ------------------------------------------------------------------ */
 
@@ -973,11 +1118,12 @@ html.od {
   gap: 0.75rem;
   width: max-content;
   max-width: min(36rem, calc(100vw - 2rem));
-  padding: 0.7rem 1rem;
-  font-size: var(--step--1);
+  padding: 0.75rem 1.1rem;
+  font-size: max(0.95rem, var(--step--1));
+  font-weight: 500;
   line-height: 1.45;
   color: var(--ink);
-  background: rgb(var(--bg-rgb) / 0.72);
+  background: rgb(var(--bg-rgb) / 0.9);
   border: 1px solid var(--line-strong);
   border-left: 2px solid var(--flow);
   border-radius: var(--radius-m);
@@ -995,7 +1141,8 @@ html.od {
 .od-toast__tag {
   flex: none;
   font-family: var(--font-mono);
-  font-size: var(--step--2);
+  font-size: max(0.75rem, var(--step--2));
+  font-weight: 500;
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--flow);

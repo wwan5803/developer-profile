@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Collect energy from every vendor, deliver it to Amber',
   duration: 16,
   fog: { color: 0x02050b, near: 30, far: 105 },
+  legend: { good: 'Vendor streams', bad: 'Vendor quirks' },
   bloom: 0.8,
 };
 

@@ -11,6 +11,7 @@ const meta: StageMeta = {
   instruction: 'Fly through the filters to build the dashboard',
   duration: 14,
   fog: { color: 0x021019, near: 16, far: 100 },
+  legend: { good: 'Filter rings' },
   bloom: 0.85,
 };
 
