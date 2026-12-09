@@ -13,7 +13,7 @@ export const profile: Profile = {
       'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
       'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I built the AI agent harness the team ships with. ' +
       'I make decisions in writing, and I grow engineers through pairing and review.',
-    availability: 'Open to senior & lead roles · Available immediately',
+    availability: 'Open to senior & lead roles · Available from 2 Jan 2027',
     proof: [
       {
         value: '−40%',
