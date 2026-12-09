@@ -11,7 +11,7 @@ export const profile: Profile = {
     tagline: 'I turn messy real-world systems into one platform you can trust.',
     summary:
       'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
-      'Right now I connect home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I built the AI agent harness the team ships with. ' +
+      'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I built the AI agent harness the team ships with. ' +
       'I make decisions in writing, and I grow engineers through pairing and review.',
     availability: 'Open to senior & lead roles · Available immediately',
     proof: [
@@ -90,14 +90,17 @@ export const profile: Profile = {
       end: null,
       location: 'Melbourne, VIC',
       summary:
-        'Builds the OEM device integrations that let Amber Electric, an Australian energy retailer, onboard, monitor and control customers’ home batteries, inverters and solar across manufacturers with very different APIs.',
+        'Working at Amber Electric through Everest Engineering, where I’m the tech lead for the team that connects customers’ home batteries, inverters and solar to Amber’s SmartShift platform.',
       highlights: [
-        'Builds integrations for solar and battery vendors including GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome: registration and onboarding, OAuth, telemetry pollers and normalisers, metadata pollers and controllers.',
-        'Works to shared, typed OEM contract interfaces so each vendor’s quirks stay inside its adapter and the platform sees one canonical model.',
-        'Refactored the live dispatch test runner into a vendor-neutral core with Deye, Sungrow and SAJ adapters, where every write is dry-run, approved, observed and restored.',
-        'Uses the OEM playground and the smart-home simulator to exercise control paths without a battery on the wall.',
-        'Built the team’s agentic engineering harness: a developer → tester → reviewer multi-agent loop, 18 house-rule skills and a BA agent grounded in Notion and Linear.',
-        'Writes operational errors, i18n and vendor-behaviour notes to a cited standard, so support teams and reviewers can trust what the code claims.',
+        'Unblock engineers on vendor APIs, OAuth flows and control logic through pairing, design reviews and quick decisions written down where the team can find them.',
+        'Set the team’s coding conventions: Zod at every boundary, test each behaviour once, tightly scoped PRs, a changelog for every change, and a citation for every claim about vendor behaviour.',
+        'Turned recurring review feedback into written standards, so a lesson from one review isn’t relearned in the next one.',
+        'Wrote the reference patterns and migration guides (including the move to the oem v5 onboarding contracts) that engineers follow to build a new vendor integration.',
+        'Designed and built the team’s agentic harness: a developer → tester → reviewer agent loop that runs until tests pass and no critical findings remain.',
+        'Aligned the team’s Claude skills into one shared set of 18 house rules, so agents and engineers work to the same standard.',
+        'Built a read-only BA agent that answers requirements questions from Notion and Linear with citations. A person approves every ticket change.',
+        'Delivered integrations for GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome on shared, typed contracts, so the platform sees one canonical model.',
+        'Rebuilt the live dispatch test runner around a vendor-neutral core. Each write to real hardware is dry-run, approved, observed and restored.',
       ],
       stack: [
         'TypeScript',
