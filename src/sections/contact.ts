@@ -38,7 +38,7 @@ export function mount(root: HTMLElement, p: Profile): () => void {
   root.innerHTML = `
     <div class="section__inner">
       <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>06</span> Contact</p>
+        <p class="eyebrow"><span>07</span> Contact</p>
         <h2 class="section__title" id="contact-title">Open a channel</h2>
         <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm available to start immediately, and I'd like to hear about it.</p>
       </header>

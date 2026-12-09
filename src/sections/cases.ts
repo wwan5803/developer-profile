@@ -160,7 +160,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
 
   root.innerHTML = `<div class="section__inner">
       <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>03</span> Case studies</p>
+        <p class="eyebrow"><span>04</span> Case studies</p>
         <h2 class="section__title" id="work-title">How I build systems</h2>
         <p class="section__lede">Each engagement is written up the way I would write a design doc: the problem, the constraints, the architecture, the decisions and the trade-offs I accepted, then what shipped and what I learned.</p>
       </header>
@@ -193,7 +193,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   dialog.setAttribute('data-lenis-prevent', '');
   dialog.innerHTML = `
     <div class="cases__bar">
-      <p class="cases__crumb"><span>03 / Case studies</span><span data-crumb></span></p>
+      <p class="cases__crumb"><span>04 / Case studies</span><span data-crumb></span></p>
       <div class="cases__bar-actions">
         <button type="button" class="btn btn--ghost cases__nav" data-prev aria-label="Previous case study"><span aria-hidden="true">←</span></button>
         <button type="button" class="btn btn--ghost cases__nav" data-next aria-label="Next case study"><span aria-hidden="true">→</span></button>

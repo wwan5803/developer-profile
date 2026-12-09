@@ -102,7 +102,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   root.innerHTML = `
     <div class="section__inner">
       <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>04</span> Stack</p>
+        <p class="eyebrow"><span>05</span> Stack</p>
         <h2 class="section__title" id="stack-title">The toolkit, wired together</h2>
         <p class="section__lede">Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects.</p>
       </header>

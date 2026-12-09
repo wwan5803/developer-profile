@@ -1,0 +1,471 @@
+/* Live run: one change through the delivery loop, with the visitor as the human gate. */
+
+.build {
+  --card-pad: clamp(1rem, 0.6rem + 1.6vw, 1.75rem);
+  --p: 0;
+  --chart-ms: 4200;
+  display: grid;
+  gap: var(--space-m);
+}
+
+/* ---- Quirk picker and controls ---------------------------------------- */
+.build__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+.build__quirks {
+  flex: 1 1 36rem;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2xs);
+}
+.build__quirk {
+  display: grid;
+  gap: 0.35rem;
+  align-content: start;
+  padding: 0.75rem 0.9rem;
+  text-align: left;
+  color: var(--ink-dim);
+  font: inherit;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-s);
+  cursor: pointer;
+  transition: border-color var(--dur-fast), color var(--dur-fast), background-color var(--dur-fast);
+}
+.build__quirk:hover { border-color: var(--line-strong); color: var(--ink); }
+.build__quirk[aria-pressed='true'] {
+  color: var(--ink);
+  background: var(--volt-soft);
+  border-color: var(--volt-dim);
+}
+.build__quirk-n {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--heat);
+}
+.build__quirk[aria-pressed='true'] .build__quirk-n { color: var(--volt); }
+.build__quirk-t { font-size: var(--step--1); line-height: 1.35; }
+.build__controls { display: flex; gap: var(--space-2xs); align-items: center; }
+.build__ctl { min-height: 2.5rem; padding-inline: 1em; }
+.build__ctl[aria-pressed='true'] { color: var(--volt-ink); background: var(--volt); border-color: var(--volt); }
+
+/* ---- Rail ----------------------------------------------------------------
+   Seven equal columns; dot centres sit at (i + 0.5) / 7 of the width, so the
+   track runs from 1/14 to 13/14, and the rework arc spans Build to Steer.
+   Steps Wesley owns are cyan; steps the agents do are lime. */
+.build__rail-wrap {
+  --dot: 14px;
+  --rail-top: 3.4rem;
+  position: relative;
+  padding-top: var(--rail-top);
+}
+.build__rail-wrap::before,
+.build__fill {
+  content: '';
+  position: absolute;
+  top: calc(var(--rail-top) + var(--dot) / 2 - 1px);
+  left: calc(100% / 14);
+  height: 2px;
+  background: var(--line-strong);
+}
+.build__rail-wrap::before { right: calc(100% / 14); }
+.build__fill {
+  width: calc(100% * 12 / 14 * var(--p));
+  background: var(--charge);
+  box-shadow: var(--volt-glow);
+  transition: width var(--dur-slow) var(--ease-out-expo);
+}
+.build__rail {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.build__st {
+  /* Flex centring overflows evenly, so a wide label never shifts its dot. */
+  --own: var(--volt);
+  --own-glow: var(--volt-glow);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  text-align: center;
+  white-space: nowrap;
+}
+.build__st--me { --own: var(--flow); --own-glow: var(--flow-glow); }
+.build__dot {
+  width: var(--dot);
+  height: var(--dot);
+  margin-bottom: 0.15rem;
+  border-radius: 50%;
+  background: var(--bg);
+  border: 2px solid color-mix(in srgb, var(--own) 45%, transparent);
+  transition: background-color var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-base), transform var(--dur-base) var(--ease-spring);
+}
+.build__st-l,
+.build__st-o {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+  transition: color var(--dur-base);
+}
+.build__st-o { font-size: 0.62rem; letter-spacing: 0.12em; color: color-mix(in srgb, var(--own) 60%, transparent); }
+.build__st.is-done .build__dot { background: color-mix(in srgb, var(--own) 55%, transparent); border-color: transparent; }
+.build__st.is-active .build__dot {
+  background: var(--own);
+  border-color: var(--own);
+  box-shadow: var(--own-glow);
+  transform: scale(1.4);
+}
+.build__st.is-active .build__st-l { color: var(--ink); }
+.build__st.is-active .build__st-o { color: var(--own); }
+
+.build__arc {
+  position: absolute;
+  top: 0.9rem;
+  left: calc(100% * 5 / 14);
+  width: calc(100% * 2 / 14);
+  height: calc(var(--rail-top) - 0.9rem);
+  overflow: visible;
+  fill: none;
+}
+.build__arc path {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+  transition: stroke var(--dur-base);
+}
+.build.is-looping .build__arc path {
+  stroke: var(--flow);
+  filter: drop-shadow(0 0 4px rgb(var(--flow-rgb) / 0.7));
+  animation: build-flow 0.6s linear infinite;
+}
+/* The dash pattern runs right to left, from Steer back to Build. */
+@keyframes build-flow { to { stroke-dashoffset: 18; } }
+.build__arc-l,
+.build__legend {
+  position: absolute;
+  top: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.08em;
+  color: var(--ink-faint);
+  white-space: nowrap;
+}
+.build__arc-l { left: calc(100% * 6 / 14); transform: translateX(-50%); transition: color var(--dur-base); }
+.build.is-looping .build__arc-l { color: var(--flow); }
+.build__legend { right: 0; display: flex; align-items: center; gap: 0.5em; text-transform: uppercase; }
+.build__legend i { width: 8px; height: 8px; border-radius: 50%; }
+.build__legend i.is-me { background: var(--flow); }
+.build__legend i.is-agents { background: var(--volt); margin-left: 0.6em; }
+
+/* ---- Deck: log beside the current artifact ------------------------------ */
+.build__deck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: var(--space-s);
+  height: 27rem;
+}
+.build__console,
+.build__stage {
+  min-height: 0;
+  border: var(--hairline);
+  border-radius: var(--radius-s);
+}
+.build__console {
+  overflow-y: auto;
+  padding: 0.85rem 1rem;
+  background: rgb(var(--bg-rgb) / 0.85);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  line-height: 1.55;
+  scrollbar-width: thin;
+}
+.build__line {
+  display: grid;
+  grid-template-columns: 3.4em 6.6em 1fr;
+  gap: 0.6em;
+  margin: 0 0 0.35rem;
+  color: var(--ink-dim);
+  animation: build-in var(--dur-base) var(--ease-out-expo);
+}
+@keyframes build-in { from { opacity: 0; transform: translateY(4px); } }
+.build__line-t { color: var(--ink-faint); }
+.build__line-who { color: var(--flow); }
+.build__line.is-ok .build__line-x { color: var(--volt); }
+.build__line.is-crit .build__line-x,
+.build__line.is-crit .build__line-who { color: var(--heat); }
+.build__line.is-minor .build__line-x { color: var(--ink-faint); }
+.build__line.is-cite .build__line-x::before { content: '§ '; color: var(--flow); }
+.build__line.is-dim .build__line-x { color: var(--ink-faint); }
+.build__line.is-me .build__line-who,
+.build__line.is-me .build__line-x { color: var(--flow); }
+
+
+.build__stage {
+  position: relative;
+  overflow: hidden;
+  background: var(--surface-2);
+  transition: border-color var(--dur-base), box-shadow var(--dur-base);
+}
+.build.is-shipped .build__stage { border-color: var(--volt-dim); }
+.build__panel {
+  display: grid;
+  align-content: start;
+  gap: var(--space-xs);
+  height: 100%;
+  padding: 1.1rem 1.25rem;
+  overflow-y: auto;
+  animation: build-in var(--dur-slow) var(--ease-out-expo);
+}
+.build__kicker {
+  margin: 0;
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-faint);
+}
+.build__h {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--step-2);
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: var(--tracking-title);
+  color: var(--ink);
+  text-wrap: balance;
+}
+.build__p { margin: 0; color: var(--ink-dim); line-height: 1.55; }
+.build__hint { margin: 0; font-family: var(--font-mono); font-size: var(--step--2); color: var(--ink-faint); }
+
+.build__cites { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
+.build__cites li {
+  padding: 0.7rem 0.85rem;
+  border-left: 2px solid var(--flow);
+  background: var(--flow-soft);
+  color: var(--ink);
+  font-size: var(--step--1);
+  line-height: 1.5;
+  animation: build-in var(--dur-slow) var(--ease-out-expo) backwards;
+}
+.build__cites li:nth-child(2) { animation-delay: 0.6s; }
+
+.build__code {
+  margin: 0;
+  padding: 0.9rem 0;
+  overflow-x: auto;
+  background: rgb(var(--bg-rgb) / 0.85);
+  border: var(--hairline);
+  border-radius: var(--radius-s);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
+  line-height: 1.7;
+}
+.build__code-line { display: block; padding-inline: 1rem; white-space: pre; color: var(--ink-dim); }
+.build__code-line.is-add { color: var(--volt); background: var(--volt-soft); }
+.build__code-line.is-del { color: var(--heat); background: var(--heat-soft); text-decoration: line-through; text-decoration-color: rgb(var(--heat-rgb) / 0.5); }
+.build__code-line.is-hidden { visibility: hidden; }
+
+.build__checks { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: var(--step--1); }
+.build__checks li { color: var(--ink); animation: build-in var(--dur-base) var(--ease-out-expo) backwards; }
+.build__checks li:nth-child(2) { animation-delay: 0.25s; }
+.build__checks li:nth-child(3) { animation-delay: 0.5s; }
+.build__checks span { color: var(--volt); margin-right: 0.4em; }
+
+.build__finding {
+  display: grid;
+  gap: 0.7rem;
+  padding: 1rem;
+  border: 1px solid var(--volt-dim);
+  border-radius: var(--radius-s);
+  background: var(--volt-soft);
+}
+.build__finding.is-crit {
+  border-color: rgb(var(--heat-rgb) / 0.6);
+  background: var(--heat-soft);
+  animation: build-shake 0.4s var(--ease-out-quart);
+}
+@keyframes build-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
+.build__finding-head { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+.build__finding .build__p { color: var(--ink); }
+
+.build__plan { display: grid; gap: 0.45rem; margin: 0; padding-left: 1.3rem; color: var(--ink-dim); font-size: var(--step--1); }
+.build__plan li::marker { color: var(--flow); font-family: var(--font-mono); }
+.build__gate { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
+
+.build__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2xs);
+  margin: 0;
+}
+.build__stats div { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; border: var(--hairline); border-radius: var(--radius-s); background: rgb(var(--bg-rgb) / 0.5); }
+.build__stats dt { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
+.build__stats dd { margin: 0.3rem 0 0; font-family: var(--font-display); font-size: var(--step-3); line-height: 1; color: var(--volt); }
+
+/* ---- Live chart --------------------------------------------------------- */
+.build__chart { border: var(--hairline); border-radius: var(--radius-s); background: rgb(var(--bg-rgb) / 0.85); }
+.build__chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.build__chart-svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-faint); }
+.build__chart-zero { stroke: var(--line); }
+.build__chart-ref { stroke-width: 1; stroke-dasharray: 5 5; }
+.build__chart-ref.is-volt { stroke: var(--volt-dim); }
+.build__chart-ref.is-heat { stroke: rgb(var(--heat-rgb) / 0.7); }
+.build__chart-svg .build__chart-ref-label.is-volt { fill: var(--volt); }
+.build__chart-svg .build__chart-ref-label.is-heat { fill: var(--heat); }
+.build__chart-line {
+  fill: none;
+  stroke: var(--flow);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgb(var(--flow-rgb) / 0.6));
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: build-draw calc(var(--chart-ms) * 1ms) linear forwards;
+}
+.build__chart-line.is-bad {
+  stroke: var(--heat);
+  stroke-width: 2.5;
+  filter: drop-shadow(0 0 4px rgb(var(--heat-rgb) / 0.7));
+  animation-duration: calc(var(--chart-ms) * 1ms * (var(--t1) - var(--t0)) / 100);
+  animation-delay: calc(var(--chart-ms) * 1ms * var(--t0) / 100);
+}
+@keyframes build-draw { to { stroke-dashoffset: 0; } }
+.build__chart-ev {
+  opacity: 0;
+  animation: build-pop var(--dur-base) var(--ease-out-expo) forwards;
+  animation-delay: calc(var(--chart-ms) * 1ms * var(--t) / 100);
+}
+@keyframes build-pop { to { opacity: 1; } }
+.build__chart-ev line { stroke: var(--line-strong); stroke-dasharray: 2 4; }
+.build__chart-svg .build__chart-ev text { fill: var(--ink-dim); }
+.build__chart-svg .build__chart-ev.is-ok text { fill: var(--volt); }
+.build__chart-svg .build__chart-ev.is-crit text { fill: var(--heat); }
+.build__chart-ev.is-crit line { stroke: rgb(var(--heat-rgb) / 0.6); }
+
+.build__note {
+  margin: var(--space-s) 0 0;
+  font-size: var(--step--1);
+  color: var(--ink-faint);
+}
+.build__note a { color: var(--flow); }
+
+/* ---- Small screens ------------------------------------------------------ */
+@media (max-width: 860px) {
+  .build__deck { grid-template-columns: 1fr; height: auto; }
+  .build__console { height: 11rem; }
+  .build__stage { min-height: 23rem; }
+  .build__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .build__quirks { grid-template-columns: 1fr; }
+  .build__quirk { grid-template-columns: 5.5em 1fr; align-items: baseline; padding: 0.6rem 0.8rem; }
+  .build__rail-wrap { --rail-top: 1.6rem; }
+  .build__arc, .build__arc-l, .build__legend { display: none; }
+  .build__st-o { visibility: hidden; }
+  .build__st.is-active .build__st-o { visibility: visible; }
+  /* Eight labels do not fit: show only the active one. */
+  .build__st-l { visibility: hidden; font-size: 0.6rem; }
+  .build__st.is-active .build__st-l { visibility: visible; }
+  .build__line { grid-template-columns: 6.2em 1fr; }
+  /* Chart text would shrink to unreadable; the log above carries the events. */
+  .build__chart-svg .build__chart-ev text { display: none; }
+  .build__chart-svg text { font-size: 22px; }
+  .build__line-t { display: none; }
+}
+
+/* ---- Reduced motion: every step lands at once ---------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .build *, .build *::before, .build *::after { animation: none !important; }
+  .build__chart-line { stroke-dashoffset: 0; }
+  .build__chart-ev { opacity: 1; }
+}
+:root[data-reduced-motion] .build *,
+:root[data-reduced-motion] .build *::before,
+:root[data-reduced-motion] .build *::after { animation: none !important; }
+:root[data-reduced-motion] .build__chart-line { stroke-dashoffset: 0; }
+:root[data-reduced-motion] .build__chart-ev { opacity: 1; }
+
+@media print {
+  .build__controls, .build__rail-wrap { display: none; }
+  .build__deck { height: auto; grid-template-columns: 1fr; }
+}
+
+/* ---- Who owns the step -------------------------------------------------- */
+.build__panel.is-me { box-shadow: inset 3px 0 0 var(--flow); }
+.build__panel.is-agents { box-shadow: inset 3px 0 0 var(--volt-dim); }
+.build__kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; }
+.build__who {
+  padding: 0.2em 0.55em;
+  border-radius: var(--radius-pill);
+  font-weight: 500;
+  letter-spacing: 0.1em;
+}
+.build__who.is-me { color: var(--bg); background: var(--flow); }
+.build__who.is-agents { color: var(--volt-ink); background: var(--volt); }
+
+.build__criteria { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--ink); }
+.build__criteria li { display: flex; gap: 0.6rem; align-items: baseline; }
+.build__box {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 1.05em;
+  height: 1.05em;
+  border: 1px solid var(--line-strong);
+  border-radius: 3px;
+  font-size: 0.85em;
+  line-height: 1;
+  transform: translateY(0.15em);
+}
+.build__criteria.is-met .build__box { color: var(--bg); background: var(--flow); border-color: var(--flow); }
+
+.build__harness { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.build__harness li {
+  display: grid;
+  grid-template-columns: 7.5em 1fr;
+  gap: 0.75rem;
+  align-items: baseline;
+  padding-bottom: 0.55rem;
+  border-bottom: var(--hairline);
+  animation: build-in var(--dur-slow) var(--ease-out-expo) backwards;
+}
+.build__harness li:nth-child(2) { animation-delay: 0.3s; }
+.build__harness li:nth-child(3) { animation-delay: 0.6s; }
+.build__harness li:nth-child(4) { animation-delay: 0.9s; }
+.build__harness span:first-child { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
+.build__harness b { font-weight: 400; font-size: var(--step--1); color: var(--ink); line-height: 1.6; }
+
+.build__tests { margin: 0; font-family: var(--font-mono); font-size: var(--step--1); color: var(--volt); }
+.build__p--dim { color: var(--ink-dim); font-size: var(--step--1); }
+
+.build__steer { display: grid; gap: 0.6rem; }
+.build__steer-row {
+  display: grid;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0.75rem 0.9rem;
+  border-radius: var(--radius-s);
+  line-height: 1.5;
+  animation: build-in var(--dur-slow) var(--ease-out-expo) backwards;
+}
+.build__steer-row span { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.12em; text-transform: uppercase; }
+.build__steer-row.is-agent { color: var(--ink-dim); border: 1px dashed var(--line-strong); }
+.build__steer-row.is-agent s { text-decoration-color: rgb(var(--heat-rgb) / 0.7); }
+.build__steer-row.is-agent span { color: var(--ink-faint); }
+.build__steer-row.is-me { color: var(--ink); background: var(--flow-soft); border-left: 3px solid var(--flow); animation-delay: 0.9s; }
+.build__steer-row.is-me span { color: var(--flow); }
+.build__steer-row.is-why { color: var(--ink-dim); font-size: var(--step--1); padding-block: 0.2rem; animation-delay: 1.8s; }
+.build__steer-row.is-why span { color: var(--ink-faint); }

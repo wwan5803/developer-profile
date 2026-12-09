@@ -69,7 +69,6 @@ const FACT_AT = [0.1, 0.42, 0.66];
 const RING_TILT = [1.2, 0.85, 0.5];
 
 const amber = profile.caseStudies.find((c) => c.id === 'amber-oem-platform');
-const harness = profile.caseStudies.find((c) => c.id === 'agentic-harness');
 
 /** Vendor names from the case-study diagram, e.g. 'GoodWe · Sungrow · …'. */
 function vendorNames(): string[] {
@@ -886,7 +885,7 @@ const stage: Stage = {
     const o2 = amber?.outcomes.find((o) => /restored/i.test(o.label)) ?? amber?.outcomes[1];
     facts = [
       amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : role.highlights[0] ?? role.summary,
-      harness?.hook ?? role.highlights[4] ?? role.summary,
+      role.highlights.find((h) => /agentic harness/i.test(h)) ?? role.summary,
       o2 ? `${o2.value} ${lc(o2.label)}` : role.highlights[2] ?? role.summary,
     ];
 

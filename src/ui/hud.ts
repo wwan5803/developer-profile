@@ -5,7 +5,8 @@ import './hud-play.css';
 const NAV = [
   ['impact', 'Impact'],
   ['career', 'Career'],
-  ['work', 'Case studies'],
+  ['build', 'Build'],
+  ['work', 'Work'],
   ['stack', 'Stack'],
   ['philosophy', 'Philosophy'],
   ['contact', 'Contact'],

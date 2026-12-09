@@ -99,7 +99,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   root.innerHTML = `
     <div class="section__inner">
       <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>05</span> Philosophy</p>
+        <p class="eyebrow"><span>06</span> Philosophy</p>
         <h2 class="section__title" id="philosophy-title">How I think about engineering</h2>
         <p class="section__lede">A few principles I keep coming back to, and what they look like on an ordinary Tuesday.</p>
       </header>
@@ -114,7 +114,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
         leadership.length
           ? `<section class="lead" aria-labelledby="lead-title">
         <div class="lead__head" data-reveal>
-          <p class="eyebrow"><span>05.2</span> Leadership</p>
+          <p class="eyebrow"><span>06.2</span> Leadership</p>
           <h3 class="lead__title" id="lead-title" data-scramble>How I lead teams</h3>
         </div>
         <div class="lead__grid">

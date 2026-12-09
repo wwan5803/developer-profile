@@ -10,10 +10,11 @@ Wesley builds the software that connects home batteries, inverters and solar to 
 | --- | --- | --- |
 | 01 | Impact | Headline numbers as instrument gauges |
 | 02 | Career | A pinned "transmission line" timeline on wide screens, and expandable roles elsewhere |
-| 03 | Case studies | Design-doc style dossiers in a dialog, with architecture diagrams and decision records |
-| 04 | Stack | A force-graph of skills grouped into subsystems, plus an accessible list |
-| 05 | Philosophy | Engineering principles and how Wesley leads teams |
-| 06 | Contact | Email, profile links, and a print-to-PDF CV |
+| 03 | How I build | The hero's "See how I build" target: a replay of one change delivered with AI agents, showing which steps Wesley owns (spec, harness, steering, verification, sign-off) and which the agents do (build, review) |
+| 04 | Case studies | Design-doc style dossiers in a dialog, with architecture diagrams and decision records |
+| 05 | Stack | A force-graph of skills grouped into subsystems, plus an accessible list |
+| 06 | Philosophy | Engineering principles and how Wesley leads teams |
+| 07 | Contact | Email, profile links, and a print-to-PDF CV |
 
 ## Run it
 

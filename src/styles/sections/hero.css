@@ -132,3 +132,26 @@ a.hero__proof-item .hero__proof-label::after {
 }
 @media print { .hero__summary { display: block !important; } }
 .hero__kicker > span:last-child { line-height: 1.6; }
+
+/* "See how I build" leads to the live run, so it carries a live light. */
+.hero__build { gap: 0.6em; }
+.hero__build-live {
+  width: 0.55em;
+  height: 0.55em;
+  border-radius: 50%;
+  background: var(--volt-ink);
+  box-shadow: 0 0 0 0 rgb(10 18 0 / 0.5);
+  animation: hero-build-live 1.6s ease-out infinite;
+}
+@keyframes hero-build-live { 70%, 100% { box-shadow: 0 0 0 0.45em rgb(10 18 0 / 0); } }
+.hero__build-tag {
+  padding: 0.15em 0.5em;
+  font-size: 0.78em;
+  letter-spacing: 0.04em;
+  text-transform: none;
+  border: 1px solid rgb(10 18 0 / 0.35);
+  border-radius: var(--radius-pill);
+}
+@media (max-width: 420px) { .hero__build-tag { display: none; } }
+:root[data-reduced-motion] .hero__build-live { animation: none; }
+@media (prefers-reduced-motion: reduce) { .hero__build-live { animation: none; } }

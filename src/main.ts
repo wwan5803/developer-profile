@@ -14,6 +14,7 @@ type Mount = (root: HTMLElement, p: typeof profile) => void | (() => void);
 const sections: Record<string, () => Promise<{ mount: Mount }>> = {
   metrics: () => import('./sections/metrics'),
   timeline: () => import('./sections/timeline'),
+  build: () => import('./sections/build'),
   cases: () => import('./sections/cases'),
   skills: () => import('./sections/skills'),
   philosophy: () => import('./sections/philosophy'),

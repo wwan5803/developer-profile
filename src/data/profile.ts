@@ -11,7 +11,7 @@ export const profile: Profile = {
     tagline: 'I turn messy real-world systems into one platform you can trust.',
     summary:
       'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
-      'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I built the AI agent harness the team ships with. ' +
+      'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I lead how the team delivers with AI: I write the spec, set up and steer the agents, and verify every change myself. ' +
       'I make decisions in writing, and I grow engineers through pairing and review.',
     availability: 'Open to senior & lead roles · Available from 2 Jan 2027',
     proof: [
@@ -27,8 +27,8 @@ export const profile: Profile = {
       },
       {
         value: '18',
-        label: 'house-rule skills taught to the developer, tester and reviewer agents I built',
-        href: '#case-agentic-harness',
+        label: 'house-rule skills in the agent harness I set up, steer and verify. Watch one change ship',
+        href: '#build',
       },
     ],
     email: 'wesleywang5803@gmail.com',
@@ -114,7 +114,7 @@ export const profile: Profile = {
         'Bruno',
         'Claude Code',
       ],
-      caseStudies: ['amber-oem-platform', 'agentic-harness'],
+      caseStudies: ['amber-oem-platform'],
     },
     {
       id: 'onetwo',
@@ -277,16 +277,17 @@ export const profile: Profile = {
       id: 'amber-oem-platform',
       title: 'One contract, many inverters',
       client: 'Amber Electric (via Everest Engineering)',
-      role: 'Senior Software Engineer',
+      role: 'Senior Software Engineer · tech lead',
       period: 'Oct 2026 – present',
-      hook: 'Home batteries from many manufacturers, each with its own API, and one platform that has to treat them all the same.',
+      hook: 'Home batteries from many manufacturers, each with its own API, one platform that has to treat them all the same, and an agent loop that builds every new vendor to the team’s rules.',
       problem:
-        'Amber Electric’s SmartShift optimises when customers’ home batteries charge and discharge. Every manufacturer exposes its devices differently: different auth, units, sign conventions, rate limits and command semantics. Each new vendor risked becoming a bespoke code path that only its author understood.',
+        'Amber Electric’s SmartShift optimises when customers’ home batteries charge and discharge. Every manufacturer exposes its devices differently: different auth, units, sign conventions, rate limits and command semantics. Each new vendor risked becoming a bespoke code path that only its author understood, and review kept catching the same mistakes because the team’s standards lived in people’s heads.',
       constraints: [
         'Commands reach real batteries and inverters, often on customers’ homes, so a wrong write has real consequences.',
         'Vendor documentation is incomplete or wrong in places, so behaviour has to be verified rather than assumed.',
         'Telemetry must arrive in one canonical model regardless of vendor units and signs.',
         'Most engineers do not have every vendor’s hardware on hand.',
+        'No agent may write to a shared ticket or a real device without a person approving it.',
       ],
       approach: [
         'Implemented each vendor against shared, typed OEM contracts: registration and onboarding, telemetry poller, normaliser, metadata poller and controller.',
@@ -294,6 +295,8 @@ export const profile: Profile = {
         'Validated every vendor response with Zod schemas instead of ad-hoc type checks, and surfaced failures as translated operational errors.',
         'Required a citation for every claim about vendor behaviour (units, signs, status meanings) in code, comments and PRs.',
         'Tested control paths in the OEM playground and the smart-home simulator first, then on real devices with a dispatch runner that plans, gets approval, writes, observes and always restores.',
+        'Ran delivery spec-first with AI agents: I write the spec and acceptance criteria, set up a developer → tester → reviewer harness on 18 house-rule skills, challenge and steer the agents while they build, and verify every change myself with code review, tests and a live check before it ships.',
+        'Added a read-only BA agent that answers requirements questions from Notion and Linear with citations and drafts ticket changes for a person to approve.',
       ],
       diagram: {
         nodes: [
@@ -351,98 +354,23 @@ export const profile: Profile = {
           why: 'One schema documents the vendor shape, validates it and yields a precise type, so malformed data fails loudly at the edge instead of deep in the normaliser.',
           tradeoff: 'Schemas must be kept in step with vendor API changes.',
         },
+        {
+          question: 'Which review findings should send an agent’s work back to the developer agent?',
+          options: ['Every finding', 'Critical findings only, with major and minor reported at the end'],
+          chosen: 'Critical findings only, with major and minor reported at the end',
+          why: 'Looping on every nit makes the agent churn and drift from the ticket. Critical issues block, and the rest are judgement calls a person should make.',
+          tradeoff: 'Some fixable issues reach the human reviewer rather than being fixed automatically.',
+        },
       ],
       outcomes: [
         { value: '5+', label: 'Solar & battery vendors on shared contracts' },
-        { value: '3', label: 'Vendor adapters in the vendor-neutral dispatch runner (Deye, Sungrow, SAJ)' },
+        { value: '18', label: 'House-rule skills behind the developer, tester and reviewer agents' },
         { value: '100%', label: 'Live test writes restored and read back' },
-        { value: '0', label: 'Hardware needed to exercise a control path in the simulator' },
+        { value: '0', label: 'Ticket or device writes without a person approving them' },
       ],
       lessons:
-        'Integration work is mostly epistemics. The code is easy once you know what the device really does, so the leverage is in tooling that makes vendor behaviour observable and in rules that make every claim traceable.',
-      stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Python', 'pnpm'],
-    },
-    {
-      id: 'agentic-harness',
-      title: 'An agentic engineering harness with humans on the judgement',
-      client: 'Everest Engineering · Amber team',
-      role: 'Designer and builder',
-      period: 'Oct 2026 – present',
-      hook: 'A developer, tester and reviewer agent loop, taught the team’s house rules and kept honest by human approval.',
-      problem:
-        'Integration tickets follow repeatable patterns, yet review kept catching the same issues: duplicated tests, unverified vendor claims, comment noise and loosely scoped PRs. Generic AI assistants sped up typing but did not know the team’s standards, and they could write to shared systems unchecked.',
-      constraints: [
-        'Output must meet the same review bar as human code.',
-        'Requirements live in Notion and Linear, and the agents must cite them rather than guess.',
-        'No agent may change a shared ticket without a human approving it.',
-        'The loop must stop and report rather than run forever.',
-      ],
-      approach: [
-        'Wrote a developer → tester → reviewer workflow that loops until tests pass and the review has no critical findings, capped at five rounds.',
-        'Gave the reviewer a severity scale: critical findings go back to the developer, while major and minor findings are collected and reported at the end.',
-        'Captured the team’s house rules and recurring review feedback as 18 skills, covering registration, pollers, test-once, Zod validation, vendor claims, PR scoping and comment style.',
-        'Built a read-only BA agent that answers requirements questions from Notion and Linear with citations and drafts ticket changes for approval.',
-        'Kept every Linear write behind an explicit human approval step.',
-      ],
-      diagram: {
-        nodes: [
-          { id: 'ticket', label: 'Linear ticket', sub: 'or described task', x: 0, y: 2, kind: 'external' },
-          { id: 'notion', label: 'Notion', sub: 'BA source of truth', x: 0, y: 6, kind: 'external' },
-          { id: 'workflow', label: 'dev-test-review', sub: 'workflow · ≤5 rounds', x: 3, y: 2, kind: 'service' },
-          { id: 'ba', label: 'BA agent', sub: 'read-only · cites sources', x: 3, y: 6, kind: 'agent' },
-          { id: 'developer', label: 'Developer agent', sub: 'implements · fixes', x: 6, y: 0, kind: 'agent' },
-          { id: 'tester', label: 'Tester agent', sub: 'typecheck · lint · tests', x: 9, y: 0, kind: 'agent' },
-          { id: 'reviewer', label: 'Reviewer agent', sub: 'critical · major · minor', x: 9, y: 4, kind: 'agent' },
-          { id: 'skills', label: 'House-rule skills', sub: '18 skills', x: 6, y: 4, kind: 'store' },
-          { id: 'human', label: 'Wesley', sub: 'approves every write', x: 6, y: 7, kind: 'client' },
-        ],
-        edges: [
-          { from: 'ticket', to: 'workflow', flow: true },
-          { from: 'workflow', to: 'developer', flow: true },
-          { from: 'developer', to: 'tester', flow: true },
-          { from: 'tester', to: 'reviewer', flow: true },
-          { from: 'reviewer', to: 'workflow', label: 'critical findings', flow: true },
-          { from: 'skills', to: 'developer' },
-          { from: 'skills', to: 'reviewer' },
-          { from: 'notion', to: 'ba' },
-          { from: 'ba', to: 'human', label: 'drafts' },
-          { from: 'human', to: 'ticket', label: 'approved writes' },
-        ],
-        caption:
-          'The main loop runs ticket to developer to tester to reviewer, and only critical findings send work back. The BA agent drafts, and a human decides.',
-      },
-      decisions: [
-        {
-          question: 'Which review findings should send work back to the developer agent?',
-          options: ['Every finding', 'Critical findings only, with major and minor reported at the end'],
-          chosen: 'Critical findings only, with major and minor reported at the end',
-          why: 'Looping on every nit makes the agent churn and drift from the ticket. Critical issues block, and the rest are judgement calls a human should make.',
-          tradeoff: 'Some fixable issues reach the human reviewer rather than being fixed automatically.',
-        },
-        {
-          question: 'How should the agents learn team standards?',
-          options: ['One long system prompt', 'Small, named skills loaded when relevant'],
-          chosen: 'Small, named skills loaded when relevant',
-          why: 'Skills are reviewable, versioned and reusable by humans too. Each one answers a real piece of recurring review feedback, so the rules evolve with the team.',
-          tradeoff: 'Skills need curation, and an agent can miss one whose description is too vague.',
-        },
-        {
-          question: 'Should the BA agent write to Linear?',
-          options: ['Yes, directly', 'No: it drafts, and a human approves each write'],
-          chosen: 'No: it drafts, and a human approves each write',
-          why: 'Tickets are shared commitments with the product team. A wrong ticket costs more than the time saved by skipping review.',
-          tradeoff: 'A human stays in the loop for every change, which caps throughput.',
-        },
-      ],
-      outcomes: [
-        { value: '3', label: 'Specialist agents in one loop' },
-        { value: '18', label: 'House-rule and how-to skills' },
-        { value: '≤5', label: 'Rounds before the loop stops and reports' },
-        { value: '0', label: 'Ticket writes without human approval' },
-      ],
-      lessons:
-        'Agents multiply whatever standards you give them. Writing the house rules down turned tacit review knowledge into something both the agents and new team members can learn from.',
-      stack: ['Claude Code', 'Agent workflows', 'Skills', 'Notion', 'Linear', 'JavaScript'],
+        'Integration work is mostly epistemics. The code is easy once you know what the device really does, so the leverage is in tooling that makes vendor behaviour observable, and in house rules written down well enough that agents and new engineers both follow them.',
+      stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Python', 'pnpm', 'Claude Code'],
     },
     {
       id: 'conductor-v2',

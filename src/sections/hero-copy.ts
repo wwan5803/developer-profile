@@ -27,7 +27,7 @@ export function mountHeroCopy(root: HTMLElement, p: Profile): void {
       ${opt('hero__summary', id.summary)}
       ${proof ? `<ul class="hero__proof" aria-label="Highlights">${proof}</ul>` : ''}
       <div class="hero__cta">
-        <a class="btn btn--primary" href="#work" data-magnetic>See how I build</a>
+        <a class="btn btn--primary hero__build" href="#build" data-magnetic><span class="hero__build-live" aria-hidden="true"></span>See how I build<span class="hero__build-tag">live replay</span></a>
         <a class="btn btn--ghost hero__play" href="./game/" data-magnetic><span aria-hidden="true">▶</span> Play my career · 90s</a>
         <a class="btn btn--ghost" href="./cv/" data-magnetic>One-page CV</a>
       </div>
