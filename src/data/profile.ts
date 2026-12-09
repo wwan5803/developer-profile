@@ -34,7 +34,7 @@ export const profile: Profile = {
     email: 'wesleywang5803@gmail.com',
     links: [
       { label: 'GitHub', href: 'https://github.com/wwan5803', icon: 'github' },
-      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/wesleywang', icon: 'linkedin' },
+      { label: 'LinkedIn', href: 'https://www.linkedin.com/in/wesleywang-tech/', icon: 'linkedin' },
       { label: 'Email', href: 'mailto:wesleywang5803@gmail.com', icon: 'mail' },
       // The plain CV at /cv/ renders from this file too, and its "Download PDF"
       // button prints it. The contact section links there.
