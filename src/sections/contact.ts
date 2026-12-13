@@ -40,7 +40,7 @@ export function mount(root: HTMLElement, p: Profile): () => void {
       <header class="section__head" data-reveal>
         <p class="eyebrow"><span>07</span> Contact</p>
         <h2 class="section__title" id="contact-title">Open a channel</h2>
-        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm available to start immediately, and I'd like to hear about it.</p>
+        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm available from 2 January 2027, and I'd like to hear about it.</p>
       </header>
 
       <p class="contact__display" data-reveal>Let's build something that <em>stays up.</em></p>

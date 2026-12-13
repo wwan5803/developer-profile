@@ -62,8 +62,8 @@ const ramp = (t: number, t0: number, t1: number, a: number, b: number) =>
 const SCENARIOS: Scenario[] = [
   {
     id: 'sign',
-    title: 'Battery power arrives with the wrong sign',
-    ticket: '#142 Customers see their battery “discharging” while it is charging.',
+    title: 'Charging shows up as discharging',
+    ticket: '#142 Customers see their battery “discharging” while it is charging. This brand reports power with the opposite sign (+/−).',
     spec: {
       goal: 'Battery power is positive while charging, on every dashboard.',
       criteria: [
@@ -120,7 +120,7 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: 'restore',
-    title: 'A setting outlives its schedule',
+    title: 'A battery keeps charging after it should stop',
     ticket: '#157 After a forced charge ends, one battery keeps charging from the grid.',
     spec: {
       goal: 'After any forced dispatch, the battery returns to its previous mode.',
@@ -133,15 +133,15 @@ const SCENARIOS: Scenario[] = [
     },
     skills: ['oem-red-flags', 'test-once', 'oem-pr-scoping'],
     draft: {
-      note: 'setMode returns 200, so the restore is done.',
+      note: 'The device answered “OK” (200) to setMode, so the reset is done.',
       diff: `  async restore(prev) {
 +   await api.setMode(prev.mode);
   }`,
       tests: '✓ typecheck  ✓ lint  ✓ 21 tests',
     },
     steer: {
-      proposal: 'Treat a 200 from setMode as a completed restore.',
-      challenge: 'A 200 means the device accepted the request, not that it applied it. Read the mode back, retry once, and raise an operational error if it still differs.',
+      proposal: 'Treat an “OK” (200) from setMode as a finished reset.',
+      challenge: 'An “OK” means the device accepted the request, not that it carried it out. Read the mode back, retry once, and raise an error for the operations team if it is still wrong.',
       why: 'A device can accept a restore and silently skip it, and then a customer’s battery stays changed with nobody noticing.',
     },
     rework: {
@@ -182,12 +182,12 @@ const SCENARIOS: Scenario[] = [
   },
   {
     id: 'rate',
-    title: 'Polling hits the vendor’s rate limit',
-    ticket: '#163 Telemetry has gaps every few minutes. The vendor answers HTTP 429.',
+    title: 'Too many calls to the manufacturer',
+    ticket: '#163 Battery readings have gaps every few minutes. The manufacturer rejects calls with “too many requests” (HTTP 429).',
     spec: {
-      goal: 'Telemetry every interval, with no gaps, under the vendor’s call limit.',
+      goal: 'Readings at every interval, with no gaps, under the manufacturer’s call limit.',
       criteria: [
-        'Calls per minute stay under the cited vendor limit',
+        'Calls per minute stay under the manufacturer’s published limit',
         'Firmware and capacity are read on their own schedule',
         'No 429s across a staging run',
       ],
@@ -204,8 +204,8 @@ const SCENARIOS: Scenario[] = [
     },
     steer: {
       proposal: 'Add exponential backoff to the poller.',
-      challenge: 'Backoff hides the symptom and still spends the same budget. Firmware and capacity rarely change, so move them to a metadata poller on an hourly schedule.',
-      why: 'That fixes the call budget at its source and keeps the fast telemetry path lean.',
+      challenge: 'Backing off and retrying hides the symptom and still makes the same number of calls. Firmware and capacity rarely change, so read them separately, once an hour.',
+      why: 'That cuts the calls at the source and keeps the frequent readings quick.',
     },
     rework: {
       diff: `  async poll(device) {
@@ -218,18 +218,18 @@ const SCENARIOS: Scenario[] = [
       tests: '✓ typecheck  ✓ lint  ✓ 20 tests',
     },
     review: {
-      text: 'No critical findings. The fast path is lean, and slow data runs on its own schedule.',
+      text: 'No critical findings. Frequent readings stay quick, and slow-changing data runs on its own schedule.',
       minor: 'The PR also renames a helper.',
       myCall: 'Agreed. I split the rename into its own PR.',
     },
     verify: {
-      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 20 passing', 'Checked the limit against the vendor’s partner portal'],
-      live: 'Staging run: calls per minute against the vendor limit.',
+      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 20 passing', 'Checked the limit against the manufacturer’s partner portal'],
+      live: 'Staging run: calls per minute against the manufacturer’s limit.',
       chart: {
         unit: 'calls / min',
         min: 0,
         max: 100,
-        ref: { y: 60, label: 'vendor limit', tone: 'heat' },
+        ref: { y: 60, label: 'manufacturer limit', tone: 'heat' },
         at: (t) => ramp(t, 40, 46, 78, 31) + jitter(t * 1.6, t < 43 ? 7 : 3),
         bad: [0, 43],
         events: [
@@ -239,7 +239,7 @@ const SCENARIOS: Scenario[] = [
         ],
       },
     },
-    done: 'Telemetry stays under the vendor limit, with no gaps.',
+    done: 'Readings stay under the manufacturer’s limit, with no gaps.',
     testCount: 20,
   },
 ];

@@ -22,7 +22,7 @@ export const profile: Profile = {
       },
       {
         value: '5+',
-        label: 'battery and solar vendors behind one typed contract at Amber Electric',
+        label: 'home battery and solar brands connected to Amber Electric through one shared integration',
         href: '#case-amber-oem-platform',
       },
       {
@@ -71,7 +71,7 @@ export const profile: Profile = {
       value: 5,
       suffix: '+',
       label: 'Solar & battery vendors integrated',
-      context: 'GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome devices connected to Amber Electric through one set of contracts.',
+      context: 'GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome batteries and solar connected to Amber Electric, all through one shared integration layer.',
     },
     {
       value: 6,
@@ -90,17 +90,17 @@ export const profile: Profile = {
       end: null,
       location: 'Melbourne, VIC',
       summary:
-        'Working at Amber Electric through Everest Engineering, where I’m the tech lead for the team that connects customers’ home batteries, inverters and solar to Amber’s SmartShift platform.',
+        'Working at Amber Electric through Everest Engineering, where I’m the tech lead for the team that connects customers’ home batteries and solar systems to SmartShift, Amber’s platform that decides when each battery should charge or discharge.',
       highlights: [
-        'Unblock engineers on vendor APIs, OAuth flows and control logic through pairing, design reviews and quick decisions written down where the team can find them.',
-        'Set the team’s coding conventions: Zod at every boundary, test each behaviour once, tightly scoped PRs, a changelog for every change, and a citation for every claim about vendor behaviour.',
+        'Unblock engineers on manufacturers’ APIs, sign-in (OAuth) flows and battery control logic through pairing, design reviews and quick decisions written down where the team can find them.',
+        'Set the team’s coding conventions: validate all outside data on arrival, test each behaviour once, keep PRs small, write a changelog entry for every change, and back every claim about a manufacturer’s device with a source.',
         'Turned recurring review feedback into written standards, so a lesson from one review isn’t relearned in the next one.',
-        'Wrote the reference patterns and migration guides (including the move to the oem v5 onboarding contracts) that engineers follow to build a new vendor integration.',
-        'Designed and built the team’s agentic harness: a developer → tester → reviewer agent loop that runs until tests pass and no critical findings remain.',
+        'Wrote the reference patterns and migration guides that engineers follow to connect a new manufacturer, including the move to the platform’s new device sign-up interfaces.',
+        'Designed and built the team’s AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.',
         'Aligned the team’s Claude skills into one shared set of 18 house rules, so agents and engineers work to the same standard.',
-        'Built a read-only BA agent that answers requirements questions from Notion and Linear with citations. A person approves every ticket change.',
-        'Delivered integrations for GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome on shared, typed contracts, so the platform sees one canonical model.',
-        'Rebuilt the live dispatch test runner around a vendor-neutral core. Each write to real hardware is dry-run, approved, observed and restored.',
+        'Built a read-only business analyst (BA) agent that answers requirements questions from the team’s Notion docs and Linear tickets, citing its sources. A person approves every ticket change it suggests.',
+        'Connected GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome devices through the same shared interfaces, so the platform sees every brand’s data in one consistent format.',
+        'Rebuilt the tool that tests battery commands on real hardware so it works for every brand. Each test is planned first, approved by a person, watched while it runs, and then puts the battery back exactly as it was.',
       ],
       stack: [
         'TypeScript',
@@ -126,8 +126,8 @@ export const profile: Profile = {
       summary:
         'Led feature delivery on Conductor V2, a workflow automation product spanning React, Node.js, a domain-specific language and backend services.',
       highlights: [
-        'Delivered and launched Conductor V2, leading feature implementation and triage automation that reduced operational time by 40%.',
-        'Designed complex workflow automation across React, Node.js, a DSL and backend services, working on both sides of the frontend/backend boundary.',
+        'Delivered and launched Conductor V2, leading the features and the triage automation (automatic sorting and routing of incoming work) that cut operational time by 40%.',
+        'Designed complex workflow automation across React, Node.js, a domain-specific language (DSL) and backend services, working on both the front end and the back end.',
         'Authored RFCs and technical design documents, and ran structured discussions on implementation approaches and trade-offs.',
         'Delivered core capabilities including feedback systems, manual data extraction, AV/FV tools and the data viewer.',
         'Strengthened CI/CD and automated testing with Playwright, Cucumber and GitLab CI/CD.',
@@ -275,39 +275,39 @@ export const profile: Profile = {
   caseStudies: [
     {
       id: 'amber-oem-platform',
-      title: 'One contract, many inverters',
+      title: 'Five battery brands, one platform',
       client: 'Amber Electric (via Everest Engineering)',
       role: 'Senior Software Engineer · tech lead',
       period: 'Oct 2026 – present',
-      hook: 'Home batteries from many manufacturers, each with its own API, one platform that has to treat them all the same, and an agent loop that builds every new vendor to the team’s rules.',
+      hook: 'Every battery maker speaks a different language. I lead the team that translates them all into one, with AI agents that build each new connection to the team’s written rules.',
       problem:
-        'Amber Electric’s SmartShift optimises when customers’ home batteries charge and discharge. Every manufacturer exposes its devices differently: different auth, units, sign conventions, rate limits and command semantics. Each new vendor risked becoming a bespoke code path that only its author understood, and review kept catching the same mistakes because the team’s standards lived in people’s heads.',
+        'Amber Electric’s SmartShift decides when customers’ home batteries should charge and discharge. To do that, it has to read each battery and send it commands. But every manufacturer does this differently: different logins, different units (watts or kilowatts), different signs (one brand reports charging as a positive number, another as negative), different limits on how often you can call them, and different meanings for the same command. Each new brand risked becoming one-off code that only its author understood, and code review kept catching the same mistakes because the team’s standards lived in people’s heads.',
       constraints: [
-        'Commands reach real batteries and inverters, often on customers’ homes, so a wrong write has real consequences.',
-        'Vendor documentation is incomplete or wrong in places, so behaviour has to be verified rather than assumed.',
-        'Telemetry must arrive in one canonical model regardless of vendor units and signs.',
-        'Most engineers do not have every vendor’s hardware on hand.',
+        'Commands reach real batteries in customers’ homes, so a wrong command has real consequences.',
+        'Manufacturers’ documentation is incomplete or wrong in places, so how a device behaves has to be checked, not assumed.',
+        'Device readings (telemetry) must reach the platform in one consistent format, whatever units and signs the brand uses.',
+        'Most engineers do not have every brand’s hardware on hand.',
         'No agent may write to a shared ticket or a real device without a person approving it.',
       ],
       approach: [
-        'Implemented each vendor against shared, typed OEM contracts: registration and onboarding, telemetry poller, normaliser, metadata poller and controller.',
-        'Kept slow-changing device data (firmware, capacity) in a separate metadata poller so the fast telemetry path stays lean.',
-        'Validated every vendor response with Zod schemas instead of ad-hoc type checks, and surfaced failures as translated operational errors.',
-        'Required a citation for every claim about vendor behaviour (units, signs, status meanings) in code, comments and PRs.',
-        'Tested control paths in the OEM playground and the smart-home simulator first, then on real devices with a dispatch runner that plans, gets approval, writes, observes and always restores.',
-        'Ran delivery spec-first with AI agents: I write the spec and acceptance criteria, set up a developer → tester → reviewer harness on 18 house-rule skills, challenge and steer the agents while they build, and verify every change myself with code review, tests and a live check before it ships.',
-        'Added a read-only BA agent that answers requirements questions from Notion and Linear with citations and drafts ticket changes for a person to approve.',
+        'Built every brand against the same shared interfaces, one for each job: signing up a device, reading it regularly (the poller), converting readings to one format (the normaliser), reading slow-changing details, and sending commands (the controller).',
+        'Read slow-changing details such as firmware and battery capacity on their own, less frequent schedule, so the frequent readings stay quick and cheap.',
+        'Checked every manufacturer response against a schema (with Zod) the moment it arrives, and turned failures into clear, translated error messages.',
+        'Required a source for every claim about how a device behaves (units, signs, what a status means) in code, comments and PRs.',
+        'Tested battery commands in a sandbox and a smart-home simulator first, then on real devices with a test runner that plans, gets a person’s approval, sends the command, watches the result and always puts the battery back.',
+        'Delivered with AI agents, spec first: I write the spec and acceptance criteria, set up developer, tester and reviewer agents that follow 18 written house rules, challenge and steer the agents while they build, and verify every change myself with code review, tests and a live check before it ships.',
+        'Added a read-only business analyst agent that answers requirements questions from Notion and Linear, cites its sources, and drafts ticket changes for a person to approve.',
       ],
       diagram: {
         nodes: [
-          { id: 'vendors', label: 'Vendor clouds', sub: 'GoodWe · Sungrow · Deye · HYXI · ESY', x: 0, y: 3, kind: 'external' },
-          { id: 'onboarding', label: 'Onboarding', sub: 'OAuth · registration', x: 3, y: 0, kind: 'service' },
-          { id: 'poller', label: 'Telemetry poller', sub: 'raw attributes', x: 3, y: 3, kind: 'service' },
+          { id: 'vendors', label: 'Manufacturer clouds', sub: 'GoodWe · Sungrow · Deye · HYXI · ESY', x: 0, y: 3, kind: 'external' },
+          { id: 'onboarding', label: 'Onboarding', sub: 'device sign-up · OAuth', x: 3, y: 0, kind: 'service' },
+          { id: 'poller', label: 'Telemetry poller', sub: 'reads devices often', x: 3, y: 3, kind: 'service' },
           { id: 'metadata', label: 'Metadata poller', sub: 'firmware · capacity', x: 3, y: 6, kind: 'service' },
-          { id: 'contracts', label: 'OEM contracts', sub: 'typed interfaces', x: 6, y: 0, kind: 'store' },
-          { id: 'normaliser', label: 'Normaliser', sub: 'units · signs · canonical', x: 6, y: 3, kind: 'service' },
-          { id: 'controller', label: 'Controller', sub: 'dispatch commands', x: 6, y: 6, kind: 'service' },
-          { id: 'smartshift', label: 'SmartShift', sub: 'Amber optimiser', x: 10, y: 3, kind: 'client' },
+          { id: 'contracts', label: 'Shared contracts', sub: 'same for every brand', x: 6, y: 0, kind: 'store' },
+          { id: 'normaliser', label: 'Normaliser', sub: 'one format · units · signs', x: 6, y: 3, kind: 'service' },
+          { id: 'controller', label: 'Controller', sub: 'sends charge commands', x: 6, y: 6, kind: 'service' },
+          { id: 'smartshift', label: 'SmartShift', sub: 'decides when to charge', x: 10, y: 3, kind: 'client' },
           { id: 'harness', label: 'Playground + simulator', sub: 'test without hardware', x: 10, y: 0, kind: 'agent' },
         ],
         edges: [
@@ -323,7 +323,7 @@ export const profile: Profile = {
           { from: 'harness', to: 'contracts', label: 'exercises' },
         ],
         caption:
-          'Each vendor adapter implements the same contracts. Telemetry flows in through poller and normaliser, and dispatch flows back out through the controller.',
+          'Every brand plugs in through the same contracts. Readings flow in through the poller and normaliser, and SmartShift’s charge and discharge commands flow back out through the controller.',
       },
       decisions: [
         {
@@ -333,26 +333,26 @@ export const profile: Profile = {
             'A standalone metadata poller on its own schedule',
           ],
           chosen: 'A standalone metadata poller on its own schedule',
-          why: 'Telemetry runs often and must stay cheap. Firmware and capacity change rarely, so reading them every cycle wastes vendor rate limits.',
+          why: 'Telemetry runs often and must stay cheap. Firmware and capacity change rarely, so reading them every cycle wastes the limited number of calls each manufacturer allows.',
           tradeoff: 'One more component per vendor to build and test, and metadata can lag a real change by one schedule interval.',
         },
         {
-          question: 'How do we prove a dispatch command really does what it should on a vendor’s hardware?',
+          question: 'How do we prove a charge or discharge command really works on a manufacturer’s hardware?',
           options: [
-            'Trust the vendor documentation and unit tests',
+            'Trust the manufacturer’s documentation and unit tests',
             'Ad-hoc manual writes to a test device',
             'A scripted runner: dry-run plan, human approval, write, observe, always restore and read back',
           ],
           chosen: 'A scripted runner: dry-run plan, human approval, write, observe, always restore and read back',
-          why: 'Vendor behaviour differs from its documentation. Some settings persist past a schedule, and some restores silently miss a value, so only an observed, read-back result counts as evidence.',
+          why: 'Devices do not always behave as documented. Some settings stay on after they should have ended, and some resets silently miss a value, so only a result we watched and read back counts as evidence.',
           tradeoff: 'Tests are slower and need a person to approve live writes, but they cannot leave a customer’s battery in a changed state.',
         },
         {
-          question: 'How should untyped vendor responses be narrowed?',
-          options: ['typeof and null checks at each use', 'Zod schemas at the boundary'],
-          chosen: 'Zod schemas at the boundary',
-          why: 'One schema documents the vendor shape, validates it and yields a precise type, so malformed data fails loudly at the edge instead of deep in the normaliser.',
-          tradeoff: 'Schemas must be kept in step with vendor API changes.',
+          question: 'How should we check the data manufacturers send back?',
+          options: ['Ad-hoc checks wherever the data is used', 'One Zod schema, checked the moment the data arrives'],
+          chosen: 'One Zod schema, checked the moment the data arrives',
+          why: 'One schema documents what the manufacturer sends, checks it and gives the code a precise type, so bad data fails loudly on arrival instead of deep inside the system.',
+          tradeoff: 'Schemas must be kept in step when a manufacturer changes its API.',
         },
         {
           question: 'Which review findings should send an agent’s work back to the developer agent?',
@@ -363,22 +363,22 @@ export const profile: Profile = {
         },
       ],
       outcomes: [
-        { value: '5+', label: 'Solar & battery vendors on shared contracts' },
-        { value: '18', label: 'House-rule skills behind the developer, tester and reviewer agents' },
-        { value: '100%', label: 'Live test writes restored and read back' },
+        { value: '5+', label: 'Battery and solar brands on one shared integration' },
+        { value: '18', label: 'Written house rules the developer, tester and reviewer agents follow' },
+        { value: '100%', label: 'Live hardware tests that put the battery back and confirmed it' },
         { value: '0', label: 'Ticket or device writes without a person approving them' },
       ],
       lessons:
-        'Integration work is mostly epistemics. The code is easy once you know what the device really does, so the leverage is in tooling that makes vendor behaviour observable, and in house rules written down well enough that agents and new engineers both follow them.',
+        'Integration work is mostly about finding out what is true. The code is easy once you know what the device really does, so the biggest wins come from tools that let you see how a device behaves, and from house rules written down well enough that AI agents and new engineers both follow them.',
       stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Python', 'pnpm', 'Claude Code'],
     },
     {
       id: 'conductor-v2',
-      title: 'Conductor V2: workflow automation that removes toil',
+      title: 'Conductor V2: automation that removes manual work',
       client: 'OneTwo (ANZ)',
       role: 'Senior Software Engineer · feature lead',
       period: 'Sep 2023 – Sep 2026',
-      hook: 'Triage automation in a DSL-driven workflow engine cut operational time by 40%.',
+      hook: 'Automatically sorting and routing incoming work cut the time the operations team spent on it by 40%.',
       problem:
         'Operational work depended on manual triage and repetitive workflow steps that spanned the front end, Node.js services and backend systems.',
       constraints: [
@@ -388,7 +388,7 @@ export const profile: Profile = {
       ],
       approach: [
         'Led feature implementation and the triage automation for the V2 launch.',
-        'Designed workflow automation across the frontend/backend boundary, with the DSL describing the behaviour.',
+        'Designed workflow automation across the front end and back end, with each workflow described in a domain-specific language (DSL) rather than hard-coded.',
         'Wrote RFCs and technical design documents and ran structured trade-off discussions before building.',
         'Built confidence with Playwright and Cucumber suites in GitLab CI/CD.',
         'Shipped supporting capabilities: feedback systems, manual data extraction, AV/FV tools and the data viewer.',
@@ -611,19 +611,19 @@ export const profile: Profile = {
       title: 'Contracts before code',
       statement: 'Agree the shape of the boundary first, and the implementations stay simple.',
       inPractice:
-        'At Amber, every vendor integration implements the same typed OEM contracts, so adding a vendor means mapping its API onto them rather than redesigning the platform.',
+        'At Amber, every battery brand plugs in through the same shared interfaces, so adding a new brand means mapping its API onto them rather than redesigning the platform.',
     },
     {
       title: 'Test each behaviour once, where it is owned',
       statement: 'A behaviour gets one test at the code that owns it, not a copy in every caller.',
       inPractice:
-        'In the OEM repos, logic shared by registration and onboarding is tested once in the shared module instead of being duplicated across both paths.',
+        'In the Amber integrations, logic shared by two device sign-up paths is tested once where it lives, instead of being copied into the tests for both paths.',
     },
     {
       title: 'Make the invisible observable',
       statement: 'If you cannot see what a system did, you cannot claim it worked.',
       inPractice:
-        'The dispatch test runner reads every setting back after restoring it, because a Deye restore can silently miss a value.',
+        'After testing a command on a real battery, the test runner reads every setting back once it has reset them, because one brand’s reset can silently skip a value.',
     },
     {
       title: 'Write the decision down',
@@ -635,7 +635,7 @@ export const profile: Profile = {
       title: 'Automate the loop, keep humans on the judgement',
       statement: 'Machines should do the repetition, and people should make the calls that carry risk.',
       inPractice:
-        'The agentic harness loops developer, tester and reviewer agents automatically, while every Linear write and every live battery command waits for human approval.',
+        'The developer, tester and reviewer agents loop automatically, while every ticket change and every live battery command waits for a person to approve it.',
     },
     {
       title: 'Pragmatic trade-offs over dogma',
