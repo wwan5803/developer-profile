@@ -449,8 +449,21 @@ body::after {
   }
 }
 
-/* Narrow: keep the indices, drop the labels, shrink the status to its light. */
-@media (max-width: 1080px) {
+/* The nav never gives way to the status: the full status needs a wide screen, a
+   laptop shows the availability only, and below that just the light. */
+@media (max-width: 1599.98px) {
+  .hud__nav ol {
+    gap: clamp(0.25rem, 1vw, 1rem);
+  }
+}
+
+@media (max-width: 1439.98px) {
+  .hud__status-role {
+    display: none;
+  }
+}
+
+@media (max-width: 1179.98px) {
   .hud__status {
     font-size: 0;
     letter-spacing: 0;
@@ -458,12 +471,21 @@ body::after {
   }
 }
 
+/* Tablet: labels without their indices. */
+@media (min-width: 760px) and (max-width: 919.98px) {
+  .hud__idx {
+    display: none;
+  }
+}
+
+/* Phone: indices without their labels. */
 @media (max-width: 759.98px) {
   .hud {
     gap: var(--space-2xs);
   }
   .hud__nav a {
     font-size: 0;
+    letter-spacing: 0; /* or the hidden labels still take up width */
     gap: 0;
     padding-inline: 0.45rem;
     min-width: 2.25rem;
@@ -471,6 +493,7 @@ body::after {
   }
   .hud__nav a .hud__idx {
     font-size: var(--step--2);
+    letter-spacing: var(--tracking-mono);
   }
 }
 
@@ -542,6 +565,21 @@ html.is-ready .boot {
     display: none;
   }
 }
+
+/* ---- No JavaScript --------------------------------------------------------- */
+.noscript {
+  display: grid;
+  gap: var(--space-s);
+  max-width: 60ch;
+  padding: var(--space-xl) var(--gutter);
+}
+.noscript h1 {
+  font-family: var(--font-display);
+  font-size: var(--step-4);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+}
+.noscript a { color: var(--flow); text-decoration: underline; }
 
 /* ---- Hero ---------------------------------------------------------------- */
 .section.section--hero {

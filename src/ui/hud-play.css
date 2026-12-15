@@ -57,14 +57,24 @@
   }
 }
 
-/* Very narrow: the availability light gives way to the Play pill, and the
-   index links tighten a little, so all six indices stay visible at 360px. */
-@media (max-width: 419.98px) {
+/* Very narrow: the availability light gives way to the Play pill, and the index
+   links share the width that is left, so all seven stay visible at 320px. */
+@media (max-width: 479.98px) {
   .hud__status {
     display: none;
   }
+  .hud__nav {
+    justify-self: stretch;
+  }
+  .hud__nav ol {
+    gap: 0;
+  }
+  .hud__nav li {
+    flex: 1 1 0;
+  }
   .hud__nav a {
-    min-width: 2.05rem;
-    padding-inline: 0.3rem;
+    display: flex;
+    min-width: 0;
+    padding-inline: 0;
   }
 }

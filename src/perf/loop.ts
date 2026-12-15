@@ -8,7 +8,15 @@ function tick(t: number) {
   // Clamp dt so a long pause doesn't make animations jump.
   const dt = Math.min((t - last) / 1000, 1 / 20);
   last = t;
-  for (const cb of callbacks) cb(t / 1000, dt);
+  for (const cb of callbacks) {
+    // One broken animation must not stop the others, so it is dropped.
+    try {
+      cb(t / 1000, dt);
+    } catch (err) {
+      callbacks.delete(cb);
+      console.error('Frame callback removed after an error', err);
+    }
+  }
   raf = callbacks.size && !document.hidden ? requestAnimationFrame(tick) : 0;
 }
 

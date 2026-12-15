@@ -1,5 +1,6 @@
 // The payoff screen: run stats, collected skills, the six stages and CTAs.
 import type { Identity, Role } from '../../data/types';
+import { availability } from '../../ui/availability';
 import { esc } from '../../ui/dom';
 import type { Stage } from '../contract';
 import type { RunSummary } from '../engine/types';
@@ -90,7 +91,7 @@ export function renderResults(
         <p class="od-eyebrow"><span class="od-eyebrow__dot" aria-hidden="true"></span>Grid online · run report</p>
         <h1 class="od-res__h" id="od-res-h" tabindex="-1">Career run <em>complete</em></h1>
         <p class="od-res__who"><b>${esc(who.name)}</b> · ${esc(who.title)} · ${esc(who.location.split(' · ')[0])}</p>
-        <p class="od-res__tag">${esc(who.tagline)} <span>${esc(who.availability)}.</span></p>
+        <p class="od-res__tag">${esc(who.tagline)} <span>${esc(`${who.openTo} · ${availability(who.availableFrom)}`)}.</span></p>
       </header>
       <div class="od-res__score">
         <dl class="od-res__stats">

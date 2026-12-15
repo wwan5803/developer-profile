@@ -1,4 +1,5 @@
 import type { Profile } from '../data/types';
+import { availability } from './availability';
 import { esc, $$ } from './dom';
 import './hud-play.css';
 
@@ -29,7 +30,7 @@ export function mountHud(root: HTMLElement, p: Profile) {
         <svg viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor"/></svg>
         <span class="hud__play-label">Play</span>
       </a>
-      <span class="hud__status"><i aria-hidden="true"></i>${esc(p.identity.availability)}</span>
+      <span class="hud__status"><i aria-hidden="true"></i><span><span class="hud__status-role">${esc(p.identity.openTo)} · </span>${esc(availability(p.identity.availableFrom, 'short'))}</span></span>
     </div>`;
 
   const links = $$<HTMLAnchorElement>('[data-nav]', root);

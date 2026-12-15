@@ -12,11 +12,16 @@ export interface Identity {
   name: string;
   title: string;
   location: string;
+  /** One line on the current job, shown near the top of the hero. */
+  now: string;
   /** One-line positioning statement shown in the hero. */
   tagline: string;
   /** Two or three sentences shown under the hero. */
   summary: string;
-  availability: string;
+  /** The kind of role wanted, shown beside the availability. */
+  openTo: string;
+  /** First available day, as YYYY-MM-DD. src/ui/availability.ts turns it into words. */
+  availableFrom: string;
   /** Three receipts shown under the hero tagline: a number, what it measures, and where the proof lives. */
   proof?: Proof[];
   links: Link[];
@@ -28,6 +33,8 @@ export interface Proof {
   label: string;
   /** In-page link to the evidence, such as #case-amber-oem-platform. */
   href?: string;
+  /** Link text for the interactive hero. The printed CV leaves it out. */
+  cta?: string;
 }
 
 export interface Metric {
@@ -82,6 +89,11 @@ export interface Decision {
   tradeoff: string;
 }
 
+export interface Outcome {
+  value: string;
+  label: string;
+}
+
 export interface CaseStudy {
   id: string;
   title: string;
@@ -94,7 +106,7 @@ export interface CaseStudy {
   approach: string[];
   diagram: { nodes: DiagramNode[]; edges: DiagramEdge[]; caption: string };
   decisions: Decision[];
-  outcomes: { value: string; label: string }[];
+  outcomes: Outcome[];
   lessons: string;
   stack: string[];
   placeholder?: boolean;
@@ -117,6 +129,18 @@ export interface LeadershipItem {
   body: string;
 }
 
+/** Text the game shows in a world that isn't simply a role's own summary or stack. */
+export interface GameContent {
+  everest: {
+    /** Labels for the energy streams. Generic, so no manufacturer is named. */
+    vendors: string[];
+    /** One label per way that manufacturers' APIs differ, named for the failure it causes. */
+    hazards: Record<'units' | 'signs' | 'rateLimits' | 'auth' | 'commands', string>;
+    highlight: string;
+    outcome: Outcome;
+  };
+}
+
 export interface Profile {
   identity: Identity;
   metrics: Metric[];
@@ -126,4 +150,5 @@ export interface Profile {
   principles: Principle[];
   leadership: LeadershipItem[];
   education: { school: string; degree: string; period: string; placeholder?: boolean }[];
+  game: GameContent;
 }

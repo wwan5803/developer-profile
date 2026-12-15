@@ -1,8 +1,9 @@
 // Stage 5, 2023, OneTwo: "Ticket storm". The player flies down the nave of
 // Conductor, a cathedral of DSL code columns, catches incoming tickets and
 // routes each one through the matching lane gate: routine tickets left to
-// Automate, complex tickets right to Escalate. An Ops time meter drains
-// towards the real result from the Conductor V2 case study. The code walls and
+// Automate, complex tickets right to Escalate. An operator time
+// meter falls over the flight, from the old system to the real result in the
+// Conductor V2 case study, however well the player sorts. The code walls and
 // the ticket storm overhead are decoration (muted); live tickets carry the
 // shared ring and reticle, and while a ticket is carried the matching gate gets
 // the gate reticle and the wrong one gets hazard tape.
@@ -688,7 +689,7 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
   return t;
 }
 
-function meterTexture(target: string): CanvasTexture {
+function meterTexture(result: string): CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 256;
@@ -702,8 +703,9 @@ function meterTexture(target: string): CanvasTexture {
   g.textAlign = 'left';
   g.font = '600 46px "Inter", "Helvetica Neue", Arial, sans-serif';
   const spaced = (s: string) => s.split('').join(' ');
-  g.fillText(spaced('OPS TIME'), 8, 160);
-  g.fillText(spaced(target), 520, 160);
+  // Each label gets half the texture's width.
+  g.fillText(spaced('OPERATOR TIME'), 8, 160, 496);
+  g.fillText(spaced(result), 520, 160, 496);
   return finishTexture(c);
 }
 
@@ -789,8 +791,6 @@ let burstNext = 0;
 let ctx: StageContext | null = null;
 let travel = 0;
 let carrying = -1;
-let sorted = 0;
-let pct = 100;
 let pulse = 0;
 let factsDone = 0;
 let waveAt = -1;
@@ -822,9 +822,7 @@ const stage: Stage = {
     calm = c.comfort !== false || c.reduced;
     travel = 0;
     carrying = -1;
-    sorted = 0;
     pilot.reset();
-    pct = 100;
     pulse = 0;
     factsDone = 0;
     waveAt = -1;
@@ -841,12 +839,12 @@ const stage: Stage = {
     }
 
     const role = c.role;
-    const outcome = caseStudy?.outcomes.find((o) => /operational/i.test(o.label)) ?? caseStudy?.outcomes[0];
+    const outcome = caseStudy?.outcomes.find((o) => /operator time/i.test(o.label)) ?? caseStudy?.outcomes[0];
     const short = caseStudy?.title.split(':')[0] ?? role.company;
     facts = [
       caseStudy?.hook ?? role.summary,
       caseStudy ? `${short}: ${caseStudy.decisions[0]?.chosen ?? caseStudy.approach[0]}` : role.highlights[1] ?? role.summary,
-      outcome ? `${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}` : role.highlights[0] ?? role.summary,
+      outcome ? `${short}: ${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}` : role.highlights[0] ?? role.summary,
     ];
 
     const fogC = col(stage.meta.fog.color);
@@ -1014,8 +1012,8 @@ const stage: Stage = {
     burstMesh.frustumCulled = false;
     burstMesh.renderOrder = 6;
 
-    // Ops time meter, fixed above the nave.
-    const meterTex = meterTexture(`TARGET ${outcome?.value ?? '−40%'}`);
+    // Operator time meter, fixed above the nave.
+    const meterTex = meterTexture(`V2 VS OLD ${outcome?.value ?? '−40%'}`);
     const meterGeo = new PlaneGeometry(4.4, 1.8);
     owned.push(meterTex, meterGeo);
     const meter = new Mesh(meterGeo, mat(meterVert, meterFrag, { transparent: true, depthWrite: false, depthTest: false }, {
@@ -1146,8 +1144,6 @@ const stage: Stage = {
           tk.gx = side === 0 ? -2 : 2;
           if (type === side) {
             gateGood[i * 2 + side] = 1;
-            sorted++;
-            pct = Math.max(60, 100 - sorted * 7);
             pulse = 1;
             c.emit({ type: 'gate', label: side === 0 ? 'Automated' : 'Escalated', points: 150 });
             burst(pos.x, pos.y, 0.2, side, 4.5);
@@ -1218,9 +1214,10 @@ const stage: Stage = {
     }
     burstA.needsUpdate = true;
 
-    // Meter: drains with each correct sort, and lands on the real result at the end.
-    const goal = p > 0.86 ? 60 : pct;
-    U.uPct.value += (goal - U.uPct.value) * (1 - Math.exp(-dt * (p > 0.86 ? 3 : 5)));
+    // Meter: falls with the flight, not with each sort, because the result compares
+    // the whole new system with the old one. Sorts only make it pulse.
+    const goal = 100 - 40 * clamp01(p / 0.86);
+    U.uPct.value += (goal - U.uPct.value) * (1 - Math.exp(-dt * 5));
     pulse = Math.max(0, pulse - dt * 1.6);
     U.uPulse.value = c.reduced ? pulse * 0.4 : pulse;
 

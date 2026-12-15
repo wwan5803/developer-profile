@@ -1,10 +1,12 @@
 import '../styles/sections/contact.css';
 import type { Profile } from '../data/types';
+import { availability } from '../ui/availability';
 import { esc } from '../ui/dom';
 import { icon, iconFor } from '../ui/icons';
 
 export function mount(root: HTMLElement, p: Profile): () => void {
-  const { email, links, name } = p.identity;
+  const { email, links, name, availableFrom } = p.identity;
+  const available = availability(availableFrom).replace(/^A/, 'a');
   const year = new Date().getFullYear();
 
   const pills = links
@@ -40,7 +42,7 @@ export function mount(root: HTMLElement, p: Profile): () => void {
       <header class="section__head" data-reveal>
         <p class="eyebrow"><span>07</span> Contact</p>
         <h2 class="section__title" id="contact-title">Open a channel</h2>
-        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm available from 2 January 2027, and I'd like to hear about it.</p>
+        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm ${esc(available)}, and I'd like to hear about it.</p>
       </header>
 
       <p class="contact__display" data-reveal>Let's build something that <em>stays up.</em></p>

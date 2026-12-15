@@ -1,23 +1,30 @@
 // Wesley Wang's CV content. Every section renders from this file.
 // Source of truth: Wesley's CV, plus the Everest Engineering / Amber Electric
 // repos for the current role.
-import type { Profile } from './types';
+import type { Outcome, Profile } from './types';
+
+// Used by a CV section and by the game's Everest world, so each is written once.
+const agentSetup =
+  'Designed and built the team’s AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.';
+const hardwareTests: Outcome = { value: '100%', label: 'Live hardware tests that put the battery back and confirmed it' };
 
 export const profile: Profile = {
   identity: {
     name: 'Wesley Wang',
     title: 'Senior / Lead Software Engineer',
     location: 'Melbourne, VIC · Australian PR',
+    now: 'Now: tech lead for the team connecting home batteries to Amber Electric’s energy platform, and builder of its AI agent workflow.',
     tagline: 'I turn messy real-world systems into one platform you can trust.',
     summary:
       'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
       'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I lead how the team delivers with AI: I write the spec, set up and steer the agents, and verify every change myself. ' +
       'I make decisions in writing, and I grow engineers through pairing and review.',
-    availability: 'Open to senior & lead roles · Available from 2 Jan 2027',
+    openTo: 'Open to senior & lead roles',
+    availableFrom: '2027-01-02',
     proof: [
       {
-        value: '−40%',
-        label: 'operational time from the triage automation I led on Conductor V2',
+        value: '40%',
+        label: 'less operator time on Conductor V2 than on the old system',
         href: '#case-conductor-v2',
       },
       {
@@ -27,7 +34,8 @@ export const profile: Profile = {
       },
       {
         value: '18',
-        label: 'house-rule skills in the agent harness I set up, steer and verify. Watch one change ship',
+        label: 'house-rule skills in the agent harness I set up, steer and verify',
+        cta: 'Watch one change ship',
         href: '#build',
       },
     ],
@@ -52,8 +60,8 @@ export const profile: Profile = {
       value: 40,
       prefix: '−',
       suffix: '%',
-      label: 'Operational time',
-      context: 'Triage automation in Conductor V2 at OneTwo cut the time operations spent on manual work by 40%.',
+      label: 'Operator time',
+      context: 'Operators spent 40% less time working in Conductor V2 at OneTwo than in the old system.',
     },
     {
       value: 90,
@@ -71,7 +79,7 @@ export const profile: Profile = {
       value: 5,
       suffix: '+',
       label: 'Solar & battery vendors integrated',
-      context: 'GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome batteries and solar connected to Amber Electric, all through one shared integration layer.',
+      context: 'Batteries and solar from five manufacturers connected to Amber Electric, all through one shared integration layer.',
     },
     {
       value: 6,
@@ -90,16 +98,16 @@ export const profile: Profile = {
       end: null,
       location: 'Melbourne, VIC',
       summary:
-        'Working at Amber Electric through Everest Engineering, where I’m the tech lead for the team that connects customers’ home batteries and solar systems to SmartShift, Amber’s platform that decides when each battery should charge or discharge.',
+        'A planned short engagement through Everest Engineering. I’m the tech lead building the team that connects customers’ home batteries and solar systems to SmartShift, Amber’s platform that decides when each battery should charge or discharge, and setting up its delivery pipeline so another team can carry the work on.',
       highlights: [
         'Unblock engineers on manufacturers’ APIs, sign-in (OAuth) flows and battery control logic through pairing, design reviews and quick decisions written down where the team can find them.',
         'Set the team’s coding conventions: validate all outside data on arrival, test each behaviour once, keep PRs small, write a changelog entry for every change, and back every claim about a manufacturer’s device with a source.',
         'Turned recurring review feedback into written standards, so a lesson from one review isn’t relearned in the next one.',
         'Wrote the reference patterns and migration guides that engineers follow to connect a new manufacturer, including the move to the platform’s new device sign-up interfaces.',
-        'Designed and built the team’s AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.',
+        agentSetup,
         'Aligned the team’s Claude skills into one shared set of 18 house rules, so agents and engineers work to the same standard.',
         'Built a read-only business analyst (BA) agent that answers requirements questions from the team’s Notion docs and Linear tickets, citing its sources. A person approves every ticket change it suggests.',
-        'Connected GoodWe, Sungrow, Deye, HYXI and ESY/Sunhome devices through the same shared interfaces, so the platform sees every brand’s data in one consistent format.',
+        'Connected batteries and solar from five manufacturers through the same shared interfaces, so the platform sees every brand’s data in one consistent format.',
         'Rebuilt the tool that tests battery commands on real hardware so it works for every brand. Each test is planned first, approved by a person, watched while it runs, and then puts the battery back exactly as it was.',
       ],
       stack: [
@@ -126,7 +134,7 @@ export const profile: Profile = {
       summary:
         'Led feature delivery on Conductor V2, a workflow automation product spanning React, Node.js, a domain-specific language and backend services.',
       highlights: [
-        'Delivered and launched Conductor V2, leading the features and the triage automation (automatic sorting and routing of incoming work) that cut operational time by 40%.',
+        'Delivered and launched Conductor V2, leading the features and the triage automation (automatic sorting and routing of incoming work). Operators spent 40% less time on it than on the old system.',
         'Designed complex workflow automation across React, Node.js, a domain-specific language (DSL) and backend services, working on both the front end and the back end.',
         'Authored RFCs and technical design documents, and ran structured discussions on implementation approaches and trade-offs.',
         'Delivered core capabilities including feedback systems, manual data extraction, AV/FV tools and the data viewer.',
@@ -300,7 +308,7 @@ export const profile: Profile = {
       ],
       diagram: {
         nodes: [
-          { id: 'vendors', label: 'Manufacturer clouds', sub: 'GoodWe · Sungrow · Deye · HYXI · ESY', x: 0, y: 3, kind: 'external' },
+          { id: 'vendors', label: 'Manufacturer clouds', sub: 'a different API per brand', x: 0, y: 3, kind: 'external' },
           { id: 'onboarding', label: 'Onboarding', sub: 'device sign-up · OAuth', x: 3, y: 0, kind: 'service' },
           { id: 'poller', label: 'Telemetry poller', sub: 'reads devices often', x: 3, y: 3, kind: 'service' },
           { id: 'metadata', label: 'Metadata poller', sub: 'firmware · capacity', x: 3, y: 6, kind: 'service' },
@@ -365,7 +373,7 @@ export const profile: Profile = {
       outcomes: [
         { value: '5+', label: 'Battery and solar brands on one shared integration' },
         { value: '18', label: 'Written house rules the developer, tester and reviewer agents follow' },
-        { value: '100%', label: 'Live hardware tests that put the battery back and confirmed it' },
+        hardwareTests,
         { value: '0', label: 'Ticket or device writes without a person approving them' },
       ],
       lessons:
@@ -378,7 +386,7 @@ export const profile: Profile = {
       client: 'OneTwo (ANZ)',
       role: 'Senior Software Engineer · feature lead',
       period: 'Sep 2023 – Sep 2026',
-      hook: 'Automatically sorting and routing incoming work cut the time the operations team spent on it by 40%.',
+      hook: 'A new workflow system that sorts and routes incoming work automatically. Operators spent 40% less time on it than on the old system.',
       problem:
         'Operational work depended on manual triage and repetitive workflow steps that spanned the front end, Node.js services and backend systems.',
       constraints: [
@@ -441,7 +449,7 @@ export const profile: Profile = {
         },
       ],
       outcomes: [
-        { value: '−40%', label: 'Operational time after triage automation' },
+        { value: '−40%', label: 'Operator time compared with the old system' },
         { value: 'V2', label: 'Launched to production' },
         { value: 'RFCs', label: 'Used for major technical decisions' },
       ],
@@ -680,4 +688,19 @@ export const profile: Profile = {
       period: '2013',
     },
   ],
+
+  game: {
+    everest: {
+      vendors: ['Vendor A', 'Vendor B', 'Vendor C', 'Vendor D', 'Vendor E'],
+      hazards: {
+        units: 'Unit mismatch',
+        signs: 'Sign flip',
+        rateLimits: 'Rate limit',
+        auth: 'Auth expiry',
+        commands: 'Command drift',
+      },
+      highlight: agentSetup,
+      outcome: hardwareTests,
+    },
+  },
 };

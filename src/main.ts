@@ -4,6 +4,7 @@ import './styles/sections.css'; // shared section primitives; each section impor
 import { profile } from './data/profile';
 import { $, $$ } from './ui/dom';
 import { mountHud } from './ui/hud';
+import { showSectionError } from './ui/section-error';
 import { mountHeroCopy } from './sections/hero-copy';
 import { getQuality, prefersReducedMotion } from './perf/quality';
 import { initMotion } from './motion';
@@ -33,10 +34,18 @@ async function boot() {
 
   // Render every section now, so anchors, find-in-page and printing all work.
   // Their JS chunks are small, and the motion layer handles reveal timing.
+  // A section that fails shows a message, and everything else carries on.
   await Promise.all(
     $$('[data-section]')
       .filter((el) => el.dataset.section! in sections)
-      .map(async (el) => (await sections[el.dataset.section!]()).mount(el, profile)),
+      .map(async (el) => {
+        try {
+          (await sections[el.dataset.section!]()).mount(el, profile);
+        } catch (err) {
+          console.error(`Section "${el.dataset.section}" failed to load`, err);
+          showSectionError(el);
+        }
+      }),
   );
 
   initMotion({ reduced });

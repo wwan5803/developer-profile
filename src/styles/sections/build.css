@@ -1,4 +1,4 @@
-/* Live run: one change through the delivery loop, with the visitor as the human gate. */
+/* Walkthrough: one example change through the delivery loop. */
 
 .build {
   --card-pad: clamp(1rem, 0.6rem + 1.6vw, 1.75rem);
@@ -314,8 +314,10 @@
 .build__stats div { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; border: var(--hairline); border-radius: var(--radius-s); background: rgb(var(--bg-rgb) / 0.5); }
 .build__stats dt { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
 .build__stats dd { margin: 0.3rem 0 0; font-family: var(--font-display); font-size: var(--step-3); line-height: 1; color: var(--volt); }
+/* A statement of process rather than a count, so it is set as text. */
+.build__stats .is-process dd { font-size: var(--step-0); line-height: 1.2; }
 
-/* ---- Live chart --------------------------------------------------------- */
+/* ---- Example chart ------------------------------------------------------ */
 .build__chart { border: var(--hairline); border-radius: var(--radius-s); background: rgb(var(--bg-rgb) / 0.85); }
 .build__chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
 .build__chart-svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-faint); }
@@ -356,10 +358,11 @@
 .build__chart-ev.is-crit line { stroke: rgb(var(--heat-rgb) / 0.6); }
 
 .build__note {
-  margin: var(--space-s) 0 0;
+  margin: 0 0 var(--space-s);
   font-size: var(--step--1);
-  color: var(--ink-faint);
+  color: var(--ink-dim);
 }
+.build__note strong { color: var(--ink); font-weight: 500; }
 .build__note a { color: var(--flow); }
 
 /* ---- Small screens ------------------------------------------------------ */

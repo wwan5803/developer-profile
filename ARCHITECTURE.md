@@ -1,6 +1,6 @@
 # Architecture
 
-An interactive CV for Wesley built with Vite, vanilla TypeScript and Three.js. It ships as a static site, so `npm run build` writes everything to `dist/`.
+An interactive CV for Wesley built with Vite, vanilla TypeScript and Three.js. It ships as a static site, so `npm run build` writes everything to `dist/`. The plain CV at `/cv/` is prerendered; `/` and `/game/` render in the browser.
 
 ## Concept: "Live Grid"
 
@@ -26,6 +26,7 @@ The site is a living energy network. Wesley builds the software that connects ho
 | Sections | `src/sections/<name>.ts` plus that section's own stylesheet `src/styles/sections/<name>.css`, which the module imports itself |
 | Motion | `src/motion/*` |
 | Performance | `src/perf/*` |
+| Plain CV | `cv/index.html`, `src/cv/*`, and the `prerender-cv` plugin in `vite.config.ts` |
 | Shell | `index.html`, `src/main.ts`, `src/ui/*` (coordinator) |
 
 ## Contracts
@@ -36,7 +37,7 @@ Each section module exports one function:
 export function mount(root: HTMLElement, profile: Profile): void | (() => void);
 ```
 
-`root` is the `<section data-section="…">` element in `index.html`. The module renders into it and may return a cleanup function. Sections must:
+`root` is the `<section data-section="…">` element in `index.html`. The module renders into it and may return a cleanup function. `src/main.ts` loads each section separately: if one fails, it logs the error and `src/ui/section-error.ts` fills that section with a message, a reload link and a link to the plain CV. The other sections, the motion layer and the hero still start. Sections must:
 
 - Render semantic, accessible HTML that still reads well with JS animations off and with `prefers-reduced-motion: reduce`.
 - Use class names prefixed by the section name, such as `.timeline__item`. Put the styles in `src/styles/sections/<name>.css` and import it at the top of the module. Use the design tokens (CSS custom properties) and the shared primitives instead of hard-coding colours or sizes.
@@ -44,10 +45,12 @@ export function mount(root: HTMLElement, profile: Profile): void | (() => void);
 - Mark animatable elements with `data-reveal` (fade/rise on enter), `data-reveal="stagger"` on a parent (children animate in sequence), or `data-counter` on number elements. The motion layer drives these, so sections must not run their own IntersectionObservers for basic reveals.
 - Escape any profile text that is inserted as HTML with `esc()` from `src/ui/dom.ts`.
 
+The plain CV has one template, `src/cv/render.ts`, which exports `renderCv(profile, siteUrl?): string`. The `prerender-cv` plugin calls it through `transformIndexHtml` and puts the result in place of `<!--cv-->` in `cv/index.html`, in dev and in the build. The template, and anything it imports, must not touch the DOM or `window` when it loads or renders. `src/cv/main.ts` doesn't render: it refreshes the availability wording, because the page may have been built before the start date, and runs the print button and `?print`.
+
 Performance helpers in `src/perf/`:
 
 - `quality.ts` exports `getQuality(): 'high' | 'medium' | 'low'` (based on GPU, `deviceMemory`, cores, screen size and save-data) and `prefersReducedMotion(): boolean`.
-- `loop.ts` exports a single shared `requestAnimationFrame` scheduler: `addFrame(cb: (t: number, dt: number) => void): () => void`. It pauses when the tab is hidden. Every animation must use it instead of calling rAF itself.
+- `loop.ts` exports a single shared `requestAnimationFrame` scheduler: `addFrame(cb: (t: number, dt: number) => void): () => void`. It pauses when the tab is hidden. A callback that throws is logged and removed, and the others keep running. Every animation must use it instead of calling rAF itself.
 - `visibility.ts` exports `whenVisible(el, onEnter, onLeave)` built on one shared IntersectionObserver.
 
 The hero scene (`src/scene/index.ts`) exports `createHero(canvas: HTMLCanvasElement, opts: { quality; reducedMotion }): { dispose(): void; setScroll(p: number): void; pulse(x: number, y: number): void }`. Three.js is loaded with a dynamic `import()` so first paint does not wait on it. The scene must fall back to a static CSS gradient when WebGL is unavailable.

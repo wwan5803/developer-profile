@@ -5,10 +5,11 @@ import { whenVisible } from '../perf/visibility';
 import { prefersReducedMotion } from '../perf/quality';
 
 /*
- * "How I build": one change delivered with AI agents, replayed in about a
- * minute. Wesley writes the spec and sets up the harness, the agents build,
- * Wesley challenges and steers them, and Wesley verifies the result himself
- * before it ships. The rail marks which steps he owns and which the agents do.
+ * "How I build": one change delivered with AI agents, as a scripted
+ * walkthrough of about a minute. The tickets, code and readings are examples.
+ * Wesley writes the spec and sets up the harness, the agents build, Wesley
+ * challenges and steers them, and Wesley verifies the result himself before it
+ * ships. The rail marks which steps he owns and which the agents do.
  */
 
 type StationId = 'spec' | 'harness' | 'build' | 'steer' | 'review' | 'verify' | 'ship';
@@ -87,7 +88,7 @@ const SCENARIOS: Scenario[] = [
       why: 'If the guess is wrong, every customer’s dashboard and every SmartShift decision is wrong with it.',
     },
     rework: {
-      diff: `+ // Sign observed on a test battery (dispatch runner, run 31).
+      diff: `+ // Sign observed on a test battery (dispatch runner).
 + // The vendor docs do not state it.
   power: -raw.batteryPower,
 + it('reports charging at 2 kW as +2000 W', …);`,
@@ -99,7 +100,7 @@ const SCENARIOS: Scenario[] = [
       myCall: 'Agreed. I renamed it myself.',
     },
     verify: {
-      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 15 passing', 'Checked the citation points at a real run'],
+      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 15 passing', 'Checked the citation points at its test run'],
       live: 'Live check on the test battery: charge at 2.0 kW, restore, read back.',
       chart: {
         unit: 'kW, normalised',
@@ -269,7 +270,7 @@ function chartSvg(c: Chart): string {
       </g>`;
     })
     .join('');
-  return `<svg class="build__chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Live reading in ${esc(c.unit)}: ${esc(c.events.map((e) => e.text).join(', then '))}">
+  return `<svg class="build__chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Example reading in ${esc(c.unit)}: ${esc(c.events.map((e) => e.text).join(', then '))}">
       <line class="build__chart-ref is-${c.ref.tone}" x1="${PAD.l}" x2="${W - PAD.r}" y1="${ry}" y2="${ry}" />
       <text class="build__chart-ref-label is-${c.ref.tone}" x="${W - PAD.r}" y="${ry + 14}" text-anchor="end">${esc(c.ref.label)}</text>
       ${zero}
@@ -305,12 +306,14 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
       <header class="section__head" data-reveal>
         <p class="eyebrow"><span>03</span> How I build</p>
         <h2 class="section__title" id="build-title">Agents write the code. <em>I own</em> the engineering.</h2>
-        <p class="section__lede">This is how I deliver with AI at Amber, replayed in about a minute. I write the spec and set up the agent harness. While the agents build, I review their progress, challenge their decisions and steer the design. Then I verify the result myself, with my own code review, tests and a live check, before anything ships.</p>
+        <p class="section__lede">This is how I deliver with AI at Amber, as a walkthrough of about a minute. I write the spec and set up the agent harness. While the agents build, I review their progress, challenge their decisions and steer the design. Then I verify the result myself, with my own code review, tests and a live check, before anything ships.</p>
       </header>
+
+      <p class="build__note" data-reveal><strong>Illustrative walkthrough.</strong> The steps are how I work. The tickets, code and readings are simplified examples, not recordings. The real work is written up in the <a href="#case-amber-oem-platform">Amber case study</a>.</p>
 
       <div class="build card" data-reveal>
         <div class="build__top">
-          <div class="build__quirks" role="group" aria-label="Pick a ticket to replay">
+          <div class="build__quirks" role="group" aria-label="Pick an example ticket">
             ${SCENARIOS.map(
               (s, i) => `<button type="button" class="build__quirk" data-quirk="${s.id}" aria-pressed="false">
                 <span class="build__quirk-n">Ticket ${String(i + 1).padStart(2, '0')}</span>
@@ -320,7 +323,7 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
           </div>
           <div class="build__controls">
             <button type="button" class="btn btn--ghost build__ctl" data-fast aria-pressed="false"><span aria-hidden="true">»</span> Fast</button>
-            <button type="button" class="btn btn--ghost build__ctl" data-replay><span aria-hidden="true">↻</span> Replay</button>
+            <button type="button" class="btn btn--ghost build__ctl" data-replay><span aria-hidden="true">↻</span> Start again</button>
           </div>
         </div>
 
@@ -335,12 +338,11 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
         </div>
 
         <div class="build__deck">
-          <div class="build__console" role="log" aria-label="Run log" aria-live="off" data-log></div>
+          <div class="build__console" role="log" aria-label="Example log" aria-live="off" data-log></div>
           <div class="build__stage" data-stage></div>
         </div>
         <p class="visually-hidden" aria-live="polite" data-announce></p>
       </div>
-      <p class="build__note">An illustrative replay. Ticket numbers, code and readings are simplified from real work, which is written up in the <a href="#case-amber-oem-platform">Amber case study</a>.</p>
     </div>`;
 
   const box = $<HTMLElement>('.build', root)!;
@@ -434,7 +436,7 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
       setStation('spec');
       say('ticket', s.ticket, 'dim');
       say('wesley', `Spec: ${s.spec.goal}`, 'me');
-      announce.textContent = `Replay started: ${s.title}. Wesley writes the spec.`;
+      announce.textContent = `Walkthrough started: ${s.title}. Wesley writes the spec.`;
       show('me', 'Spec · requirements and acceptance criteria, before any code', `
         <h3 class="build__h">${esc(s.spec.goal)}</h3>
         ${criteriaHtml(s, false)}
@@ -518,7 +520,7 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
       const ev = s.verify.chart.events;
       for (let i = 0; i < ev.length; i++) {
         await sleep(((ev[i].t - (ev[i - 1]?.t ?? 0)) / 100) * 4200, run);
-        say('live', ev[i].text, ev[i].tone === 'crit' ? 'crit' : ev[i].tone === 'ok' ? 'ok' : undefined);
+        say('device (example)', ev[i].text, ev[i].tone === 'crit' ? 'crit' : ev[i].tone === 'ok' ? 'ok' : undefined);
       }
       await sleep(900, run);
 
@@ -535,7 +537,7 @@ export function mount(root: HTMLElement, _profile: Profile): () => void {
           <div><dt>Decisions I challenged</dt><dd>1</dd></div>
           <div><dt>Agent rounds</dt><dd>2</dd></div>
           <div><dt>Tests</dt><dd>${s.testCount}</dd></div>
-          <div><dt>Unverified merges</dt><dd>0</dd></div>
+          <div class="is-process"><dt>Before any merge</dt><dd>I verify it myself</dd></div>
         </dl>
         <div class="build__gate">
           <button type="button" class="btn btn--primary" data-next>Next ticket <span aria-hidden="true">→</span></button>

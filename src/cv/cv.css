@@ -79,8 +79,10 @@ li::marker { color: var(--dim); }
 .cv-proof li { margin: 0; padding-left: 2.5mm; border-left: 2px solid var(--accent); font-size: 8.8pt; color: var(--dim); }
 .cv-proof strong { display: block; font: 700 12pt/1.2 'Space Grotesk', sans-serif; color: var(--ink); }
 
-.cv-role { margin-top: 2.5mm; break-inside: avoid; }
-.cv-role__head { display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; }
+.cv-role { margin-top: 2.5mm; }
+/* Roles may split across pages, but a heading stays with its text and a bullet stays whole. */
+.cv-role li { break-inside: avoid; }
+.cv-role__head { break-inside: avoid; break-after: avoid; display: flex; justify-content: space-between; align-items: baseline; gap: 4mm; }
 .cv-role h3 { margin: 0; font-size: 10.5pt; font-weight: 500; }
 .cv-role__title { font-weight: 700; }
 .cv-role__when { margin: 0; flex: none; font-size: 8.8pt; color: var(--dim); }
@@ -90,7 +92,8 @@ li::marker { color: var(--dim); }
 .cv-work li { break-inside: avoid; }
 .cv-skills, .cv-edu { padding: 0; list-style: none; }
 
-@media (max-width: 760px) {
+/* Screen only: an A4 page is narrower than 760px, and stacking there wastes space. */
+@media screen and (max-width: 760px) {
   .cv { padding: 8mm 6mm; }
   .cv-bar { padding-inline: 1rem; }
   .cv-role__head { flex-direction: column; gap: 0; }

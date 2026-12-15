@@ -1,10 +1,10 @@
 // Stage 6, 2026, Everest Engineering with Amber Electric: "The live grid".
 // The player dives into a night energy grid, the CV hero's Live Grid seen from
 // inside: thousands of device nodes and power lines with pulses flowing to a
-// colossal Amber hub on the horizon. Vendor clusters (parsed from the
-// amber-oem-platform case study) send up energy streams to fly through, and
-// vendor quirks glitch in the way. In the last three seconds every collected
-// spark streams into the hub and the grid comes online in a volt shockwave.
+// colossal Amber hub on the horizon. Vendor clusters send up energy streams to
+// fly through, and vendor quirks glitch in the way; both take their labels from
+// profile.game.everest. In the last three seconds every collected spark streams
+// into the hub and the grid comes online in a volt shockwave.
 // The grid is decoration (muted nodes and packets); vendor streams carry the
 // shared gate ring and reticle, quirks carry hazard tape. In comfort mode the
 // floor never ripples, nothing flashes on collect, and the finale fades in
@@ -70,32 +70,7 @@ const RING_TILT = [1.2, 0.85, 0.5];
 
 const amber = profile.caseStudies.find((c) => c.id === 'amber-oem-platform');
 
-/** Vendor names from the case-study diagram, e.g. 'GoodWe · Sungrow · …'. */
-function vendorNames(): string[] {
-  const sub = amber?.diagram.nodes.find((n) => n.id === 'vendors')?.sub ?? '';
-  const names = sub.split(/\s*·\s*/).map((s) => s.trim()).filter(Boolean);
-  return names.length ? names : ['Vendor'];
-}
-
-/**
- * Quirk names from the case study's problem statement ("different auth,
- * units, sign conventions, rate limits and command semantics"), phrased as
- * the failure each one causes.
- */
-function quirkNames(): string[] {
-  const m = amber?.problem.match(/different ([^.]+)\./);
-  const parts = m ? m[1].split(/,\s*|\s+and\s+/).map((s) => s.trim().toLowerCase()) : [];
-  const phrase: [RegExp, string][] = [
-    [/^units?$/, 'Unit mismatch'],
-    [/^sign/, 'Sign flip'],
-    [/^rate/, 'Rate limit'],
-    [/^auth/, 'Auth expiry'],
-    [/^command/, 'Command drift'],
-  ];
-  const out: string[] = [];
-  for (const [re, name] of phrase) if (parts.some((p) => re.test(p))) out.push(name);
-  return out.length ? out : ['Unit mismatch', 'Sign flip', 'Rate limit'];
-}
+const copy = profile.game.everest;
 
 // ─── GLSL ───────────────────────────────────────────────────────────────────
 
@@ -876,17 +851,16 @@ const stage: Stage = {
     streamPrev.fill(-1e3);
     pilot.reset();
 
-    vendors = vendorNames();
+    vendors = copy.vendors;
     collectLabels = vendors.map((v) => `${v} telemetry`);
-    quirkLabels = quirkNames();
+    quirkLabels = Object.values(copy.hazards);
     const role = c.role;
     const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
     const o0 = amber?.outcomes[0];
-    const o2 = amber?.outcomes.find((o) => /restored/i.test(o.label)) ?? amber?.outcomes[1];
     facts = [
       amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : role.highlights[0] ?? role.summary,
-      role.highlights.find((h) => /agentic harness/i.test(h)) ?? role.summary,
-      o2 ? `${o2.value} ${lc(o2.label)}` : role.highlights[2] ?? role.summary,
+      copy.highlight,
+      `${copy.outcome.value} ${lc(copy.outcome.label)}`,
     ];
 
     const fogC = col(stage.meta.fog.color);
