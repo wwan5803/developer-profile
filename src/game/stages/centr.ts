@@ -28,6 +28,7 @@ import meta from './centr.meta';
 import { profile } from '../../data/profile';
 import { RingLayer, RingSpec } from './_shared-b/rings';
 import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
+import { CRASH_FREE_METRIC, HIGHLIGHTS } from './_lookups';
 import { Pilot } from './_pilot';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
@@ -147,19 +148,19 @@ function beatAt(t: number, reduced: boolean) {
 function shieldLabels(role: StageContext['role']): string[] {
   const all = role.highlights.join(' ');
   const out: string[] = [];
-  const cov = /(\d+%\+?) test coverage/i.exec(all);
+  const cov = HIGHLIGHTS.centr.coverage.exec(all);
   out.push(cov ? `${cov[1]} coverage` : '90%+ coverage');
-  if (/TypeScript/.test(all) || role.stack.includes('TypeScript')) out.push('TypeScript');
-  if (/CI\/CD/.test(all)) out.push('CI/CD');
+  if (HIGHLIGHTS.centr.typescript.test(all) || role.stack.includes('TypeScript')) out.push('TypeScript');
+  if (HIGHLIGHTS.centr.delivery.test(all)) out.push('CI/CD');
   for (const s of role.stack) if (!out.includes(s)) out.push(s);
   while (out.length < SHIELDS.length) out.push('Test shield');
   return out.slice(0, SHIELDS.length);
 }
 
 function crashFact(role: StageContext['role']): string {
-  const m = profile.metrics.find((x) => /crash-free/i.test(x.label));
+  const m = profile.metrics.find((x) => CRASH_FREE_METRIC.test(x.label));
   if (m) return m.context;
-  return role.highlights.find((h) => /crash-free/i.test(h)) ?? 'Kept a 99%+ crash-free rate through a major front-end modernisation.';
+  return role.highlights.find((h) => HIGHLIGHTS.centr.crashFree.test(h)) ?? 'Kept a 99%+ crash-free rate through a major front-end modernisation.';
 }
 
 // ---------------------------------------------------------------- tunnel
@@ -786,7 +787,7 @@ const stage: Stage = {
     const names = shieldLabels(c.role);
     for (const n of names) shieldEvents.push({ type: 'collect', label: n, points: 100 });
     ssrFact.text =
-      c.role.highlights.find((h) => /server-side rendering|SSR/i.test(h)) ??
+      c.role.highlights.find((h) => HIGHLIGHTS.centr.ssr.test(h)) ??
       'Improved SEO with server-side rendering using Next.js.';
     endFact.text = crashFact(c.role);
 

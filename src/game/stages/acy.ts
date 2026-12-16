@@ -42,6 +42,7 @@ import {
   syncFog,
   type FogUniforms,
 } from './_shared-a/kit';
+import { HIGHLIGHTS } from './_lookups';
 import { Pilot } from './_pilot';
 import { GLSL_HAZARD, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
@@ -580,8 +581,8 @@ const stage: Stage = {
 
     stack = c.role.stack.length ? c.role.stack : FALLBACK_STACK;
     const hl = c.role.highlights;
-    const lib = hl.find((h) => /component library/i.test(h)) ?? hl[1];
-    const rn = hl.find((h) => /React Native/i.test(h)) ?? hl[3];
+    const lib = hl.find((h) => HIGHLIGHTS['acy-capital'].library.test(h)) ?? hl[1];
+    const rn = hl.find((h) => HIGHLIGHTS['acy-capital'].mobile.test(h)) ?? hl[3];
     facts = [lib, rn].filter((x): x is string => !!x);
 
     const volt = new Color(c.palette.volt);

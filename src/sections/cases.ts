@@ -108,21 +108,21 @@ function dossier(c: CaseStudy, i: number): string {
     </article>`;
 }
 
+/** One case link. It is named by its own text, so its spoken name holds everything it shows. */
 function row(c: CaseStudy, i: number): string {
   const base = `case-${c.id}`;
   const top = c.outcomes[0];
   return `<li class="cases__item">
-      <a class="cases__row card" href="#${base}" id="${base}-row" data-case="${esc(c.id)}" data-tilt data-cursor="Open"
-         aria-haspopup="dialog" aria-labelledby="${base}-row-title ${base}-row-cta" aria-describedby="${base}-row-hook">
-        <span class="cases__row-n" aria-hidden="true">${num(i)}</span>
+      <a class="cases__row card" href="#${base}" id="${base}-row" data-case="${esc(c.id)}" data-tilt data-cursor="Open" aria-haspopup="dialog">
+        <span class="cases__row-n">${num(i)}</span>
         <span class="cases__row-main">
-          <span class="cases__row-meta"><span>${esc(c.client)}</span><span>${esc(c.period)}</span>${c.placeholder ? DRAFT : ''}</span>
-          <h3 class="cases__row-title" id="${base}-row-title">${esc(c.title)}</h3>
-          <span class="cases__row-hook" id="${base}-row-hook">${esc(c.hook)}</span>
+          <span class="cases__row-meta"><span>${esc(c.client)}</span> <span>${esc(c.period)}</span> ${c.placeholder ? DRAFT : ''}</span>
+          <h3 class="cases__row-title">${esc(c.title)}</h3>
+          <span class="cases__row-hook">${esc(c.hook)}</span>
         </span>
-        ${top ? `<span class="cases__row-out"><span class="cases__row-out-v">${esc(top.value)}</span><span class="cases__row-out-l">${esc(top.label)}</span></span>` : ''}
+        ${top ? `<span class="cases__row-out"><span class="cases__row-out-v">${esc(top.value)}</span> <span class="cases__row-out-l">${esc(top.label)}</span></span>` : ''}
         ${miniDiagram(c.diagram)}
-        <span class="cases__row-cta" id="${base}-row-cta"><span class="visually-hidden">Open case study</span><span aria-hidden="true">Open dossier <span class="cases__row-arrow">→</span></span></span>
+        <span class="cases__row-cta">Open dossier <span class="cases__row-arrow" aria-hidden="true">→</span></span>
       </a>
     </li>`;
 }
@@ -241,7 +241,9 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     if (current !== id) {
       if (current) restore(current);
       else {
-        lastFocus = opts.opener ?? (document.activeElement as HTMLElement | null);
+        // A deep link opens with nothing focused, so closing it falls back to the case's row.
+        const focused = document.activeElement as HTMLElement | null;
+        lastFocus = opts.opener ?? (focused === document.body ? null : focused);
         document.documentElement.classList.add('cases-locked');
         if (!dialog.open) dialog.showModal();
         document.dispatchEvent(new CustomEvent('cases:dialog', { detail: { open: true } }));

@@ -17,7 +17,7 @@ const NAV = [
 export function mountHud(root: HTMLElement, p: Profile) {
   const initials = p.identity.name.split(' ').map((s) => s[0]).join('');
   root.innerHTML = `
-    <a class="hud__mark" href="#top" aria-label="${esc(p.identity.name)}, back to top">
+    <a class="hud__mark" href="#top" aria-label="${esc(initials)}, ${esc(p.identity.name)}, back to top">
       <span class="hud__glyph">${esc(initials)}</span>
     </a>
     <nav class="hud__nav" aria-label="Sections">
@@ -38,7 +38,10 @@ export function mountHud(root: HTMLElement, p: Profile) {
     (entries) => {
       for (const e of entries) {
         if (!e.isIntersecting) continue;
-        for (const a of links) a.toggleAttribute('aria-current', a.dataset.nav === e.target.id);
+        for (const a of links) {
+          if (a.dataset.nav === e.target.id) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        }
       }
     },
     { rootMargin: '-45% 0px -50% 0px' },

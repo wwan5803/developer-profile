@@ -216,14 +216,17 @@ function railMarkup(items: Item[], t0: number, t1: number): string {
   const stations = items
     .map((it) => {
       const r = it.role;
-      const label = `${r.company}, ${r.title}, ${fmtMonth(ymOf(it.s))} to ${r.end ? fmtMonth(ymOf(it.e)) : 'present'}`;
+      const [company, ...rest] = r.company.split(' · ');
+      const year = `${Math.floor(it.s / 12)}${r.placeholder ? ' · TBC' : ''}`;
+      // The spoken name starts with the visible text, so voice control users can say what they see.
+      const label = `${company} ${year}: ${[r.title, ...rest, `${fmtMonth(ymOf(it.s))} to ${r.end ? fmtMonth(ymOf(it.e)) : 'present'}`].join(', ')}`;
       return `
         <li class="timeline__station${it.idx % 2 ? ' is-low' : ''}${it.lane ? ' is-lane' : ''}${fx(it.s) > 0.9 ? ' is-end' : ''}" data-era="${it.era}" style="--x:${fx(it.s).toFixed(4)};--y:${LANE_Y[it.lane]}">
           <button type="button" class="timeline__stop" data-idx="${it.idx}" aria-controls="${esc(it.dom)}" aria-expanded="false" tabindex="-1" aria-label="${esc(label)}">
             <span class="timeline__dot" aria-hidden="true"></span>
             <span class="timeline__stop-text" aria-hidden="true">
-              <span class="timeline__stop-co">${esc(r.company.split(' · ')[0])}</span>
-              <span class="timeline__stop-yr">${Math.floor(it.s / 12)}${r.placeholder ? ' · TBC' : ''}</span>
+              <span class="timeline__stop-co">${esc(company)}</span>
+              <span class="timeline__stop-yr">${esc(year)}</span>
             </span>
           </button>
         </li>`;
