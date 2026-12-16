@@ -40,6 +40,7 @@ import {
   smooth,
   type U,
 } from './_shared-c/kit';
+import { CONDUCTOR } from './_lookups';
 import { Pilot } from './_pilot';
 import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './_shared/interactive';
 
@@ -61,7 +62,7 @@ const GATE_BOTTOM = -2.75;
 const BURSTS = 4;
 const FACT_AT = [0.12, 0.5, 0.88];
 
-const caseStudy = profile.caseStudies.find((c) => c.id === 'conductor-v2');
+const caseStudy = profile.caseStudies.find((c) => c.id === CONDUCTOR.id);
 
 // ─── GLSL ───────────────────────────────────────────────────────────────────
 
@@ -839,7 +840,7 @@ const stage: Stage = {
     }
 
     const role = c.role;
-    const outcome = caseStudy?.outcomes.find((o) => /operator time/i.test(o.label)) ?? caseStudy?.outcomes[0];
+    const outcome = caseStudy?.outcomes.find((o) => CONDUCTOR.outcome.test(o.label)) ?? caseStudy?.outcomes[0];
     const short = caseStudy?.title.split(':')[0] ?? role.company;
     facts = [
       caseStudy?.hook ?? role.summary,

@@ -1,0 +1,182 @@
+// Browser checks on the built site, served by `vite preview` (see playwright.config.ts).
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test as base, type Page } from '@playwright/test';
+import { profile } from '../src/data/profile.ts';
+
+// Stands in for Google Fonts, so no test needs the network. Arial and Liberation
+// Sans share their widths, and at 107% they set the CV's text as wide as Inter
+// does. Page counts and overflow are then the same on every machine.
+const font = (family: string, local: string[], adjust: number) =>
+  `@font-face { font-family: '${family}'; font-weight: 100 900; size-adjust: ${adjust}%; src: ${local.map((f) => `local('${f}')`).join()} }`;
+const FONTS = [
+  font('Inter', ['Arial', 'Liberation Sans'], 107),
+  font('Space Grotesk', ['Arial', 'Liberation Sans'], 107),
+  font('JetBrains Mono', ['Courier New', 'Liberation Mono'], 100),
+].join('\n');
+
+/** Every test fails on a console error or an uncaught exception, unless it empties `problems`. */
+const test = base.extend<{ problems: string[] }>({
+  problems: [
+    async ({ page }, use) => {
+      const problems: string[] = [];
+      page.on('pageerror', (e) => problems.push(e.stack ?? e.message));
+      page.on('console', (m) => {
+        // The game survives a broken world or missing WebGL with only an [overdrive] warning.
+        if (m.type() === 'error' || m.text().startsWith('[overdrive]')) problems.push(m.text());
+      });
+      await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, (route) =>
+        route.request().url().startsWith('https://fonts.googleapis.com/')
+          ? route.fulfill({ contentType: 'text/css', body: FONTS })
+          : route.abort(),
+      );
+      await use(problems);
+      expect(problems).toEqual([]);
+    },
+    { auto: true },
+  ],
+});
+
+const SECTIONS = ['impact', 'career', 'build', 'work', 'stack', 'philosophy', 'contact'];
+const PAGES = ['/', '/cv/', '/game/'];
+
+/** Opens a page in its lightest graphics tier, unless told otherwise, and waits until its scripts have set it up. */
+async function open(page: Page, path: string, query = '?q=low') {
+  await page.goto(path.replace(/(?=#|$)/, query));
+  if (!path.startsWith('/cv/')) await expect(page.locator('html')).toHaveClass(/is-ready/);
+}
+
+/** Pixels of content past the right edge. The body is the width left beside the space kept for a scrollbar. */
+const sidewaysOverflow = (page: Page) =>
+  page.evaluate(() => document.documentElement.scrollWidth - document.body.clientWidth);
+
+for (const path of PAGES) {
+  test(`${path} loads with one h1 and no errors`, async ({ page }) => {
+    await open(page, path, '');
+    await expect(page.locator('h1')).toHaveCount(1);
+    await expect(page.locator('h1')).toBeVisible();
+    // The hero's WebGL scene starts last, so wait for it before counting errors.
+    if (path === '/') await page.waitForFunction(() => '__hero' in window);
+  });
+
+  test(`${path} has no serious accessibility problems`, async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await open(page, path);
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    const serious = violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+    expect(serious.map((v) => `${v.id}: ${v.nodes.map((n) => n.target).join(', ')}`)).toEqual([]);
+  });
+}
+
+test('all seven sections have a heading and text, and the header marks the current one', async ({ page }) => {
+  await open(page, '/');
+  for (const id of SECTIONS) {
+    const section = page.locator(`#${id}`);
+    await section.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect(section.locator(`h2#${id}-title`)).toBeVisible();
+    await expect(section).not.toContainText('failed to load');
+    expect((await section.innerText()).length).toBeGreaterThan(200);
+    await expect(page.locator('[data-nav][aria-current="true"]')).toHaveAttribute('data-nav', id);
+  }
+});
+
+test('each timeline station is named by its visible text', async ({ page }) => {
+  // The stations exist only on a wide screen with motion on, so the axe checks above never see them.
+  await open(page, '/');
+  const stations = page.locator('.timeline__stop');
+  await expect(stations).toHaveCount(profile.roles.length);
+  for (const station of await stations.all()) {
+    const visible = (await station.textContent())!.replace(/\s+/g, ' ').trim();
+    expect(visible).not.toBe('');
+    expect(await station.getAttribute('aria-label')).toContain(visible);
+  }
+});
+
+test('a section that fails to load shows a message, and the rest still work', async ({ page, problems }) => {
+  await page.route('**/assets/timeline-*.js', (route) => route.abort());
+  await open(page, '/');
+  await expect(page.locator('#career')).toContainText('This section failed to load');
+  await expect(page.locator('#career').getByRole('link', { name: 'plain CV' })).toBeVisible();
+  for (const id of SECTIONS.filter((s) => s !== 'career')) {
+    await expect(page.locator(`h2#${id}-title`)).not.toHaveText('This section failed to load');
+  }
+  expect(problems.join('\n')).toContain('Section "timeline" failed to load');
+  problems.length = 0;
+});
+
+test('a case study link opens its dialog, and Escape closes it', async ({ page }) => {
+  await open(page, '/#case-conductor-v2');
+  const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
+});
+
+for (const width of [320, 768, 1280]) {
+  test(`nothing is cut off at ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    await open(page, '/cv/');
+    expect(await sidewaysOverflow(page)).toBe(0);
+    await open(page, '/');
+    expect(await sidewaysOverflow(page)).toBe(0);
+
+    const items = page.locator('.hud__mark, .hud__nav a, .hud__play, .hud__status').filter({ visible: true });
+    const status = width < 480 ? 0 : 1; // Phones leave the availability light out.
+    await expect(items).toHaveCount(SECTIONS.length + 2 + status);
+    const cutOff = await items.evaluateAll((els) =>
+      els
+        .filter((el) => {
+          // The text must fit its own item, and the item must fit the bar or the list that clips it.
+          const range = document.createRange();
+          range.selectNodeContents(el);
+          const [text, item, box] = [range, el, el.closest('ol, .hud')!].map((x) => x.getBoundingClientRect());
+          return text.left < item.left - 1 || text.right > item.right + 1 || item.left < box.left - 1 || item.right > box.right + 1;
+        })
+        .map((el) => el.outerHTML),
+    );
+    expect(cutOff).toEqual([]);
+  });
+}
+
+test('/cv/ prints on two A4 pages', async ({ page }) => {
+  await open(page, '/cv/');
+  const pdf: string = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
+  const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => `${Math.round(+m[1])}x${Math.round(+m[2])}`);
+  expect(sizes).toEqual(['595x842', '595x842']); // A4 in points
+
+  // Which heading lands at a page's foot changes with the text, so check the rules that keep it with what follows.
+  await page.emulateMedia({ media: 'print' });
+  for (const heading of await page.locator('.cv h2, .cv-role__head').all()) await expect(heading).toHaveCSS('break-after', 'avoid');
+  for (const point of await page.locator('.cv-role li').all()) await expect(point).toHaveCSS('break-inside', 'avoid');
+});
+
+test.describe('without JavaScript', () => {
+  test.use({ javaScriptEnabled: false });
+
+  test('/cv/ shows every role', async ({ page }) => {
+    await page.goto('/cv/');
+    for (const role of profile.roles) {
+      await expect(page.getByRole('heading', { name: `${role.title} · ${role.company}`, exact: true })).toBeVisible();
+    }
+  });
+
+  test('/ shows a message with contact details', async ({ page }) => {
+    await page.goto('/');
+    const message = page.locator('.noscript'); // Playwright's text and role locators skip <noscript>.
+    await expect(message).toBeVisible();
+    expect(await message.innerText()).toContain('This page needs JavaScript');
+    await expect(message.locator(`a[href="mailto:${profile.identity.email}"]`)).toBeVisible();
+  });
+});
+
+test('the game flies itself to the results', async ({ page }) => {
+  // Slow frames slow the game down, so a small window and a long limit suit a runner without a GPU.
+  test.setTimeout(600_000);
+  await page.setViewportSize({ width: 640, height: 400 });
+  await open(page, '/game/', '?fast=1&q=low');
+  const autopilot = page.getByRole('button', { name: 'Autopilot' });
+  await autopilot.click();
+  await expect(autopilot).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Launch' }).click();
+  await expect(page.getByRole('heading', { name: 'Career run complete' })).toBeVisible({ timeout: 540_000 });
+});

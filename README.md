@@ -18,15 +18,31 @@ Wesley builds the software that connects home batteries, inverters and solar to 
 
 ## Run it
 
-Requires Node 20.19+ or 22.12+ (the versions Vite 8 supports).
+Requires Node 22.18+ or 24+, which run the TypeScript tests without a flag.
 
 ```sh
 npm install
 npm run dev        # dev server with hot reload, http://localhost:5173
 npm run build      # type-check, then build to dist/
 npm run preview    # serve dist/ locally, http://localhost:4173
-npm run typecheck  # tsc --noEmit only
+npm run typecheck  # type-check the site, the tests and the build config
 ```
+
+## Testing
+
+```sh
+npx playwright install chromium   # once, to download the test browser
+npm run check      # build, then run all three checks below
+npm test           # content rules
+npm run test:e2e   # browser tests on the build in dist/
+npm run test:size  # JavaScript size budgets for the build in dist/
+```
+
+- **Content rules** (`tests/content.test.ts`): links, case study ids, diagrams, decisions and role dates are consistent, availability changes at midnight in Melbourne, `/cv/` holds every role and escapes its text, and the game still finds the profile text it searches for.
+- **Browser tests** (`tests/site.spec.ts`): the three pages load without errors, all seven sections render, one failed section leaves the rest working, the case dialog opens and closes, nothing overflows at three widths, `/cv/` prints on two A4 pages, without JavaScript `/cv/` shows every role and `/` shows its message, axe finds no serious accessibility problems, and the game flies itself to the results. They need no network: a local font with the same width as Inter stands in for Google Fonts.
+- **Size budgets** (`scripts/size.ts`): the limits are in [`ARCHITECTURE.md`](ARCHITECTURE.md#budgets).
+
+The suite does not cover Safari, Firefox, real phones, frame rate or how the pages look, so check those by hand.
 
 ## Edit the content
 
@@ -41,7 +57,7 @@ All content lives in one typed file: [`src/data/profile.ts`](src/data/profile.ts
 
 ## Deploy
 
-Every push to `main` builds the site and publishes it to GitHub Pages through [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml). Hosting is free and served from GitHub's CDN.
+[`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) runs `npm run check` on every pull request and every push to `main`. When the checks pass on `main`, it publishes that same build to GitHub Pages. Hosting is free and served from GitHub's CDN.
 
 To move to a custom domain:
 
@@ -63,7 +79,7 @@ To move to a custom domain:
 ## Performance and accessibility
 
 - **One frame loop.** Every animation registers with `src/perf/loop.ts`, which stops calling `requestAnimationFrame` when nothing is animating or when the tab is hidden. A callback that throws is logged and removed, and the others keep running. The hero renders only while it is on screen. The timeline runs only while you scroll. The skills graph settles and sleeps a few seconds after it comes into view. Parked anywhere below the hero, the page makes no animation-frame callbacks.
-- **Small first load.** About 41 KB of gzipped JS loads before Three.js, against a 60 KB budget. Three.js and the scene (about 136 KB gzip) load lazily, after first paint.
+- **Small first load.** About 49 KB of gzipped JS loads before Three.js, against a 60 KB budget. Three.js and the scene (about 136 KB gzip) load lazily, after first paint.
 - **Quality tiers.** `getQuality()` picks `high`, `medium` or `low` from device memory, CPU cores, screen size, pointer type and Save-Data. The tier sets the hero's node count, its pixel-ratio cap (2, 1.5 or 1) and its antialiasing and glow pass. To force a tier, add `?q=high`, `?q=medium` or `?q=low` to the URL.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, all content is visible immediately and nothing loops. Counters and the name scramble show their final text, and the hero renders a single static frame on demand.
 - **No JavaScript.** `/cv/` shows the full CV, without the "Download PDF" button, which needs a script. `/` shows Wesley's name, title, city, email and LinkedIn in a `<noscript>` message.

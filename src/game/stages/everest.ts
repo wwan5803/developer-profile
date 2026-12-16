@@ -47,6 +47,7 @@ import {
   textAtlas,
   type U,
 } from './_shared-c/kit';
+import { AMBER } from './_lookups';
 import { Pilot } from './_pilot';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
 
@@ -68,7 +69,7 @@ const FACT_AT = [0.1, 0.42, 0.66];
 /** Orbit ring tilts, chosen so no ring is seen edge-on. */
 const RING_TILT = [1.2, 0.85, 0.5];
 
-const amber = profile.caseStudies.find((c) => c.id === 'amber-oem-platform');
+const amber = profile.caseStudies.find((c) => c.id === AMBER.id);
 
 const copy = profile.game.everest;
 
@@ -1152,8 +1153,8 @@ const stage: Stage = {
     pylon.frustumCulled = false;
 
     // Hub label: the retailer and its optimiser, from the profile.
-    const company = /Amber[\w ]*/.exec(role.company)?.[0]?.trim() ?? 'Amber';
-    const smart = amber?.diagram.nodes.find((n) => n.id === 'smartshift');
+    const company = AMBER.company.exec(role.company)?.[0]?.trim() ?? 'Amber';
+    const smart = amber?.diagram.nodes.find((n) => n.id === AMBER.hub);
     const hAtlas = textAtlas([{ text: company.toUpperCase(), sub: smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined }], { w: 2048, rowH: 400, spacing: 0.16, glow: 0 });
     const hLabelGeo = new PlaneGeometry(HUB_R * 3.2, HUB_R * 3.2 * 200 / 1024);
     owned.push(hAtlas, hLabelGeo);

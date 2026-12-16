@@ -1,3 +1,4 @@
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { renderCv } from './src/cv/render.ts';
@@ -43,9 +44,24 @@ function prerenderCv(): Plugin {
   };
 }
 
+/** Records which chunk imports which, for scripts/size.ts. It stays out of dist/, so it is never published. */
+function chunkGraph(): Plugin {
+  return {
+    name: 'chunk-graph',
+    apply: 'build',
+    writeBundle(_, bundle) {
+      const chunks = Object.values(bundle)
+        .filter((f) => f.type === 'chunk')
+        .map(({ fileName: file, name, imports, dynamicImports }) => ({ file, name, imports, dynamicImports }));
+      mkdirSync(page('./node_modules/.cache'), { recursive: true });
+      writeFileSync(page('./node_modules/.cache/chunks.json'), JSON.stringify(chunks));
+    },
+  };
+}
+
 export default defineConfig({
   base: './',
-  plugins: [siteUrl(), prerenderCv()],
+  plugins: [siteUrl(), prerenderCv(), chunkGraph()],
   build: {
     // three.js is a lazily loaded 130 KB gzip chunk, so its raw size is expected.
     chunkSizeWarningLimit: 600,

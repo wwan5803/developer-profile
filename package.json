@@ -3,16 +3,25 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "engines": {
+    "node": "^22.18.0 || >=24.0.0"
+  },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "npm run typecheck && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "test": "node --test tests/content.test.ts",
+    "test:e2e": "playwright test",
+    "test:size": "node scripts/size.ts",
+    "check": "npm run build && npm test && npm run test:e2e && npm run test:size"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.0",
     "@types/three": "^0.187.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1"

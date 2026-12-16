@@ -26,6 +26,7 @@ import type { GameEvent, Stage, StageContext } from '../contract';
 import meta from './covaler.meta';
 import { RingLayer, RingSpec } from './_shared-b/rings';
 import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
+import { HIGHLIGHTS } from './_lookups';
 import { Pilot } from './_pilot';
 import { GOOD, LabelPills, Markers } from './_shared/interactive';
 
@@ -497,7 +498,7 @@ function buildChart(role: StageContext['role']) {
   canvas.width = 1024;
   canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  const product = /Narratiive/i.test(role.highlights.join(' ')) ? 'NARRATIIVE' : role.company.toUpperCase();
+  const product = HIGHLIGHTS.covaler.product.test(role.highlights.join(' ')) ? 'NARRATIIVE' : role.company.toUpperCase();
   g.font = '700 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
   g.textBaseline = 'middle';
   g.shadowColor = '#3de0ff';
@@ -743,11 +744,11 @@ const stage: Stage = {
     facts.push(
       {
         type: 'fact',
-        text: pickHighlight(c.role, /Dashboard/i, 'Built the Narratiive Dashboard for filtering and visualising publisher data.'),
+        text: pickHighlight(c.role, HIGHLIGHTS.covaler.dashboard, 'Built the Narratiive Dashboard for filtering and visualising publisher data.'),
       },
       {
         type: 'fact',
-        text: pickHighlight(c.role, /CI\/CD|Buildkite/i, 'Implemented CI/CD with Buildkite and Docker, and integrated AWS services.'),
+        text: pickHighlight(c.role, HIGHLIGHTS.covaler.delivery, 'Implemented CI/CD with Buildkite and Docker, and integrated AWS services.'),
       },
     );
 

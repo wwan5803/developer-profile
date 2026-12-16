@@ -57,7 +57,7 @@ The hero scene (`src/scene/index.ts`) exports `createHero(canvas: HTMLCanvasElem
 
 ## Budgets
 
-- First load JS before Three.js: under 60 KB gzip. Three.js chunk: under 160 KB gzip, lazy loaded.
+- First load JS before Three.js: under 60 KB gzip. Three.js chunk: under 160 KB gzip, lazy loaded. `npm run test:size` enforces both, using the chunk graph that `vite.config.ts` saves outside `dist/`.
 - 60 fps on a mid-range laptop. On `low`, the hero renders at a reduced pixel ratio (≤1) with fewer nodes. The render loop stops when the hero is offscreen or the tab is hidden.
 - No layout shift. Reserve space for every section.
-- Lighthouse targets: Performance ≥ 90, Accessibility ≥ 95.
+- Lighthouse targets: Performance ≥ 90, Accessibility ≥ 95. No check enforces these, because scores vary between runs.
