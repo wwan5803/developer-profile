@@ -5,7 +5,7 @@ import type { Outcome, Profile } from './types';
 
 // Used by a CV section and by the game's Everest world, so each is written once.
 const agentSetup =
-  'Designed and built the team’s AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.';
+  'Designed and built my own AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.';
 const hardwareTests: Outcome = { value: '100%', label: 'Live hardware tests that put the battery back and confirmed it' };
 
 export const profile: Profile = {
@@ -13,11 +13,11 @@ export const profile: Profile = {
     name: 'Wesley Wang',
     title: 'Senior / Lead Software Engineer',
     location: 'Melbourne, VIC · Australian PR',
-    now: 'Now: tech lead for the team connecting home batteries to Amber Electric’s energy platform, and builder of its AI agent workflow.',
+    now: 'Now: tech lead on a project connecting home batteries from many manufacturers to Amber Electric’s energy platform, with an AI agent workflow I built.',
     tagline: 'I turn messy real-world systems into one platform you can trust.',
     summary:
       'Senior engineer with 10+ years across React, TypeScript, Node.js, Python and AWS. ' +
-      'Right now I’m the tech lead on the team that connects home batteries and solar from five manufacturers to Amber Electric’s energy platform, and I lead how the team delivers with AI: I write the spec, set up and steer the agents, and verify every change myself. ' +
+      'Right now I’m the tech lead on a project connecting home batteries and solar from many manufacturers to Amber Electric’s energy platform: I map each brand’s API to the platform’s standard, find the gaps, shape the coding conventions and review the code. I deliver my own work with AI agents: I write the spec, set up and steer the agents, and verify every change myself. ' +
       'I make decisions in writing, and I grow engineers through pairing and review.',
     openTo: 'Open to senior & lead roles',
     availableFrom: '2027-01-02',
@@ -28,8 +28,8 @@ export const profile: Profile = {
         href: '#case-conductor-v2',
       },
       {
-        value: '5+',
-        label: 'home battery and solar brands connected to Amber Electric through one shared integration',
+        value: '9',
+        label: 'home battery and solar brands whose Amber Electric integrations I built or reviewed',
         href: '#case-amber-oem-platform',
       },
       {
@@ -76,10 +76,9 @@ export const profile: Profile = {
       context: 'Centr kept a crash-free rate above 99% through a major front-end modernisation.',
     },
     {
-      value: 5,
-      suffix: '+',
-      label: 'Solar & battery vendors integrated',
-      context: 'Batteries and solar from five manufacturers connected to Amber Electric, all through one shared integration layer.',
+      value: 9,
+      label: 'Solar & battery brands worked on',
+      context: 'Shipped integration code for four brands at Amber Electric, and reviewed integration code across nine.',
     },
     {
       value: 6,
@@ -98,17 +97,17 @@ export const profile: Profile = {
       end: null,
       location: 'Melbourne, VIC',
       summary:
-        'A planned short engagement through Everest Engineering. I’m the tech lead building the team that connects customers’ home batteries and solar systems to SmartShift, Amber’s platform that decides when each battery should charge or discharge, and setting up its delivery pipeline so another team can carry the work on.',
+        'A planned short engagement through Everest Engineering, as tech lead on the project connecting customers’ home batteries and solar systems to SmartShift, Amber’s platform that decides when each battery should charge or discharge. Amber designed the platform, and I lead on fitting manufacturers’ APIs to it.',
       highlights: [
-        'Unblock engineers on manufacturers’ APIs, sign-in (OAuth) flows and battery control logic through pairing, design reviews and quick decisions written down where the team can find them.',
-        'Set the team’s coding conventions: validate all outside data on arrival, test each behaviour once, keep PRs small, write a changelog entry for every change, and back every claim about a manufacturer’s device with a source.',
-        'Turned recurring review feedback into written standards, so a lesson from one review isn’t relearned in the next one.',
-        'Wrote the reference patterns and migration guides that engineers follow to connect a new manufacturer, including the move to the platform’s new device sign-up interfaces.',
+        'Compare each manufacturer’s API with what the platform needs, and sort every gap: what is missing, what has an alternative, and what is a blocker.',
+        'Suggest how the shared interfaces should be built and what they are missing, based on what real manufacturers’ APIs can and can’t do.',
+        'Helped set the team’s coding conventions: validate all outside data on arrival, test each behaviour once, keep PRs small, write a changelog entry for every change, and back every claim about a manufacturer’s device with a source.',
+        'Wrote reference patterns for connecting a new manufacturer, and the guide for moving an integration to the platform’s new device sign-up interfaces.',
         agentSetup,
-        'Aligned the team’s Claude skills into one shared set of 18 house rules, so agents and engineers work to the same standard.',
+        'Turned review feedback into written standards and added to the team’s shared Claude skills, so agents and engineers work the same way.',
         'Built a read-only business analyst (BA) agent that answers requirements questions from the team’s Notion docs and Linear tickets, citing its sources. A person approves every ticket change it suggests.',
-        'Connected batteries and solar from five manufacturers through the same shared interfaces, so the platform sees every brand’s data in one consistent format.',
-        'Rebuilt the tool that tests battery commands on real hardware so it works for every brand. Each test is planned first, approved by a person, watched while it runs, and then puts the battery back exactly as it was.',
+        'Shipped integration code for four manufacturers and reviewed code across nine, so the platform can read and control every brand in the same way.',
+        'Extended a colleague’s tool for testing battery commands on real hardware so it works for more brands. Each test is planned first, approved by a person, watched while it runs, and then puts the battery back exactly as it was.',
       ],
       stack: [
         'TypeScript',
@@ -283,13 +282,13 @@ export const profile: Profile = {
   caseStudies: [
     {
       id: 'amber-oem-platform',
-      title: 'Five battery brands, one platform',
+      title: 'Many battery brands, one common language',
       client: 'Amber Electric (via Everest Engineering)',
       role: 'Senior Software Engineer · tech lead',
       period: 'Oct 2026 – present',
-      hook: 'Every battery maker speaks a different language. I lead the team that translates them all into one, with AI agents that build each new connection to the team’s written rules.',
+      hook: 'Every battery maker’s API speaks a different language. I help map them all to one standard, so the platform can read and control any battery in the same way.',
       problem:
-        'Amber Electric’s SmartShift decides when customers’ home batteries should charge and discharge. To do that, it has to read each battery and send it commands. But every manufacturer does this differently: different logins, different units (watts or kilowatts), different signs (one brand reports charging as a positive number, another as negative), different limits on how often you can call them, and different meanings for the same command. Each new brand risked becoming one-off code that only its author understood, and code review kept catching the same mistakes because the team’s standards lived in people’s heads.',
+        'Amber Electric’s SmartShift decides when customers’ home batteries should charge and discharge. To do that, it has to read each battery and send it commands. But every manufacturer does this differently: different logins, different units (watts or kilowatts), different signs (one brand reports charging as a positive number, another as negative), different limits on how often you can call them, and different meanings for the same command. The goal is to map every manufacturer’s API to Amber’s standard data points, so a battery or solar command is sent the same way whatever the brand.',
       constraints: [
         'Commands reach real batteries in customers’ homes, so a wrong command has real consequences.',
         'Manufacturers’ documentation is incomplete or wrong in places, so how a device behaves has to be checked, not assumed.',
@@ -298,13 +297,13 @@ export const profile: Profile = {
         'No agent may write to a shared ticket or a real device without a person approving it.',
       ],
       approach: [
-        'Built every brand against the same shared interfaces, one for each job: signing up a device, reading it regularly (the poller), converting readings to one format (the normaliser), reading slow-changing details, and sending commands (the controller).',
-        'Read slow-changing details such as firmware and battery capacity on their own, less frequent schedule, so the frequent readings stay quick and cheap.',
-        'Checked every manufacturer response against a schema (with Zod) the moment it arrives, and turned failures into clear, translated error messages.',
-        'Required a source for every claim about how a device behaves (units, signs, what a status means) in code, comments and PRs.',
-        'Tested battery commands in a sandbox and a smart-home simulator first, then on real devices with a test runner that plans, gets a person’s approval, sends the command, watches the result and always puts the battery back.',
-        'Delivered with AI agents, spec first: I write the spec and acceptance criteria, set up developer, tester and reviewer agents that follow 18 written house rules, challenge and steer the agents while they build, and verify every change myself with code review, tests and a live check before it ships.',
-        'Added a read-only business analyst agent that answers requirements questions from Notion and Linear, cites its sources, and drafts ticket changes for a person to approve.',
+        'Amber’s own tech lead designed the platform and its shared interfaces. As tech lead on the integration project, my part is making real manufacturers’ APIs fit them, and saying clearly where they don’t.',
+        'Mapped manufacturers’ data to Amber’s standard data points, converting units and signs so that a reading means the same thing for every brand.',
+        'Compared each API with what the platform needs and sorted the gaps: what is missing, what has an alternative, and what is a blocker.',
+        'Suggested how the shared interfaces should be built and what they were missing, using what we learned from real APIs and devices.',
+        'Helped set the coding conventions: check outside data on arrival, test each behaviour once, keep PRs small, and give a source for every claim about how a device behaves.',
+        'Shipped integration code for four brands and reviewed code across nine, so lessons from one brand carried over to the next.',
+        'Delivered my own changes with AI agents, spec first: I write the spec, steer the developer, tester and reviewer agents, and verify every change myself before it ships.',
       ],
       diagram: {
         nodes: [
@@ -331,18 +330,15 @@ export const profile: Profile = {
           { from: 'harness', to: 'contracts', label: 'exercises' },
         ],
         caption:
-          'Every brand plugs in through the same contracts. Readings flow in through the poller and normaliser, and SmartShift’s charge and discharge commands flow back out through the controller.',
+          'Every brand plugs in through the same contracts. Readings flow in through the poller and normaliser, and SmartShift’s charge and discharge commands flow back out through the controller. Amber designed the platform and contracts; my work is in the mapping between them and each brand.',
       },
       decisions: [
         {
-          question: 'Where should slow-changing device data such as firmware and capacity be read?',
-          options: [
-            'Inside the fast telemetry poller',
-            'A standalone metadata poller on its own schedule',
-          ],
-          chosen: 'A standalone metadata poller on its own schedule',
-          why: 'Telemetry runs often and must stay cheap. Firmware and capacity change rarely, so reading them every cycle wastes the limited number of calls each manufacturer allows.',
-          tradeoff: 'One more component per vendor to build and test, and metadata can lag a real change by one schedule interval.',
+          question: 'What should happen when a manufacturer’s API doesn’t offer something the platform expects?',
+          options: ['Work around it inside that brand’s code', 'Record the gap, and say whether there is an alternative or it is a blocker'],
+          chosen: 'Record the gap, and say whether there is an alternative or it is a blocker',
+          why: 'A hidden workaround makes one brand behave differently without anyone knowing. A recorded gap lets the team choose to use an alternative, ask the manufacturer or change the shared interface.',
+          tradeoff: 'It takes more analysis and discussion before any code is written.',
         },
         {
           question: 'How do we prove a charge or discharge command really works on a manufacturer’s hardware?',
@@ -371,13 +367,13 @@ export const profile: Profile = {
         },
       ],
       outcomes: [
-        { value: '5+', label: 'Battery and solar brands on one shared integration' },
-        { value: '18', label: 'Written house rules the developer, tester and reviewer agents follow' },
+        { value: '9', label: 'Battery and solar brands whose integration code I built or reviewed' },
+        { value: '4', label: 'Brands I shipped integration code for' },
         hardwareTests,
         { value: '0', label: 'Ticket or device writes without a person approving them' },
       ],
       lessons:
-        'Integration work is mostly about finding out what is true. The code is easy once you know what the device really does, so the biggest wins come from tools that let you see how a device behaves, and from house rules written down well enough that AI agents and new engineers both follow them.',
+        'Integration work is mostly about finding out what is true. The code is easy once you know what the device really does, so the most useful thing I can give a team is a clear map of what fits the standard, what doesn’t, and what to do about it.',
       stack: ['TypeScript', 'Node.js', 'Zod', 'OAuth 2.0', 'Jest', 'Python', 'pnpm', 'Claude Code'],
     },
     {
