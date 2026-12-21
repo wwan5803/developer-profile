@@ -10,7 +10,6 @@ type Section = { mount(root: HTMLElement, p: Profile): void };
 const legacy: Record<string, () => Promise<Section>> = {
   build: () => import('../sections/build'),
   cases: () => import('../sections/cases'),
-  skills: () => import('../sections/skills'),
 };
 
 /** Renders every legacy section now, so anchors, find-in-page and printing all work. */

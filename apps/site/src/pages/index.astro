@@ -6,6 +6,7 @@ import Hero from '../components/Hero.astro';
 import Metrics from '../components/metrics/Metrics.astro';
 import Philosophy from '../components/philosophy/Philosophy.astro';
 import Timeline from '../components/timeline/Timeline.astro';
+import Skills from '../components/skills/Skills.astro';
 import { SECTIONS } from '../data/sections';
 import Layout from '../layouts/Layout.astro';
 
@@ -14,6 +15,7 @@ const built: Record<string, typeof Metrics | undefined> = {
   metrics: Metrics,
   timeline: Timeline,
   philosophy: Philosophy,
+  skills: Skills,
   contact: Contact,
 };
 ---

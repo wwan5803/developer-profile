@@ -1,0 +1,90 @@
+---
+// 05 Stack: an interactive circuit board of skills beside the plain list it
+// mirrors. The list and filter chips are static HTML; board.ts draws the board
+// and wires the chips and list hover. No React: nothing here is UI state that
+// React would render, as the canvas is drawn imperatively.
+import { profile } from '@profile/shared/profile';
+import { SECTIONS } from '../../data/sections';
+import { chip, cx } from '../primitives';
+import { SectionHead } from '../SectionHead';
+import Pips from './Pips.astro';
+import { tone, yearsText } from './skills';
+import '../../styles/sections/skills.css';
+
+const { id } = SECTIONS.find((s) => s.key === 'skills')!;
+const groups = profile.skills;
+const chipClass = cx(
+  chip(),
+  'cursor-pointer aria-pressed:border-(--tone)! aria-pressed:text-(--tone)! focus-visible:outline-2 focus-visible:outline-flow focus-visible:outline-offset-2',
+);
+const mono = 'font-mono text-[0.75rem]';
+---
+
+<section class="section" id={id} data-section="skills" aria-labelledby={`${id}-title`}>
+  <div class="section__inner">
+    <SectionHead
+      section="skills"
+      title="The toolkit, wired together"
+      lede="Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects."
+    />
+    <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] max-[1024px]:grid-cols-1 print:grid-cols-1 gap-10 items-start mt-10" data-skills>
+      <div class="sticky top-hud max-[1024px]:static min-w-0 print:hidden" data-reveal>
+        <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Highlight a skill group on the circuit board">
+          <button type="button" class={chipClass} style={`--tone: ${tone(0)}`} data-filter="-1" aria-pressed="true">All</button>
+          {
+            groups.map((g, gi) => (
+              <button type="button" class={chipClass} style={`--tone: ${tone(gi)}`} data-filter={gi} aria-pressed="false">
+                {g.name}
+              </button>
+            ))
+          }
+        </div>
+        <div class="skills-board relative w-full aspect-[16/11] max-[700px]:aspect-[4/3] overflow-hidden border border-line rounded-[14px] bg-surface">
+          <canvas class="absolute inset-0 block size-full cursor-crosshair" aria-hidden="true"></canvas>
+          <div
+            class="absolute top-0 left-0 z-1 grid gap-[0.3rem] max-w-[14rem] px-3 py-[0.55rem] border border-line-strong rounded-[8px] bg-surface-2 text-ink text-step--1 pointer-events-none opacity-0 data-on:opacity-100 transition-opacity duration-180 ease-out-expo motion-reduce:transition-none will-change-[transform,opacity]"
+            aria-hidden="true"
+            data-tip
+          >
+            <strong class="font-display font-medium leading-[1.2]" data-tip-name></strong>
+            <Pips level={0} />
+            <span class={cx(mono, 'text-ink-dim tracking-[0.02em]')} data-tip-meta></span>
+          </div>
+        </div>
+        <p class={cx(mono, 'mt-2 text-ink-faint max-[700px]:hidden')} aria-hidden="true">Hover a node to trace its links. Pick a group to isolate it.</p>
+      </div>
+      <div class="grid gap-8 min-w-0 max-[700px]:-order-1" data-reveal="stagger">
+        {
+          groups.map((g, gi) => (
+            <section
+              class="transition-opacity duration-400 ease-out-expo motion-reduce:transition-none data-dim:opacity-35 print:opacity-100!"
+              style={`--tone: ${tone(gi)}`}
+              aria-labelledby={`skills-group-${gi}`}
+              data-group={gi}
+            >
+              <h3 class="flex items-center gap-[0.6rem] mb-2 text-ink font-mono text-step--1 font-medium tracking-[0.08em] uppercase" id={`skills-group-${gi}`}>
+                <span class="flex-none size-[0.6rem] border-[1.5px] border-(--tone) rounded-full" aria-hidden="true" />
+                {g.name}
+              </h3>
+              <ul class="border-t border-line" role="list">
+                {g.skills.map((s) => (
+                  <li class="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-3 py-[0.45rem] border-b border-line data-hot:bg-surface" data-skill>
+                    <span class="min-w-0 wrap-anywhere text-ink text-step-0">{s.name}</span>
+                    <Pips level={s.level} />
+                    <span class={cx(mono, 'text-ink-dim text-right')}>{yearsText(s.years)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))
+        }
+      </div>
+    </div>
+  </div>
+</section>
+
+<script>
+  // The board loads on its own, so the list reads fine even if it fails.
+  const root = document.querySelector<HTMLElement>('[data-skills]');
+  if (root) import('./board').then((m) => m.mountBoard(root));
+</script>

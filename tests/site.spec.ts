@@ -140,6 +140,19 @@ test('a case study link opens its dialog, and Escape closes it', async ({ page }
   await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
 });
 
+test('a skill group chip isolates its group, and a list item shows its tooltip', async ({ page }) => {
+  await open(page, '/#stack');
+  const stack = page.locator('#stack');
+  const [first, second] = profile.skills;
+  await stack.getByRole('button', { name: first.name, exact: true }).click();
+  await expect(stack.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(stack.getByRole('button', { name: first.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack.getByRole('region', { name: second.name })).toHaveAttribute('data-dim');
+  await stack.getByRole('listitem').filter({ hasText: first.skills[0].name }).first().hover();
+  await expect(stack.locator('[data-tip]')).toHaveAttribute('data-on');
+  await expect(stack.locator('[data-tip-name]')).toHaveText(first.skills[0].name);
+});
+
 for (const width of [320, 768, 1280]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

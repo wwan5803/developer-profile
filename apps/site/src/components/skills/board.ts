@@ -1,10 +1,12 @@
-import '../styles/sections/skills.css';
-import type { Profile } from '@profile/shared/types';
-import { $, $$, esc } from '@profile/shared/dom';
+// The Stack section's circuit board: a spring simulation of skill nodes drawn
+// on a canvas, with hover tooltips, pointer repulsion, and the filter chips and
+// list (rendered by Skills.astro) wired to it. It runs on the shared frame loop
+// and sleeps once it settles or scrolls offscreen.
+import { profile } from '@profile/shared/profile';
 import { addFrame } from '@profile/shared/loop';
-import { whenVisible } from '../perf/visibility';
 import { prefersReducedMotion } from '@profile/shared/quality';
-import { head } from './shared';
+import { whenVisible } from '../../perf/visibility';
+import { tone, yearsText } from './skills';
 
 /**
  * Skills that belong together across groups. Names are matched loosely
@@ -22,8 +24,7 @@ const AFFINITY: string[][] = [
   ['graphql', 'rest', 'openapi'],
 ];
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const matches = (name: string, key: string) => norm(name).startsWith(key);
+const matches = (name: string, key: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(key);
 
 interface SkNode {
   group: number;
@@ -53,61 +54,15 @@ const DASH = [2, 5];
 const SOLID: number[] = [];
 const HOLD_SECONDS = 3.5;
 
-function pips(level: number): string {
-  const lv = Math.max(0, Math.min(5, Math.round(level)));
-  let out = '';
-  for (let i = 1; i <= 5; i++) out += `<span${i <= lv ? ' class="is-on"' : ''}></span>`;
-  return `<span class="skills__pips" role="img" aria-label="Level ${lv} of 5">${out}</span>`;
-}
-
-const yearsText = (y?: number) => (y ? `${y} yr${y === 1 ? '' : 's'}` : '');
-
-export function mount(root: HTMLElement, { skills: groups }: Profile): void {
-  const tone = (i: number) => (i % 2 === 0 ? 'volt' : 'flow');
-
-  const listMarkup = groups
-    .map((g, gi) => `
-      <section class="skills__group" data-group="${gi}" data-tone="${tone(gi)}" aria-labelledby="skills-group-${gi}">
-        <h3 class="skills__group-title" id="skills-group-${gi}"><span class="skills__swatch" aria-hidden="true"></span>${esc(g.name)}</h3>
-        <ul class="skills__items" role="list">
-          ${g.skills
-            .map((s) => `
-            <li class="skills__item">
-              <span class="skills__name">${esc(s.name)}</span>
-              ${pips(s.level)}
-              <span class="skills__years">${s.years ? esc(yearsText(s.years)) : ''}</span>
-            </li>`)
-            .join('')}
-        </ul>
-      </section>`)
-    .join('');
-
-  root.innerHTML = `
-    <div class="section__inner">
-      ${head('skills', 'The toolkit, wired together', 'Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects.')}
-      <div class="skills__layout">
-        <div class="skills__stage" data-reveal>
-          <div class="skills__filters" role="group" aria-label="Highlight a skill group on the circuit board">
-            <button type="button" class="chip skills__chip" data-filter="-1" aria-pressed="true">All</button>
-            ${groups
-              .map((g, gi) => `<button type="button" class="chip skills__chip" data-filter="${gi}" data-tone="${tone(gi)}" aria-pressed="false">${esc(g.name)}</button>`)
-              .join('')}
-          </div>
-          <div class="skills__board">
-            <canvas class="skills__canvas" aria-hidden="true"></canvas>
-            <div class="skills__tip" aria-hidden="true"></div>
-          </div>
-          <p class="skills__hint" aria-hidden="true">Hover a node to trace its links. Pick a group to isolate it.</p>
-        </div>
-        <div class="skills__list" data-reveal="stagger">${listMarkup}</div>
-      </div>
-    </div>`;
-
-  const canvas = $<HTMLCanvasElement>('.skills__canvas', root)!;
-  const board = $<HTMLElement>('.skills__board', root)!;
-  const tip = $<HTMLElement>('.skills__tip', root)!;
-  const chips = $$<HTMLButtonElement>('.skills__chip', root);
-  const groupEls = $$<HTMLElement>('.skills__group', root);
+export function mountBoard(root: HTMLElement): void {
+  const groups = profile.skills;
+  const canvas = root.querySelector('canvas')!;
+  const board = canvas.parentElement!;
+  const tip = root.querySelector<HTMLElement>('[data-tip]')!;
+  const tipPips = tip.querySelector<HTMLElement>('[data-pips]')!;
+  const chips = [...root.querySelectorAll<HTMLButtonElement>('[data-filter]')];
+  const groupEls = [...root.querySelectorAll<HTMLElement>('[data-group]')];
+  const listItems = [...root.querySelectorAll<HTMLElement>('[data-skill]')];
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     board.hidden = true;
@@ -139,8 +94,7 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
   const nodes: SkNode[] = [];
   const links: SkLink[] = [];
   const hubIndex: number[] = [];
-  const listItems = $$<HTMLElement>('.skills__item', root);
-  let liCursor = 0;
+  const nodeOfItem = new Map<Element, number>();
 
   const makeNode = (p: Partial<SkNode> & Pick<SkNode, 'group' | 'hub' | 'name' | 'level' | 'size'>): SkNode => ({
     label: p.hub ? p.name.toUpperCase() : p.name,
@@ -160,8 +114,8 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
     for (const s of g.skills) {
       const idx = nodes.length;
       const lv = Math.max(1, Math.min(5, s.level || 1));
-      const li = listItems[liCursor++];
-      li.dataset.node = String(idx);
+      const li = listItems[idx - gi - 1];
+      nodeOfItem.set(li, idx);
       nodes.push(makeNode({ group: gi, hub: false, name: s.name, level: lv, years: s.years, size: 2.2 + lv * 1.25, li }));
       links.push({ a: hub, b: idx, cross: false });
       nodes[hub].neighbours.push(idx);
@@ -181,7 +135,7 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
         const b = members[j];
         // Same-group pairs already share a hub, so only link across groups.
         if (nodes[a].group === nodes[b].group) continue;
-        const key = a < b ? `${a}-${b}` : `${b}-${a}`;
+        const key = `${a}-${b}`; // members are in ascending order
         if (seen.has(key)) continue;
         seen.add(key);
         links.push({ a, b, cross: true });
@@ -269,7 +223,7 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
       const nd = nodes[i];
       let t = 1;
       if (focusGroup >= 0 && nd.group !== focusGroup) t = filter >= 0 ? 0.07 : 0.22;
-      if (hover >= 0 && i !== hover && nodes[hover].neighbours.indexOf(i) >= 0 && t < 0.85) t = 0.85;
+      if (hover >= 0 && i !== hover && nodes[hover].neighbours.includes(i) && t < 0.85) t = 0.85;
       nd.target = t;
       if (reduced) nd.alpha = t;
     }
@@ -287,7 +241,8 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
       c.lineWidth = 1;
       c.strokeStyle = C.lineStrong;
       c.setLineDash(SOLID);
-      for (const h of hubIndex.map((i) => nodes[i])) {
+      for (const i of hubIndex) {
+        const h = nodes[i];
         c.globalAlpha = core.alpha * h.alpha * 0.8;
         c.beginPath();
         // Orthogonal "circuit" routing: horizontal then vertical.
@@ -480,28 +435,32 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
   // ---- Tooltip ----
   function showTip(i: number) {
     if (i < 0) {
-      tip.classList.remove('is-on');
+      delete tip.dataset.on;
       return;
     }
     const nd = nodes[i];
     const g = groups[nd.group];
-    tip.dataset.tone = tone(nd.group);
-    tip.innerHTML = nd.hub
-      ? `<strong class="skills__tip-name">${esc(g.name)}</strong><span class="skills__tip-meta">${g.skills.length} skill${g.skills.length === 1 ? '' : 's'}</span>`
-      : `<strong class="skills__tip-name">${esc(nd.name)}</strong>${pips(nd.level)}<span class="skills__tip-meta">${esc(
-          [g.name, yearsText(nd.years)].filter(Boolean).join(' · '),
-        )}</span>`;
+    const count = g.skills.length;
+    tip.style.setProperty('--tone', tone(nd.group));
+    tip.querySelector('[data-tip-name]')!.textContent = nd.hub ? g.name : nd.name;
+    tip.querySelector('[data-tip-meta]')!.textContent = nd.hub
+      ? `${count} skill${count === 1 ? '' : 's'}`
+      : [g.name, yearsText(nd.years)].filter(Boolean).join(' · ');
+    tipPips.hidden = nd.hub;
+    tipPips.setAttribute('aria-label', `Level ${nd.level} of 5`);
+    [...tipPips.children].forEach((pip, k) => pip.toggleAttribute('data-on', k < nd.level));
+
     const tw = tip.offsetWidth;
     const x = Math.max(tw / 2 + 6, Math.min(W - tw / 2 - 6, nd.x));
     const below = nd.y < 70;
     tip.style.transform = `translate(${x.toFixed(1)}px, ${nd.y.toFixed(1)}px) translate(-50%, ${below ? `${nd.r + 12}px` : `calc(-100% - ${nd.r + 12}px)`})`;
-    tip.classList.add('is-on');
+    tip.dataset.on = '';
   }
 
   function setHover(i: number) {
     if (i === hover) return;
     hover = i;
-    for (const li of listItems) li.classList.toggle('is-hot', i >= 0 && li === nodes[i].li);
+    for (const li of listItems) li.toggleAttribute('data-hot', i >= 0 && li === nodes[i].li);
     updateTargets();
     showTip(i);
     wake();
@@ -559,25 +518,25 @@ export function mount(root: HTMLElement, { skills: groups }: Profile): void {
   function setFilter(gi: number) {
     filter = gi;
     for (const chip of chips) chip.setAttribute('aria-pressed', String(Number(chip.dataset.filter) === gi));
-    for (const el of groupEls) el.classList.toggle('is-dim', gi >= 0 && Number(el.dataset.group) !== gi);
+    for (const el of groupEls) el.toggleAttribute('data-dim', gi >= 0 && Number(el.dataset.group) !== gi);
     hover = -1;
     showTip(-1);
     if (W) layout();
     updateTargets();
     wake();
   }
-  $('.skills__filters', root)!.addEventListener('click', (e) => {
-    const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.skills__chip');
-    if (!btn) return;
-    const gi = Number(btn.dataset.filter);
-    setFilter(gi === filter ? -1 : gi);
-  });
+  for (const chip of chips) {
+    chip.addEventListener('click', () => {
+      const gi = Number(chip.dataset.filter);
+      setFilter(gi === filter ? -1 : gi);
+    });
+  }
 
   // ---- List -> canvas hover ----
-  const list = $<HTMLElement>('.skills__list', root)!;
+  const list = groupEls[0].parentElement!;
   list.addEventListener('pointerover', (e) => {
-    const li = (e.target as HTMLElement).closest<HTMLElement>('.skills__item');
-    if (li?.dataset.node) setHover(Number(li.dataset.node));
+    const li = (e.target as HTMLElement).closest('[data-skill]');
+    if (li) setHover(nodeOfItem.get(li)!);
   });
   list.addEventListener('pointerout', (e) => {
     const to = e.relatedTarget as Node | null;
