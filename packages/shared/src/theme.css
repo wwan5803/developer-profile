@@ -1,0 +1,85 @@
+/*
+ * Tailwind theme for the site and the game. tokens.css stays the single source
+ * of every value, because canvas and three.js code read the tokens at runtime.
+ * `inline reference` makes each utility use the token directly (text-volt is
+ * color: var(--volt)) and stops Tailwind writing variables of its own, some of
+ * which would share a name with a token, such as --font-display.
+ *
+ * Each app imports this after tailwindcss/theme and tailwindcss/utilities. The
+ * apps skip Tailwind's preflight and keep their own small reset.
+ */
+@theme inline reference {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-line-faint: var(--line-faint);
+  --color-volt: var(--volt);
+  --color-volt-ink: var(--volt-ink);
+  --color-volt-dim: var(--volt-dim);
+  --color-volt-soft: var(--volt-soft);
+  --color-flow: var(--flow);
+  --color-flow-soft: var(--flow-soft);
+  --color-heat: var(--heat);
+  --color-heat-soft: var(--heat-soft);
+  --color-ink: var(--ink);
+  --color-ink-dim: var(--ink-dim);
+  --color-ink-faint: var(--ink-faint);
+
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+  --font-mono: var(--font-mono);
+
+  --text-step--2: var(--step--2);
+  --text-step--1: var(--step--1);
+  --text-step-0: var(--step-0);
+  --text-step-1: var(--step-1);
+  --text-step-2: var(--step-2);
+  --text-step-3: var(--step-3);
+  --text-step-4: var(--step-4);
+  --text-step-5: var(--step-5);
+  --text-step-6: var(--step-6);
+
+  --leading-tight: var(--leading-tight);
+  --leading-snug: var(--leading-snug);
+  --leading-body: var(--leading-body);
+  --tracking-display: var(--tracking-display);
+  --tracking-title: var(--tracking-title);
+  --tracking-mono: var(--tracking-mono);
+
+  --spacing-3xs: var(--space-3xs);
+  --spacing-2xs: var(--space-2xs);
+  --spacing-xs: var(--space-xs);
+  --spacing-s: var(--space-s);
+  --spacing-m: var(--space-m);
+  --spacing-l: var(--space-l);
+  --spacing-xl: var(--space-xl);
+  --spacing-2xl: var(--space-2xl);
+  --spacing-3xl: var(--space-3xl);
+  --spacing-gutter: var(--gutter);
+  --spacing-hud: var(--hud-h);
+
+  --container-content: var(--max-w);
+  --container-wide: var(--max-w-wide);
+  --container-measure: var(--measure);
+
+  --radius-xs: var(--radius-xs);
+  --radius-s: var(--radius-s);
+  --radius-m: var(--radius-m);
+  --radius-l: var(--radius-l);
+  --radius-pill: var(--radius-pill);
+
+  --shadow-volt: var(--volt-glow);
+  --shadow-flow: var(--flow-glow);
+  --shadow-heat: var(--heat-glow);
+
+  --ease-out-expo: var(--ease-out-expo);
+  --ease-out-quart: var(--ease-out-quart);
+  --ease-in-out: var(--ease-in-out);
+  --ease-spring: var(--ease-spring);
+}
