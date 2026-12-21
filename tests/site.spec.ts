@@ -153,6 +153,20 @@ test('a skill group chip isolates its group, and a list item shows its tooltip',
   await expect(stack.locator('[data-tip-name]')).toHaveText(first.skills[0].name);
 });
 
+test('the build walkthrough plays a ticket, and Next ticket moves to the next one', async ({ page }) => {
+  // With reduced motion a run lands on its last step at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/#build');
+  const build = page.locator('#build');
+  const tickets = build.locator('[data-quirk]');
+  await expect(tickets.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(build.locator('[aria-live="polite"]')).toHaveText(/^Shipped\./);
+  await build.getByRole('button', { name: 'Next ticket' }).click();
+  await expect(tickets.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(tickets.nth(1)).toBeFocused();
+  await expect(build.getByRole('log')).toContainText('#157');
+});
+
 for (const width of [320, 768, 1280]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

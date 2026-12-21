@@ -8,7 +8,6 @@ type Section = { mount(root: HTMLElement, p: Profile): void };
 
 // Each section loads on its own, so one that fails leaves the others working.
 const legacy: Record<string, () => Promise<Section>> = {
-  build: () => import('../sections/build'),
   cases: () => import('../sections/cases'),
 };
 

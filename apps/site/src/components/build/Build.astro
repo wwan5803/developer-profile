@@ -1,0 +1,14 @@
+---
+// "How I build". The heading and note are static; the walkthrough hydrates
+// when it comes near the screen, and its first run starts then.
+import '../../styles/sections/build.css';
+import Intro from './Intro';
+import Walkthrough from './Walkthrough';
+---
+
+<section class="section" id="build" data-section="build" aria-labelledby="build-title">
+  <div class="section__inner">
+    <Intro />
+    <Walkthrough client:visible={{ rootMargin: '100px 0px' }} />
+  </div>
+</section>

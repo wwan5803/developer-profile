@@ -1,4 +1,4 @@
-// The example tickets for the "How I build" walkthrough (src/sections/build.ts).
+// The example tickets for the "How I build" walkthrough (src/components/build/).
 // The tickets, code and readings are simplified examples, not recordings.
 
 export interface Chart {
