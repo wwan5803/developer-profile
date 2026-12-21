@@ -1,0 +1,84 @@
+/* Hero: the parts utilities would make unreadable. Layout and type are
+   utilities in components/Hero.astro. */
+
+/* Overrides .section's padding, which is unlayered, so a utility can't. */
+.section.section--hero {
+  padding-top: calc(var(--hud-h) + var(--space-xl));
+  padding-bottom: calc(var(--space-2xl) + var(--space-l));
+}
+
+/* Vignette: keeps the copy legible over the live field. */
+.section--hero::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+  pointer-events: none;
+  background:
+    linear-gradient(to top, var(--bg) 0%, rgb(var(--bg-rgb) / 0.75) 22%, transparent 55%),
+    linear-gradient(to right, rgb(var(--bg-rgb) / 0.82) 0%, rgb(var(--bg-rgb) / 0.35) 45%, transparent 75%),
+    radial-gradient(140% 100% at 70% 40%, transparent 45%, rgb(var(--bg-rgb) / 0.7) 100%);
+}
+
+/* No WebGL: a still frame of the grid, and nothing to click. */
+.hero--static {
+  background:
+    radial-gradient(60% 55% at 72% 38%, rgb(var(--volt-rgb) / 0.14), transparent 70%),
+    radial-gradient(45% 45% at 88% 70%, rgb(var(--flow-rgb) / 0.12), transparent 70%),
+    radial-gradient(30% 30% at 55% 20%, rgb(var(--flow-rgb) / 0.08), transparent 70%),
+    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / calc(var(--grid-cell) * 2) calc(var(--grid-cell) * 2),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / calc(var(--grid-cell) * 2) calc(var(--grid-cell) * 2),
+    var(--bg);
+}
+.hero--static .hero__canvas,
+.hero--static .hero__hint {
+  display: none;
+}
+
+/* "See how I build" sits closer to its tag than .btn spaces its content. */
+.hero__build {
+  gap: 0.6em;
+}
+
+@keyframes hero-live {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+.hero__scroll::after {
+  content: '';
+  width: 1px;
+  height: 2.75rem;
+  background: linear-gradient(to bottom, var(--volt), transparent);
+  transform-origin: 50% 0;
+  animation: scroll-cue 2.2s var(--ease-in-out) infinite;
+}
+
+@keyframes scroll-cue {
+  0% {
+    transform: scaleY(0);
+    opacity: 1;
+  }
+  55% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__scroll::after {
+    animation: none;
+    transform: none;
+  }
+}
+
+@media print {
+  .section--hero::after {
+    display: none !important;
+  }
+}

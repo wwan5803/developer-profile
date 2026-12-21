@@ -1,0 +1,43 @@
+---
+// Fixed top bar: monogram, section nav, the game's Play pill and a status light.
+// Only the nav hydrates, to track the section on screen.
+import { profile } from '@profile/shared/profile';
+import { SECTIONS } from '../data/sections';
+import { Available } from './Available';
+import HudNav from './HudNav';
+
+const { name, openTo, availableFrom } = profile.identity;
+const initials = name.split(' ').map((s) => s[0]).join('');
+const sections = SECTIONS.map(({ id, nav }) => ({ id, nav }));
+---
+
+<header
+  class="fixed inset-x-0 top-0 z-(--z-hud) grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-s max-sm:gap-2xs h-hud px-gutter border-b border-line bg-bg/72 backdrop-blur-[14px] backdrop-saturate-140 font-mono text-step--2 tracking-mono uppercase print:hidden"
+  data-hud
+>
+  <a class="group inline-flex items-center gap-2xs text-ink no-underline" href="#top" aria-label={`${initials}, ${name}, back to top`} data-hud-item>
+    <span
+      class="relative grid place-items-center size-8 border border-line-strong rounded-xs font-display text-[0.8125rem] font-bold tracking-normal text-ink group-hover:border-volt-dim after:absolute after:-top-[2px] after:-right-[2px] after:size-[4px] after:bg-volt"
+      >{initials}</span
+    >
+  </a>
+  <HudNav client:idle sections={sections} />
+  <div class="inline-flex items-center gap-xs max-sm:gap-2xs min-w-0">
+    <a
+      class="hud-play inline-flex flex-none items-center gap-[0.45em] h-[1.9rem] pl-[0.7rem] pr-[0.8rem] max-sm:w-[1.9rem] max-sm:p-0 max-sm:justify-center border border-volt-dim rounded-pill bg-volt-soft text-volt no-underline whitespace-nowrap hover:bg-volt hover:text-volt-ink hover:shadow-volt focus-visible:outline-offset-2"
+      href="./game/"
+      aria-label="Play Overdrive: fly through my career in 90 seconds"
+      data-hud-item
+    >
+      <svg class="flex-none" viewBox="0 0 12 12" width="10" height="10" aria-hidden="true"><path d="M2.5 1.5v9l8-4.5z" fill="currentColor"></path></svg>
+      <span class="max-sm:hidden">Play</span>
+    </a>
+    <span
+      class="inline-flex items-center gap-[0.6em] min-w-0 text-ink-dim whitespace-nowrap max-lg:text-[0px] max-lg:tracking-normal max-lg:gap-0 max-xs:hidden"
+      data-hud-item
+    >
+      <i class="hud-light relative flex-none size-[7px] rounded-full bg-volt shadow-[0_0_6px_rgb(var(--volt-rgb)/0.7)]" aria-hidden="true"></i>
+      <span><span class="max-xl:hidden">{openTo} · </span><Available from={availableFrom} month="short" /></span>
+    </span>
+  </div>
+</header>

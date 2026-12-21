@@ -1,16 +1,29 @@
 // Content rules: checks on profile.ts and the pure helpers, run by Node itself.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 import { availability } from '@profile/shared/availability';
 import { esc } from '@profile/shared/dom';
 import { profile } from '@profile/shared/profile';
 import type { Profile } from '@profile/shared/types';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { runnerImport } from 'vite';
 import { AMBER, CONDUCTOR, CRASH_FREE_METRIC, HIGHLIGHTS } from '../apps/game/src/stages/_lookups.ts';
-import { renderCv } from '../apps/site/src/cv/render.ts';
 import { SECTIONS } from '../apps/site/src/data/sections.ts';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
+const site = fileURLToPath(new URL('../apps/site/', import.meta.url));
+
+// Node can't load .tsx, so Vite loads the CV component, as it does in the build.
+const { module: cvModule } = await runnerImport<typeof import('../apps/site/src/components/Cv.tsx')>(`${site}src/components/Cv.tsx`, {
+  configFile: false,
+  root: site,
+  logLevel: 'silent',
+});
+/** The plain CV's HTML, as the build writes it into /cv/. */
+const renderCv = (p: Profile, siteUrl?: string) => renderToStaticMarkup(createElement(cvModule.Cv, { profile: p, siteUrl }));
 const caseIds = profile.caseStudies.map((c) => c.id);
 
 /** A copy of the profile with every string passed through `fn`. */
@@ -19,7 +32,7 @@ const mapText = (fn: (key: string, text: string) => string): Profile =>
 
 test('every case study id and in-page link points to something that exists', () => {
   const sectionIds = [
-    ...[...source('apps/site/index.html').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
+    ...[...source('apps/site/src/components/Hero.astro').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
     ...SECTIONS.map((s) => s.id),
   ];
   const targets = [...sectionIds, ...caseIds.map((id) => `case-${id}`)].map((id) => `#${id}`);
@@ -117,7 +130,7 @@ test('every profile search in the game still finds its text', () => {
 });
 
 test('no page has a hard-coded availability date', () => {
-  for (const page of ['apps/site/index.html', 'apps/site/cv/index.html', 'apps/game/index.html']) {
+  for (const page of ['apps/site/src/layouts/Layout.astro', 'apps/site/src/components/Head.astro', 'apps/site/src/pages/cv.astro', 'apps/game/index.html']) {
     assert.doesNotMatch(
       source(page),
       /\bavailab|\b20\d\d-\d\d-\d\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* 20\d\d/i,

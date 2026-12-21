@@ -5,6 +5,13 @@ import type { Plugin } from 'vite';
 export const SITE_URL = process.env.SITE_URL?.trim() ? process.env.SITE_URL.trim().replace(/\/?$/, '/') : undefined;
 
 /**
+ * The path the site is served from, such as '/' or '/my-repo/' for a GitHub
+ * Pages project site. The site's pages link their assets from here, and the
+ * Playwright server serves dist/ here too.
+ */
+export const BASE_PATH = SITE_URL ? new URL(SITE_URL).pathname : '/';
+
+/**
  * Fills %SITE_URL% in each page, for the link-preview image. Chat apps and
  * LinkedIn need an absolute URL there, so deploys should set SITE_URL, for
  * example SITE_URL=https://wesley.dev/ npm run build. Without it the path stays

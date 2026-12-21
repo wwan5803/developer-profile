@@ -1,6 +1,6 @@
 # Wesley Wang: interactive CV
 
-An interactive CV for Wesley Wang, Senior / Lead Software Engineer. It is a static site built with Vite, vanilla TypeScript and Three.js, with no framework and one runtime dependency (`three`).
+An interactive CV for Wesley Wang, Senior / Lead Software Engineer. It is a static site: the CV pages are built with Astro, React islands and Tailwind CSS, and the game with Vite, vanilla TypeScript and Three.js.
 
 ## Concept: "Live Grid"
 
@@ -54,8 +54,8 @@ All content lives in one typed file: [`packages/shared/src/profile.ts`](packages
 - **Placeholders.** An experience entry, metric or case study marked `placeholder: true` is shown with a visible tag, such as "Dates TBC", "TBC" or "Draft — details TBC". When the details are confirmed, update the entry and delete the flag, and the tag disappears.
 - **Animated numbers.** Metric values such as `40%`, `6` or `99%+` count up when they scroll into view, and always end on the exact text in `profile.ts`.
 - **Availability.** `identity.availableFrom` holds the first available day as `YYYY-MM-DD`. `packages/shared/src/availability.ts` turns it into "Available from 2 January 2027" before that day in Melbourne and "Available now" from that day on, and every page uses it. The static meta descriptions and `apps/site/public/og.png` leave the date out, so they can't go stale. `/cv/` is written at build time, and its script refreshes the wording in the browser.
-- **Plain CV and PDF.** `/cv/` is a single-column, two-page A4 CV. A small plugin in `apps/site/vite.config.ts` writes it into the page from `profile.ts`, using the template in `apps/site/src/cv/render.ts`, in both `npm run dev` and `npm run build`. The built HTML holds the full text under standard headings, so applicant tracking systems can parse it without running JavaScript. Its "Download PDF" button prints it, and `/cv/?print` opens the print dialog straight away; the hero and the contact section link there. The interactive page keeps its own print stylesheet for anyone who presses Ctrl+P.
-- **Link previews.** `public/og.png` is the 1200×630 card that LinkedIn, Slack and email clients show for a shared link, and `index.html` carries schema.org `Person` data for search. Preview crawlers need an absolute image URL, so build with `SITE_URL=https://your-domain/ npm run build`. Without it the pages keep a relative path, which most crawlers ignore. `SITE_URL` is also the site address printed on `/cv/`; without it, those links are relative and say "Interactive CV" instead. The card's text is baked into the image, so regenerate it when the hero receipts change.
+- **Plain CV and PDF.** `/cv/` is a single-column, two-page A4 CV. `apps/site/src/components/Cv.tsx` renders it from `profile.ts` to static HTML at build time. The built HTML holds the full text under standard headings, so applicant tracking systems can parse it without running JavaScript. Its "Download PDF" button prints it, and `/cv/?print` opens the print dialog straight away; the hero and the contact section link there. The interactive page keeps its own print stylesheet for anyone who presses Ctrl+P.
+- **Link previews.** `public/og.png` is the 1200×630 card that LinkedIn, Slack and email clients show for a shared link, and `/` carries schema.org `Person` data for search. Preview crawlers need an absolute image URL, so build with `SITE_URL=https://your-domain/ npm run build`. Without it the pages keep a relative path, which most crawlers ignore. `SITE_URL` is also the site address printed on `/cv/`; without it, those links are relative and say "Interactive CV" instead. The card's text is baked into the image, so regenerate it when the hero receipts change.
 - **Text safety.** Section modules escape every profile string, so plain text is all you need. Do not write HTML in `profile.ts`.
 
 ## Deploy
@@ -72,9 +72,9 @@ To move to a custom domain:
 
 [`ARCHITECTURE.md`](ARCHITECTURE.md) covers the layout, design tokens, file ownership, module contracts and budgets. In short, inside `apps/site/`:
 
-- `index.html` is the shell. The build writes one `<section data-section="…">` per CV section into it, from the list in `src/data/sections.ts`.
-- `src/main.ts` mounts the hero copy and the HUD, then every section module (`src/sections/*`). If one section fails to load, it shows a message with a reload link and a link to the plain CV, and the rest of the page carries on. Each section module exports `mount(root, profile)` and imports its own stylesheet from `src/styles/sections/`.
-- `src/motion/*` drives behaviour through data attributes: `data-reveal`, `data-counter`, `data-scramble`, `data-magnetic`, `data-tilt`, smooth anchors, the scroll-progress bar and the custom cursor.
+- `src/pages/index.astro` renders the page: the layout, header and hero, and one `<section data-section="…">` per CV section from the list in `src/data/sections.ts`.
+- `src/scripts/main.ts` mounts every section module still rendered in the browser (`src/sections/*`), then the motion layer and the hero. If one section fails to load, it shows a message with a reload link and a link to the plain CV, and the rest of the page carries on. Each section module exports `mount(root, profile)` and imports its own stylesheet from `src/styles/sections/`.
+- `src/motion/*` drives behaviour through data attributes: `data-reveal`, `data-counter`, `data-scramble`, `data-magnetic`, `data-tilt`, smooth anchors and the custom cursor. Reveals and the scroll-progress bar are CSS scroll-driven animations.
 - `src/scene/*` is the WebGL hero. It is loaded with a dynamic `import()` after the content renders. If WebGL is unavailable, the hero falls back to a static CSS gradient.
 - `@profile/shared` provides the quality tiers and one shared `requestAnimationFrame` loop, and `src/perf/visibility.ts` one shared `IntersectionObserver`.
 - `@profile/shared/tokens.css`, `src/styles/base.css` and `src/styles/sections.css` hold the design system and the shared primitives.
@@ -82,7 +82,7 @@ To move to a custom domain:
 ## Performance and accessibility
 
 - **One frame loop.** Every animation registers with `packages/shared/src/loop.ts`, which stops calling `requestAnimationFrame` when nothing is animating or when the tab is hidden. A callback that throws is logged and removed, and the others keep running. The hero renders only while it is on screen. The timeline runs only while you scroll. The skills graph settles and sleeps a few seconds after it comes into view. Parked anywhere below the hero, the page makes no animation-frame callbacks.
-- **Small first load.** About 49 KB of gzipped JS loads before Three.js, against a 60 KB budget. Three.js and the scene (about 136 KB gzip) load lazily, after first paint.
+- **Small first load.** About 18 KB of gzipped JS runs eagerly, against a 60 KB budget; while sections still render in the browser, their modules load right after it. React (about 69 KB gzip) loads when the header nav hydrates, at idle. Three.js and the scene (about 136 KB gzip) load lazily, after first paint.
 - **Quality tiers.** `getQuality()` picks `high`, `medium` or `low` from device memory, CPU cores, screen size, pointer type and Save-Data. The tier sets the hero's node count, its pixel-ratio cap (2, 1.5 or 1) and its antialiasing and glow pass. To force a tier, add `?q=high`, `?q=medium` or `?q=low` to the URL.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, all content is visible immediately and nothing loops. Counters and the name scramble show their final text, and the hero renders a single static frame on demand.
 - **No JavaScript.** `/cv/` shows the full CV, without the "Download PDF" button, which needs a script. `/` shows Wesley's name, title, city, email and LinkedIn in a `<noscript>` message.
@@ -102,9 +102,9 @@ To move to a custom domain:
 
 ## Deploy
 
-`npm run build` writes a fully static site to `dist/`: the site first, then the game into `dist/game/`. Both Vite configs use `base: './'`, so the build works from a domain root or from any sub-path without changes.
+`npm run build` writes a fully static site to `dist/`: the site first, then the game into `dist/game/`. The site's pages link their assets from the path in `SITE_URL` (`/` without it), and the game's are relative.
 
-- **GitHub Pages.** Publish `dist/`, for example with the `actions/upload-pages-artifact` and `actions/deploy-pages` actions after `npm ci && npm run build`. A project page such as `https://<user>.github.io/<repo>/` works as is, because asset paths are relative.
+- **GitHub Pages.** Publish `dist/`, for example with the `actions/upload-pages-artifact` and `actions/deploy-pages` actions after `npm ci && npm run build`. For a project page such as `https://<user>.github.io/<repo>/`, build with that `SITE_URL`, as the workflow does.
 - **Netlify.** Set the build command to `npm run build` and the publish directory to `dist`.
 - **Vercel.** Choose the Vite framework preset. It uses `npm run build` and the `dist` output directory.
 

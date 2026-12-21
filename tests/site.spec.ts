@@ -1,4 +1,5 @@
 // Browser checks on the built site, served by `vite preview` (see playwright.config.ts).
+// Pages open relative to the base URL ('./cv/'), so the site can live under a sub-path.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 import { profile } from '@profile/shared/profile';
@@ -42,7 +43,7 @@ const PAGES = ['/', '/cv/', '/game/'];
 
 /** Opens a page in its lightest graphics tier, unless told otherwise, and waits until its scripts have set it up. */
 async function open(page: Page, path: string, query = '?q=low') {
-  await page.goto(path.replace(/(?=#|$)/, query));
+  await page.goto(`.${path}`.replace(/(?=#|$)/, query));
   if (!path.startsWith('/cv/')) await expect(page.locator('html')).toHaveClass(/is-ready/);
 }
 
@@ -93,7 +94,7 @@ test('each timeline station is named by its visible text', async ({ page }) => {
 });
 
 test('a section that fails to load shows a message, and the rest still work', async ({ page, problems }) => {
-  await page.route('**/assets/timeline-*.js', (route) => route.abort());
+  await page.route('**/_astro/timeline.*.js', (route) => route.abort());
   await open(page, '/');
   await expect(page.locator('#career')).toContainText('This section failed to load');
   await expect(page.locator('#career').getByRole('link', { name: 'plain CV' })).toBeVisible();
@@ -121,7 +122,7 @@ for (const width of [320, 768, 1280]) {
     await open(page, '/');
     expect(await sidewaysOverflow(page)).toBe(0);
 
-    const items = page.locator('.hud__mark, .hud__nav a, .hud__play, .hud__status').filter({ visible: true });
+    const items = page.locator('[data-hud-item], [data-nav]').filter({ visible: true });
     const status = width < 480 ? 0 : 1; // Phones leave the availability light out.
     await expect(items).toHaveCount(SECTIONS.length + 2 + status);
     const cutOff = await items.evaluateAll((els) =>
@@ -130,7 +131,7 @@ for (const width of [320, 768, 1280]) {
           // The text must fit its own item, and the item must fit the bar or the list that clips it.
           const range = document.createRange();
           range.selectNodeContents(el);
-          const [text, item, box] = [range, el, el.closest('ol, .hud')!].map((x) => x.getBoundingClientRect());
+          const [text, item, box] = [range, el, el.closest('ol, [data-hud]')!].map((x) => x.getBoundingClientRect());
           return text.left < item.left - 1 || text.right > item.right + 1 || item.left < box.left - 1 || item.right > box.right + 1;
         })
         .map((el) => el.outerHTML),
@@ -147,23 +148,23 @@ test('/cv/ prints on two A4 pages', async ({ page }) => {
 
   // Which heading lands at a page's foot changes with the text, so check the rules that keep it with what follows.
   await page.emulateMedia({ media: 'print' });
-  for (const heading of await page.locator('.cv h2, .cv-role__head').all()) await expect(heading).toHaveCSS('break-after', 'avoid');
-  for (const point of await page.locator('.cv-role li').all()) await expect(point).toHaveCSS('break-inside', 'avoid');
+  for (const heading of await page.locator('[data-cv] h2, [data-cv-role-head]').all()) await expect(heading).toHaveCSS('break-after', 'avoid');
+  for (const point of await page.locator('[data-cv-role] li').all()) await expect(point).toHaveCSS('break-inside', 'avoid');
 });
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('/cv/ shows every role', async ({ page }) => {
-    await page.goto('/cv/');
+    await page.goto('./cv/');
     for (const role of profile.roles) {
       await expect(page.getByRole('heading', { name: `${role.title} · ${role.company}`, exact: true })).toBeVisible();
     }
   });
 
   test('/ shows a message with contact details', async ({ page }) => {
-    await page.goto('/');
-    const message = page.locator('.noscript'); // Playwright's text and role locators skip <noscript>.
+    await page.goto('./');
+    const message = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
     await expect(message).toBeVisible();
     expect(await message.innerText()).toContain('This page needs JavaScript');
     await expect(message.locator(`a[href="mailto:${profile.identity.email}"]`)).toBeVisible();

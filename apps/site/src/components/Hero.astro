@@ -1,0 +1,98 @@
+---
+// The hero: name, pitch, proof receipts and CTAs over the WebGL grid, which
+// scripts/hero.ts starts once the page is idle. Plain CSS in styles/hero.css.
+import { profile } from '@profile/shared/profile';
+import { Available } from './Available';
+
+const id = profile.identity;
+const text = 'pointer-events-auto'; // the copy lets clicks fall through to the canvas, except on text and controls
+---
+
+<section class="section section--hero relative grid items-end min-h-svh overflow-hidden isolate" id="top" data-section="hero" aria-label="Introduction">
+  <canvas class="hero__canvas absolute inset-0 z-(--z-base) size-full touch-pan-y print:hidden" data-hero-canvas aria-hidden="true"></canvas>
+
+  <div class="relative z-(--z-content) w-full max-w-content mx-auto grid gap-m justify-items-start pointer-events-none">
+    {/* The kicker carries the logistics a recruiter checks first. The header repeats the availability when it has room. */}
+    <p
+      class:list={[
+        text,
+        'inline-flex items-center gap-[0.9em] font-mono text-step--2 font-medium tracking-[0.18em] uppercase text-ink-dim',
+        'before:flex-none before:w-7 before:h-px before:bg-volt before:shadow-[0_0_8px_rgb(var(--volt-rgb)/0.6)]',
+      ]}
+    >
+      <span class="inline-block text-volt animate-[hero-live_2.4s_ease-in-out_infinite] motion-reduce:animate-none" aria-hidden="true">●</span>
+      <span class="leading-body">{id.location} · <strong class="text-volt font-medium"><Available from={id.availableFrom} month="short" /></strong></span>
+    </p>
+    <h1
+      class:list={[
+        text,
+        'font-display text-[clamp(3.5rem,min(11vw,15svh),10rem)] font-medium leading-tight tracking-display text-ink -ml-[0.05em] max-w-full wrap-anywhere text-balance print:text-[32pt]',
+      ]}
+      data-scramble
+    >
+      {id.name}
+    </h1>
+    {id.title && <p class:list={[text, 'font-display text-step-2 font-normal leading-snug tracking-[-0.015em] text-ink']}>{id.title}</p>}
+    {id.now && <p class:list={[text, 'max-w-[60ch] text-step-0 leading-[1.5] text-ink']}>{id.now}</p>}
+    {id.tagline && <p class:list={[text, 'max-w-[30ch] font-display text-step-3 font-normal leading-[1.1] tracking-title text-ink']}>{id.tagline}</p>}
+    {/* Narrow: the summary moves under the CTAs, so they stay on the first screen. Short
+       laptop screens: hidden, as the receipts carry the story. It stays in the DOM for search. */}
+    {
+      id.summary && (
+        <p class:list={[text, 'max-w-[60ch] text-step-0 leading-body text-ink-dim max-sm:order-1 [@media(min-width:760px)_and_(max-height:880px)]:hidden print:block!']}>
+          {id.summary}
+        </p>
+      )
+    }
+    {
+      !!id.proof?.length && (
+        <ul class="grid grid-cols-3 narrow:grid-cols-1 gap-xs w-[min(100%,52rem)]" aria-label="Highlights">
+          {id.proof.map((r) => {
+            const Item = r.href ? 'a' : 'span';
+            return (
+              <li>
+                <Item
+                  class:list={[
+                    'grid content-start gap-[0.3rem] h-full px-4 py-[0.85rem] border border-line-strong rounded-[0.6rem] bg-bg/72 backdrop-blur-[6px] text-inherit no-underline transition-[border-color,background-color] duration-200 ease-[ease]',
+                    'narrow:grid-cols-[4.5rem_1fr] narrow:items-baseline narrow:px-[0.8rem] narrow:py-[0.6rem]',
+                    'print:bg-transparent print:backdrop-blur-none print:border-[#999]',
+                    r.href && 'hover:border-volt-dim hover:bg-bg/90 focus-visible:border-volt-dim focus-visible:bg-bg/90',
+                  ]}
+                  href={r.href}
+                >
+                  <span class="font-display text-step-2 font-medium leading-none text-volt print:text-black">{r.value}</span>
+                  <span class:list={['text-step--1 leading-[1.4] text-ink-dim', r.href && "after:content-['_→'] after:text-flow print:after:content-none"]}>
+                    {r.cta ? `${r.label}. ${r.cta}` : r.label}
+                  </span>
+                </Item>
+              </li>
+            );
+          })}
+        </ul>
+      )
+    }
+    <div class="flex flex-wrap gap-3 mt-2xs print:hidden">
+      <a class="btn btn--primary hero__build" href="#build" data-magnetic
+        >See how I build<span class="px-[0.5em] py-[0.15em] text-[0.78em] tracking-[0.04em] normal-case border border-[rgb(10_18_0/0.35)] rounded-pill tiny:hidden"
+          >1-min walkthrough</span
+        ></a
+      >
+      <a class="btn btn--ghost" href="./cv/" data-magnetic>Plain CV (PDF)</a>
+      <a class="btn btn--ghost" href="./game/" data-magnetic><span class="text-volt mr-[0.35em]" aria-hidden="true">▶</span> Play my career · 90s</a>
+    </div>
+    <p
+      class="hero__hint hidden pointer-fine:motion-safe:block font-mono text-step--1 tracking-[0.08em] text-ink-dim opacity-70 before:content-['↖_'] before:text-volt print:hidden"
+      aria-hidden="true"
+    >
+      Click the grid to send a pulse
+    </p>
+  </div>
+
+  <a
+    class="hero__scroll absolute z-(--z-content) left-1/2 bottom-m grid justify-items-center gap-2xs -translate-x-1/2 font-mono text-step--2 tracking-[0.2em] uppercase text-ink-dim no-underline tiny:hidden [@media(max-height:560px)]:hidden print:hidden"
+    href="#impact"
+  >
+    <span>Scroll</span>
+    <span class="sr-only">to the impact section</span>
+  </a>
+</section>

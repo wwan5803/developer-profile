@@ -1,5 +1,5 @@
-// The page's sections, in order. index.html, the header nav, the section
-// eyebrows (01–07) and the lazy loaders in main.ts all come from this list.
+// The page's sections, in order. pages/index.astro, the header nav and the
+// section eyebrows (01–07) all come from this list.
 export const SECTIONS = [
   { id: 'impact', key: 'metrics', nav: 'Impact', eyebrow: 'Impact' },
   { id: 'career', key: 'timeline', nav: 'Career', eyebrow: 'Career' },
@@ -12,9 +12,3 @@ export const SECTIONS = [
 
 export type SectionKey = (typeof SECTIONS)[number]['key'];
 
-/** The empty section elements that main.ts mounts into, written into index.html at build time. */
-export const sectionsHtml = (): string =>
-  SECTIONS.map(
-    ({ id, key }) =>
-      `<section class="section${key === 'contact' ? ' section--contact' : ''}" id="${id}" data-section="${key}" aria-labelledby="${id}-title"></section>`,
-  ).join('\n      ');

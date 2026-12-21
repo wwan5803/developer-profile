@@ -1,3 +1,7 @@
+// CSS draws the reveal itself (scroll-driven animations in styles/site.css).
+// This module marks each [data-reveal] element .is-in the first time it comes
+// into view, which section styles, counters and the scramble effect hook into.
+
 type Cb = (el: Element) => void;
 const cbs = new WeakMap<Element, Cb[]>();
 let io: IntersectionObserver | null = null;
@@ -25,9 +29,6 @@ const listeners: Cb[] = [];
 export const onReveal = (cb: Cb) => listeners.push(cb);
 
 function reveal(el: HTMLElement) {
-  if (el.dataset.reveal === 'stagger') {
-    Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(i)));
-  }
   el.classList.add('is-in');
   listeners.forEach((cb) => cb(el));
 }
@@ -36,18 +37,11 @@ export function initReveal(reduced: boolean) {
   const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
   if (reduced) { els.forEach(reveal); return; }
   document.documentElement.classList.add('motion');
-
-  // Batch all reads first; elements already on screen reveal now, in document order.
-  const vh = innerHeight * 0.9;
-  const visible = els.map((el) => {
-    const r = el.getBoundingClientRect();
-    return r.top < vh && r.bottom > 0 && r.width > 0;
-  });
-  let n = 0;
-  els.forEach((el, i) => {
-    if (visible[i]) {
-      el.style.setProperty('--d', `${n++ * 80}ms`);
-      reveal(el);
-    } else onceVisible(el, () => reveal(el));
-  });
+  for (const el of els) {
+    // Stagger children start their reveal one after another (--i in site.css).
+    if (el.dataset.reveal === 'stagger') {
+      Array.from(el.children).forEach((c, i) => (c as HTMLElement).style.setProperty('--i', String(i)));
+    }
+    onceVisible(el, () => reveal(el));
+  }
 }
