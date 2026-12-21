@@ -5,11 +5,17 @@ import Contact from '../components/contact/Contact.astro';
 import Hero from '../components/Hero.astro';
 import Metrics from '../components/metrics/Metrics.astro';
 import Philosophy from '../components/philosophy/Philosophy.astro';
+import Timeline from '../components/timeline/Timeline.astro';
 import { SECTIONS } from '../data/sections';
 import Layout from '../layouts/Layout.astro';
 
 // Sections that render at build time; the rest are shells the legacy modules fill.
-const built: Record<string, typeof Metrics | undefined> = { metrics: Metrics, philosophy: Philosophy, contact: Contact };
+const built: Record<string, typeof Metrics | undefined> = {
+  metrics: Metrics,
+  timeline: Timeline,
+  philosophy: Philosophy,
+  contact: Contact,
+};
 ---
 
 <Layout>
