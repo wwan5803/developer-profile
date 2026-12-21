@@ -2,13 +2,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { renderCv } from '../src/cv/render.ts';
-import { profile } from '../src/data/profile.ts';
-import { SECTIONS } from '../src/data/sections.ts';
-import type { Profile } from '../src/data/types.ts';
-import { AMBER, CONDUCTOR, CRASH_FREE_METRIC, HIGHLIGHTS } from '../src/game/stages/_lookups.ts';
-import { availability } from '../src/ui/availability.ts';
-import { esc } from '../src/ui/dom.ts';
+import { availability } from '@profile/shared/availability';
+import { esc } from '@profile/shared/dom';
+import { profile } from '@profile/shared/profile';
+import type { Profile } from '@profile/shared/types';
+import { AMBER, CONDUCTOR, CRASH_FREE_METRIC, HIGHLIGHTS } from '../apps/game/src/stages/_lookups.ts';
+import { renderCv } from '../apps/site/src/cv/render.ts';
+import { SECTIONS } from '../apps/site/src/data/sections.ts';
 
 const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8');
 const caseIds = profile.caseStudies.map((c) => c.id);
@@ -19,7 +19,7 @@ const mapText = (fn: (key: string, text: string) => string): Profile =>
 
 test('every case study id and in-page link points to something that exists', () => {
   const sectionIds = [
-    ...[...source('index.html').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
+    ...[...source('apps/site/index.html').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
     ...SECTIONS.map((s) => s.id),
   ];
   const targets = [...sectionIds, ...caseIds.map((id) => `case-${id}`)].map((id) => `#${id}`);
@@ -117,7 +117,7 @@ test('every profile search in the game still finds its text', () => {
 });
 
 test('no page has a hard-coded availability date', () => {
-  for (const page of ['index.html', 'cv/index.html', 'game/index.html']) {
+  for (const page of ['apps/site/index.html', 'apps/site/cv/index.html', 'apps/game/index.html']) {
     assert.doesNotMatch(
       source(page),
       /\bavailab|\b20\d\d-\d\d-\d\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* 20\d\d/i,

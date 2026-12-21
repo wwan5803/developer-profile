@@ -22,7 +22,7 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   webServer: {
-    command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `npx vite preview --outDir dist --host 127.0.0.1 --port ${PORT} --strictPort`,
     url,
     reuseExistingServer: false,
   },

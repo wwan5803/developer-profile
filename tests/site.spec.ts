@@ -1,8 +1,8 @@
 // Browser checks on the built site, served by `vite preview` (see playwright.config.ts).
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
-import { profile } from '../src/data/profile.ts';
-import { SECTIONS as ALL_SECTIONS } from '../src/data/sections.ts';
+import { profile } from '@profile/shared/profile';
+import { SECTIONS as ALL_SECTIONS } from '../apps/site/src/data/sections.ts';
 
 // Stands in for Google Fonts, so no test needs the network. Arial and Liberation
 // Sans share their widths, and at 107% they set the CV's text as wide as Inter

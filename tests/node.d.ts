@@ -1,4 +1,4 @@
-// The few parts of Node that the tests, the size script and vite.config.ts use.
+// The few parts of Node that the tests, the size script and the Vite configs use.
 // Only tsconfig.node.json includes this file, so src/ still can't use Node.
 
 declare const process: { env: Record<string, string | undefined>; exitCode?: number };

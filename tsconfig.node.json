@@ -1,4 +1,4 @@
 {
-  "extends": "./tsconfig.json",
-  "include": ["vite.config.ts", "playwright.config.ts", "tests", "scripts"]
+  "extends": "./tsconfig.base.json",
+  "include": ["apps/*/vite.config.ts", "packages/shared/vite.ts", "playwright.config.ts", "tests", "scripts"]
 }

@@ -1,5 +1,5 @@
 // Fails when the JavaScript that / loads goes over its budget. Run it after a build.
-// vite.config.ts writes the chunk graph, so no hashed file name is written here.
+// apps/site/vite.config.ts writes the chunk graph, so no hashed file name is written here.
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 

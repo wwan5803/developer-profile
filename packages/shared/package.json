@@ -1,0 +1,15 @@
+{
+  "name": "@profile/shared",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Content, helpers, design tokens and Vite plugins that the site and the game both use. Consumed as TypeScript source, with no build step.",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "exports": {
+    "./tokens.css": "./src/tokens.css",
+    "./vite": "./vite.ts",
+    "./*": "./src/*.ts"
+  }
+}
