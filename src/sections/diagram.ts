@@ -18,7 +18,7 @@ const PACKET = 10;
 const SPEED = 120;
 const TRACE_STEP_MS = 1100;
 
-export const KIND_LABEL: Record<Kind, string> = {
+const KIND_LABEL: Record<Kind, string> = {
   client: 'Client / device',
   service: 'Service',
   agent: 'Agent / worker',
@@ -29,30 +29,23 @@ export const KIND_LABEL: Record<Kind, string> = {
 
 const NORMAL: Record<Side, [number, number]> = { l: [-1, 0], r: [1, 0], t: [0, -1], b: [0, 1] };
 
+/** A node's outline: centre, size and edges (left, right, top, bottom). */
 interface Box {
   n: DiagramNode;
-  cx: number;
-  cy: number;
-  w: number;
-  h: number;
+  cx: number; cy: number; w: number; h: number;
+  l: number; r: number; t: number; b: number;
   /** Sub-label lines after wrapping, and the width text may occupy. */
   sub: string[];
   inner: number;
-  l: number;
-  r: number;
-  t: number;
-  b: number;
 }
 
+/** An edge from box `a` to box `b`: the sides it leaves and enters by, and its port offsets along them. */
 interface Route {
   e: DiagramEdge;
   i: number;
-  a: Box;
-  b: Box;
-  sa: Side;
-  sb: Side;
-  offA: number;
-  offB: number;
+  a: Box; b: Box;
+  sa: Side; sb: Side;
+  offA: number; offB: number;
 }
 
 let uid = 0;
@@ -91,7 +84,7 @@ function box(n: DiagramNode): Box {
 }
 
 /** Outline markup for a node kind, fitted to the given rectangle. */
-export function shape(kind: Kind, l: number, t: number, w: number, h: number, mini = false): string {
+function shape(kind: Kind, l: number, t: number, w: number, h: number, mini = false): string {
   const r = l + w;
   const b = t + h;
   const cx = l + w / 2;
@@ -203,11 +196,8 @@ export function miniDiagram(d: Diagram): string {
   return `<svg class="cases__mini" viewBox="${x0} ${y0} ${w} ${h}" aria-hidden="true" focusable="false">${lines}${dots}</svg>`;
 }
 
-/**
- * Renders an interactive architecture diagram into `container`.
- * Returns a cleanup function that stops timers and observers.
- */
-export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
+/** Renders an interactive architecture diagram into `container`. */
+export function renderDiagram(container: HTMLElement, d: Diagram): void {
   const id = `dg${++uid}`;
   const boxes = new Map(d.nodes.map((n) => [n.id, box(n)]));
   const edges = d.edges.filter((e) => boxes.has(e.from) && boxes.has(e.to));
@@ -246,7 +236,6 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
     minX = Math.min(minX, b.l); minY = Math.min(minY, b.t);
     maxX = Math.max(maxX, b.r); maxY = Math.max(maxY, b.b);
   }
-  if (!isFinite(minX)) { minX = 0; minY = 0; maxX = CW * 12; maxY = CH * 8; }
   const PAD = 44;
   const vx = Math.floor(minX - PAD), vy = Math.floor(minY - PAD);
   const vw = Math.ceil(maxX - minX + PAD * 2), vh = Math.ceil(maxY - minY + PAD * 2);
@@ -398,14 +387,18 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
     return `${boxes.get(e.from)!.n.label} to ${boxes.get(e.to)!.n.label}${e.label ? `: ${e.label}` : ''}`;
   };
 
+  const setTracing = (on: boolean) => {
+    tracing = on;
+    traceBtn?.setAttribute('aria-pressed', String(on));
+    const lbl = traceBtn?.querySelector('[data-trace-label]');
+    if (lbl) lbl.textContent = on ? 'Stop trace' : 'Trace the flow';
+    clear();
+  };
+
   const stopTrace = (announce = true) => {
     clearTimeout(timer);
     if (!tracing) return;
-    tracing = false;
-    traceBtn?.setAttribute('aria-pressed', 'false');
-    const lbl = traceBtn?.querySelector('[data-trace-label]');
-    if (lbl) lbl.textContent = 'Trace the flow';
-    clear();
+    setTracing(false);
     light(pinned);
     if (announce) status.textContent = 'Trace stopped.';
   };
@@ -416,8 +409,7 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
       timer = window.setTimeout(() => stopTrace(false), TRACE_STEP_MS * 1.6);
       return;
     }
-    edgeEls.forEach((el) => el.classList.remove('is-current'));
-    nodeEls.forEach((el) => el.classList.remove('is-current'));
+    for (const el of [...nodeEls, ...edgeEls]) el.classList.remove('is-current');
     const el = edgeEls[order[k]];
     el.classList.add('is-lit', 'is-current');
     byNode.get(el.dataset.from!)?.classList.add('is-lit');
@@ -427,11 +419,8 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
   };
 
   traceBtn?.addEventListener('click', () => {
-    if (tracing) { stopTrace(); return; }
-    clear();
-    tracing = true;
-    traceBtn.setAttribute('aria-pressed', 'true');
-    traceBtn.querySelector('[data-trace-label]')!.textContent = 'Stop trace';
+    if (tracing) return stopTrace();
+    setTracing(true);
     fig.classList.add('is-focusing', 'is-tracing');
     step(0);
   });
@@ -439,27 +428,23 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
   const measure = () => {
     const scrollable = scroller.scrollWidth > scroller.clientWidth + 2;
     fig.classList.toggle('is-scrollable', scrollable);
-    if (scrollable) {
-      scroller.setAttribute('tabindex', '0');
-      scroller.setAttribute('role', 'region');
-      scroller.setAttribute('aria-label', 'Architecture diagram, scrolls horizontally');
-    } else {
-      scroller.removeAttribute('tabindex');
-      scroller.removeAttribute('role');
-      scroller.removeAttribute('aria-label');
+    // A scrollable diagram must be reachable by keyboard, so it becomes a named region.
+    const attrs = { tabindex: '0', role: 'region', 'aria-label': 'Architecture diagram, scrolls horizontally' };
+    for (const [k, v] of Object.entries(attrs)) {
+      if (scrollable) scroller.setAttribute(k, v);
+      else scroller.removeAttribute(k);
     }
   };
   let resizeRaf = 0;
-  const onResize = () => {
+  addEventListener('resize', () => {
     cancelAnimationFrame(resizeRaf);
     resizeRaf = requestAnimationFrame(measure);
-  };
-  addEventListener('resize', onResize, { passive: true });
+  }, { passive: true });
 
   // Packets run only while the diagram is on screen. The motion layer adds
   // .is-in on first reveal; adding it here too covers a diagram that first
   // appears inside the dialog, after the motion layer has initialised.
-  const unwatch = whenVisible(
+  whenVisible(
     fig,
     () => {
       fig.classList.add('is-in', 'is-playing');
@@ -470,11 +455,4 @@ export function renderDiagram(container: HTMLElement, d: Diagram): () => void {
       stopTrace(false);
     },
   );
-
-  return () => {
-    unwatch();
-    clearTimeout(timer);
-    cancelAnimationFrame(resizeRaf);
-    removeEventListener('resize', onResize);
-  };
 }

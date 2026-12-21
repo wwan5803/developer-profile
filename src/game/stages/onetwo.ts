@@ -10,40 +10,43 @@
 import {
   AdditiveBlending,
   BoxGeometry,
-  Group,
-  InstancedBufferAttribute,
   LineSegments,
   Mesh,
   NormalBlending,
   PlaneGeometry,
   Points,
-  ShaderMaterial,
-  type BufferGeometry,
+  RepeatWrapping,
   type CanvasTexture,
-  type Material,
-  type Vector3,
+  type InstancedBufferAttribute,
+  type ShaderMaterialParameters,
 } from 'three';
 import type { Stage, StageContext } from '../contract';
-import meta from './onetwo.meta';
 import { profile } from '../../data/profile';
+import { STAGE_META } from './meta';
+import { CONDUCTOR } from './_lookups';
 import {
-  GLSL_OUT,
-  GLSL_UTIL,
+  Bin,
+  Facts,
+  GLSL_FOG,
+  GLSL_HASH,
+  GLSL_OUT_CLAMPED as GLSL_OUT,
+  baseUniforms,
+  calmMode,
+  canvasTexture,
   clamp01,
-  col,
   count,
-  finishTexture,
   geometry,
   instanced,
   pixelScale,
   rng,
   smooth,
-  type U,
-} from './_shared-c/kit';
-import { CONDUCTOR } from './_lookups';
-import { Pilot } from './_pilot';
-import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './_shared/interactive';
+  GLSL_SKY_VERT,
+  GLSL_UV_VERT,
+} from './kit/core';
+import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './kit/markers';
+import { Pilot } from './kit/pilot';
 
+const meta = STAGE_META.onetwo;
 const FLOOR_Y = -4.6;
 /** Columns live in a z loop that wraps behind the camera. */
 const LOOP = 132;
@@ -69,8 +72,6 @@ const caseStudy = profile.caseStudies.find((c) => c.id === CONDUCTOR.id);
 const COMMON = /* glsl */ `
 uniform float uTime;
 uniform float uTravel;
-uniform vec2 uFog;
-uniform vec3 uFogColor;
 uniform vec3 uVolt;
 uniform vec3 uFlow;
 uniform vec3 uHeat;
@@ -81,7 +82,8 @@ uniform float uReduced;
 uniform float uWave;
 /** 1 in comfort mode: calm glyph rain, no execution flashes, no white surges. */
 uniform float uCalm;
-${GLSL_UTIL}
+${GLSL_FOG}
+${GLSL_HASH}
 ${GLSL_DECOR}
 `;
 
@@ -171,7 +173,7 @@ void main() {
     float seam = abs(fract(vFace.y / 4.0) - 0.5) * 4.0;
     c += uFlow * 0.05 * exp(-seam * 30.0);
   }
-  c = mix(c, uFogColor, fogAmt(vDepth, uFog));
+  c = mix(c, uFogColor, fogF(vDepth));
   gl_FragColor = vec4(c, 1.0);
   ${GLSL_OUT}
 }
@@ -226,17 +228,9 @@ void main() {
   if (uWave > 0.0) c += uFlow * mix(0.3, 0.1, uCalm) * exp(-abs(vDepth - uWave) * 0.4);
   // Light pools under the code walls.
   c += uFlow * 0.07 * exp(-(ax - 6.4) * (ax - 6.4) * 0.4);
-  c = mix(c, uFogColor, fogAmt(vDepth, uFog));
+  c = mix(c, uFogColor, fogF(vDepth));
   gl_FragColor = vec4(c * uFade + uFogColor * (1.0 - uFade), 1.0);
   ${GLSL_OUT}
-}
-`;
-
-const skyVert = /* glsl */ `
-varying vec2 vP;
-void main() {
-  vP = position.xy;
-  gl_Position = vec4(position.xy, 0.99999, 1.0);
 }
 `;
 
@@ -304,14 +298,6 @@ void main() {
   vec3 c = tint * rim * (0.6 + vLit) + uFlow * fill * vLit * 0.35 + mix(uFlow, uInk, 0.5) * vPacket * (fill + rim) * 0.8;
   gl_FragColor = vec4(c * uFade, 1.0);
   ${GLSL_OUT}
-}
-`;
-
-const glowVert = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -393,7 +379,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vUv = uv;
   vType = aSeed.x;
-  vAlpha = (1.0 - fogAmt(-mv.z, uFog)) * (1.0 - smoothstep(4.0, 10.0, z)) * uFade;
+  vAlpha = (1.0 - fogF(-mv.z)) * (1.0 - smoothstep(4.0, 10.0, z)) * uFade;
 }
 `;
 
@@ -426,7 +412,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vUv = uv;
   vS = aS;
-  vFog = 1.0 - fogAmt(-mv.z, uFog);
+  vFog = 1.0 - fogF(-mv.z);
 }
 `;
 
@@ -465,7 +451,7 @@ void main() {
   vUv = uv;
   vG = aG;
   vZ = aZ;
-  vFade = (1.0 - fogAmt(-mv.z, uFog)) * (1.0 - smoothstep(-0.5, 3.0, p.z)) * aZ.w * uFade;
+  vFade = (1.0 - fogF(-mv.z)) * (1.0 - smoothstep(-0.5, 3.0, p.z)) * aZ.w * uFade;
 }
 `;
 
@@ -540,14 +526,6 @@ void main() {
   float k = (1.0 - vB.w) * (1.0 - vB.w);
   gl_FragColor = vec4(mix(tc, vec3(1.0), 0.3 * (1.0 - uCalm)) * ring * k * mix(1.4, 0.8, uCalm), 1.0);
   ${GLSL_OUT}
-}
-`;
-
-const meterVert = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -685,8 +663,8 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
       x += g.measureText(tok).width;
     }
   }
-  const t = finishTexture(c);
-  t.wrapS = t.wrapT = 1000; // RepeatWrapping
+  const t = canvasTexture(c, { mipmaps: true, anisotropy: 8 });
+  t.wrapS = t.wrapT = RepeatWrapping;
   return t;
 }
 
@@ -707,7 +685,7 @@ function meterTexture(result: string): CanvasTexture {
   // Each label gets half the texture's width.
   g.fillText(spaced('OPERATOR TIME'), 8, 160, 496);
   g.fillText(spaced(result), 520, 160, 496);
-  return finishTexture(c);
+  return canvasTexture(c, { mipmaps: true, anisotropy: 8 });
 }
 
 interface GraphBuild { lines: Float32Array; lineInfo: Float32Array; nodes: Float32Array; nodeInfo: Float32Array }
@@ -789,20 +767,30 @@ const gatePrevZ = new Float32Array(TICKETS);
 const bursts = new Float32Array(BURSTS * 2); // age, active
 let burstNext = 0;
 
+function makeUniforms(c: StageContext) {
+  return {
+    ...baseUniforms(c, meta.fog),
+    uFade: { value: 0 },
+    uScale: { value: 1 },
+    uWave: { value: -1 },
+    uPct: { value: 100 },
+    uPulse: { value: 0 },
+  };
+}
+
 let ctx: StageContext | null = null;
+const bin = new Bin();
 let travel = 0;
 let carrying = -1;
 let pulse = 0;
-let factsDone = 0;
 let waveAt = -1;
-const owned: (BufferGeometry | Material | CanvasTexture | { dispose(): void })[] = [];
-let uniforms: Record<string, U<unknown>> = {};
+let U: ReturnType<typeof makeUniforms> | null = null;
 let ticketT: InstancedBufferAttribute | null = null;
 let ticketS: InstancedBufferAttribute | null = null;
 let gateZ: InstancedBufferAttribute | null = null;
 let burstA: InstancedBufferAttribute | null = null;
 let burstB: InstancedBufferAttribute | null = null;
-let facts: string[] = [];
+const facts = new Facts();
 const pilot = new Pilot();
 let markers: Markers | null = null;
 let pills: LabelPills | null = null;
@@ -812,6 +800,9 @@ const PILL_LANE = 0;
 const PILL_WRONG = 2;
 const PILL_TICKET = 4;
 
+const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
+const gateZAt = (i: number) => travel - (TICKET_D0 + i * TICKET_GAP + GATE_AFTER);
+
 const stage: Stage = {
   meta,
 
@@ -820,70 +811,38 @@ const stage: Stage = {
     const q = c.quality;
     const low = q === 'low';
     const pal = c.palette;
-    calm = c.comfort !== false || c.reduced;
+    calm = calmMode(c);
     travel = 0;
     carrying = -1;
     pilot.reset();
     pulse = 0;
-    factsDone = 0;
     waveAt = -1;
     burstNext = 0;
     bursts.fill(0);
     gateGood.fill(0);
     gateBad.fill(0);
-    for (let i = 0; i < TICKETS; i++) {
-      const tk = tickets[i];
-      tk.state = 0;
-      tk.glow = 0;
-      tk.alpha = 0;
-      gatePrevZ[i] = -1e3;
-    }
+    gatePrevZ.fill(-1e3);
+    for (const tk of tickets) tk.state = tk.glow = tk.alpha = 0;
 
     const role = c.role;
     const outcome = caseStudy?.outcomes.find((o) => CONDUCTOR.outcome.test(o.label)) ?? caseStudy?.outcomes[0];
     const short = caseStudy?.title.split(':')[0] ?? role.company;
-    facts = [
-      caseStudy?.hook ?? role.summary,
-      caseStudy ? `${short}: ${caseStudy.decisions[0]?.chosen ?? caseStudy.approach[0]}` : role.highlights[1] ?? role.summary,
-      outcome ? `${short}: ${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}` : role.highlights[0] ?? role.summary,
-    ];
+    facts.start(
+      [
+        caseStudy?.hook ?? role.summary,
+        caseStudy ? `${short}: ${caseStudy.decisions[0]?.chosen ?? caseStudy.approach[0]}` : role.highlights[1] ?? role.summary,
+        outcome ? `${short}: ${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}` : role.highlights[0] ?? role.summary,
+      ],
+      FACT_AT,
+    );
 
-    const fogC = col(stage.meta.fog.color);
-    uniforms = {
-      uTime: { value: 0 },
-      uTravel: { value: 0 },
-      uFog: { value: [stage.meta.fog.near, stage.meta.fog.far] },
-      uFogColor: { value: fogC },
-      uVolt: { value: col(pal.volt) },
-      uFlow: { value: col(pal.flow) },
-      uHeat: { value: col(pal.heat) },
-      uInk: { value: col(pal.ink) },
-      uFade: { value: 0 },
-      uScale: { value: 1 },
-      uReduced: { value: c.reduced ? 1 : 0 },
-      uBloom: { value: 0 },
-      uWave: { value: -1 },
-      uCalm: { value: calm ? 1 : 0 },
-    };
-    const U = uniforms;
-    const mat = (vertexShader: string, fragmentShader: string, extra: Partial<ConstructorParameters<typeof ShaderMaterial>[0]> = {}, own: Record<string, U<unknown>> = {}) => {
-      const m = new ShaderMaterial({
-        vertexShader,
-        fragmentShader,
-        uniforms: { ...U, ...own },
-        defines: low ? { LOW: 1 } : {},
-        ...extra,
-      });
-      owned.push(m);
-      return m;
-    };
-    const add = { transparent: true, depthWrite: false, blending: AdditiveBlending };
+    U = makeUniforms(c);
+    const uniforms = U;
+    const mat = (vertexShader: string, fragmentShader: string, extra: ShaderMaterialParameters = {}, own = {}) =>
+      bin.shader({ vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, defines: low ? { LOW: 1 } : {}, ...extra });
 
     // Sky: a far-plane quad that fills only the background.
-    const sky = new Mesh(new PlaneGeometry(2, 2), mat(skyVert, skyFrag, { transparent: true, depthWrite: false }));
-    sky.frustumCulled = false;
-    sky.renderOrder = -10;
-    owned.push(sky.geometry);
+    const sky = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { transparent: true, depthWrite: false })), -10);
 
     // Code columns: two rows per side, wrapping in a z loop.
     const r = rng(5);
@@ -909,37 +868,28 @@ const stage: Stage = {
         }
       }
     }
-    const nCols = cols.length / 4;
-    const colGeo = instanced(new BoxGeometry(1, 1, 1), nCols, {
+    const colGeo = instanced(new BoxGeometry(1, 1, 1), cols.length / 4, {
       aBox: { data: new Float32Array(cols), size: 4 },
       aSize: { data: new Float32Array(sizes), size: 3 },
     });
-    const code = codeTexture(pal);
-    owned.push(colGeo, code);
-    const columns = new Mesh(colGeo, mat(columnVert, columnFrag, {}, { uCode: { value: code } }));
-    columns.frustumCulled = false;
+    const code = bin.add(codeTexture(pal));
+    const columns = bin.track(new Mesh(colGeo, mat(columnVert, columnFrag, {}, { uCode: { value: code } })));
 
     // Floor.
-    const floorGeo = new PlaneGeometry(170, LOOP, 1, 1);
-    owned.push(floorGeo);
-    const floor = new Mesh(floorGeo, mat(floorVert, floorFrag));
+    const floor = bin.track(new Mesh(new PlaneGeometry(170, LOOP, 1, 1), mat(floorVert, floorFrag)));
     floor.rotation.x = -Math.PI / 2;
     floor.position.set(0, FLOOR_Y, WRAP_NEAR - LOOP / 2);
-    floor.frustumCulled = false;
 
     // Workflow graphs on the horizon.
     const gb = buildGraphs();
-    const gLineGeo = geometry({ position: { data: gb.lines, size: 3 }, aInfo: { data: gb.lineInfo, size: 4 } });
-    const gNodeGeo = geometry({ position: { data: gb.nodes, size: 3 }, aInfo: { data: gb.nodeInfo, size: 4 } });
-    owned.push(gLineGeo, gNodeGeo);
-    const gLines = new LineSegments(gLineGeo, mat(graphVert, graphLineFrag, add));
-    const gNodes = new Points(gNodeGeo, mat(graphVert, graphNodeFrag, add));
-    gLines.frustumCulled = gNodes.frustumCulled = false;
-    const glowGeo = new PlaneGeometry(90, 120);
-    owned.push(glowGeo);
-    const glow = new Mesh(glowGeo, mat(glowVert, glowFrag, add));
+    const gLines = bin.track(
+      new LineSegments(geometry({ position: { data: gb.lines, size: 3 }, aInfo: { data: gb.lineInfo, size: 4 } }), mat(graphVert, graphLineFrag, ADDITIVE)),
+    );
+    const gNodes = bin.track(
+      new Points(geometry({ position: { data: gb.nodes, size: 3 }, aInfo: { data: gb.nodeInfo, size: 4 } }), mat(graphVert, graphNodeFrag, ADDITIVE)),
+    );
+    const glow = bin.track(new Mesh(new PlaneGeometry(90, 120), mat(GLSL_UV_VERT, glowFrag, ADDITIVE)), -5);
     glow.position.set(0, 28, -110);
-    glow.renderOrder = -5;
 
     // Ambient ticket storm overhead and beyond the inner columns.
     const nStorm = count(q, 180, 50);
@@ -957,25 +907,17 @@ const stage: Stage = {
       sB[i * 4 + 2] = 0.55 + r() * 0.6;
       sB[i * 4 + 3] = 0.4 + r() * 1.2;
     }
-    const stormGeo = instanced(new PlaneGeometry(1, 1), nStorm, {
-      aStorm: { data: sA, size: 4 },
-      aSeed: { data: sB, size: 4 },
-    });
-    owned.push(stormGeo);
-    const storm = new Mesh(stormGeo, mat(stormVert, stormFrag, add));
-    storm.frustumCulled = false;
+    const stormGeo = instanced(new PlaneGeometry(1, 1), nStorm, { aStorm: { data: sA, size: 4 }, aSeed: { data: sB, size: 4 } });
+    const storm = bin.track(new Mesh(stormGeo, mat(stormVert, stormFrag, ADDITIVE)));
 
     // Gameplay tickets.
     const tGeo = instanced(new PlaneGeometry(1, 1), TICKETS, {
       aT: { data: new Float32Array(TICKETS * 4), size: 4, dynamic: true },
       aS: { data: new Float32Array(TICKETS * 4), size: 4, dynamic: true },
     });
-    owned.push(tGeo);
     ticketT = tGeo.getAttribute('aT') as InstancedBufferAttribute;
     ticketS = tGeo.getAttribute('aS') as InstancedBufferAttribute;
-    const ticketMesh = new Mesh(tGeo, mat(ticketVert, ticketFrag, { transparent: true, depthWrite: false, blending: NormalBlending }));
-    ticketMesh.frustumCulled = false;
-    ticketMesh.renderOrder = 5;
+    const ticketMesh = bin.track(new Mesh(tGeo, mat(ticketVert, ticketFrag, { transparent: true, depthWrite: false, blending: NormalBlending })), 5);
 
     // Gates: per pair, left (automate) and right (escalate), each with a back layer for depth.
     const nGate = TICKETS * 4;
@@ -983,11 +925,7 @@ const stage: Stage = {
     for (let i = 0; i < TICKETS; i++) {
       for (let s = 0; s < 2; s++) {
         for (let l = 0; l < 2; l++) {
-          const k = (i * 4 + s * 2 + l) * 4;
-          gA[k] = (s === 0 ? -1 : 1) * (GATE_W / 2 + 0.05);
-          gA[k + 1] = l === 0 ? 0 : -1.1;
-          gA[k + 2] = s;
-          gA[k + 3] = l === 0 ? 1 : 0.38;
+          gA.set([(s === 0 ? -1 : 1) * (GATE_W / 2 + 0.05), l === 0 ? 0 : -1.1, s, l === 0 ? 1 : 0.38], (i * 4 + s * 2 + l) * 4);
         }
       }
     }
@@ -996,10 +934,7 @@ const stage: Stage = {
       aZ: { data: new Float32Array(nGate * 4), size: 4, dynamic: true },
     });
     gateZ = gateGeo.getAttribute('aZ') as InstancedBufferAttribute;
-    owned.push(gateGeo);
-    const gates = new Mesh(gateGeo, mat(gateVert, gateFrag, add));
-    gates.frustumCulled = false;
-    gates.renderOrder = 4;
+    const gates = bin.track(new Mesh(gateGeo, mat(gateVert, gateFrag, ADDITIVE)), 4);
 
     // Catch and sort bursts.
     const bGeo = instanced(new PlaneGeometry(1, 1), BURSTS, {
@@ -1008,62 +943,49 @@ const stage: Stage = {
     });
     burstA = bGeo.getAttribute('aB') as InstancedBufferAttribute;
     burstB = bGeo.getAttribute('aB2') as InstancedBufferAttribute;
-    owned.push(bGeo);
-    const burstMesh = new Mesh(bGeo, mat(burstVert, burstFrag, add));
-    burstMesh.frustumCulled = false;
-    burstMesh.renderOrder = 6;
+    const burstMesh = bin.track(new Mesh(bGeo, mat(burstVert, burstFrag, ADDITIVE)), 6);
 
     // Operator time meter, fixed above the nave.
-    const meterTex = meterTexture(`V2 VS OLD ${outcome?.value ?? '−40%'}`);
-    const meterGeo = new PlaneGeometry(4.4, 1.8);
-    owned.push(meterTex, meterGeo);
-    const meter = new Mesh(meterGeo, mat(meterVert, meterFrag, { transparent: true, depthWrite: false, depthTest: false }, {
-      uAtlas: { value: meterTex },
-      uPct: { value: 100 },
-      uPulse: { value: 0 },
-    }));
+    const meterTex = bin.add(meterTexture(`V2 VS OLD ${outcome?.value ?? '−40%'}`));
+    const meterMat = mat(GLSL_UV_VERT, meterFrag, { transparent: true, depthWrite: false, depthTest: false }, { uAtlas: { value: meterTex } });
+    const meter = bin.track(new Mesh(new PlaneGeometry(4.4, 1.8), meterMat), 20);
     meter.position.set(0, 5.2, -24);
     meter.scale.setScalar(1.25);
-    meter.renderOrder = 20;
-    uniforms.uPct = (meter.material as ShaderMaterial).uniforms.uPct;
-    uniforms.uPulse = (meter.material as ShaderMaterial).uniforms.uPulse;
-
 
     // Shared interactivity language: rings, reticles, hazard tape and pills.
-    markers = new Markers(TICKETS * 3, pal, { near: stage.meta.fog.near, far: stage.meta.fog.far * 0.9 }, calm);
-    pills = new LabelPills(
-      [
-        { text: 'Automate' },
-        { text: 'Escalate' },
-        { text: 'Wrong lane', tone: 'bad' },
-        { text: 'Wrong lane', tone: 'bad' },
-        { text: 'Routine ticket' },
-        { text: 'Complex ticket' },
-      ],
-      c.renderer,
-      pal,
-      3,
+    markers = bin.add(new Markers(TICKETS * 3, pal, calm, meta.fog));
+    pills = bin.add(
+      new LabelPills(
+        [
+          { text: 'Automate' },
+          { text: 'Escalate' },
+          { text: 'Wrong lane', tone: 'bad' },
+          { text: 'Wrong lane', tone: 'bad' },
+          { text: 'Routine ticket' },
+          { text: 'Complex ticket' },
+        ],
+        c.renderer,
+        pal,
+        3,
+      ),
     );
-    owned.push(markers, pills);
-
-    const group = new Group();
-    group.add(sky, floor, columns, glow, gLines, gNodes, storm, gates, ticketMesh, burstMesh, meter, markers.mesh, pills.mesh);
-    c.root.add(group);
+    c.root.add(sky, floor, columns, glow, gLines, gNodes, storm, gates, ticketMesh, burstMesh, meter, markers.mesh, pills.mesh);
   },
 
   update(t, dt, p) {
     const c = ctx;
-    if (!c || !ticketT || !ticketS || !gateZ || !burstA || !burstB) return;
-    const U = uniforms as Record<string, U<number>>;
+    if (!c || !U || !ticketT || !ticketS || !gateZ || !burstA || !markers || !pills) return;
     travel += c.speed * dt;
     U.uTime.value = t;
     U.uTravel.value = travel;
     U.uFade.value = smooth(0, 0.9, t);
     U.uScale.value = pixelScale(c.renderer, c.camera);
-    const pos: Vector3 = c.player.pos;
+    const pos = c.player.pos;
     const k = 1 - Math.exp(-dt * 14);
 
     // Tickets.
+    const ta = ticketT.array as Float32Array;
+    const sa = ticketS.array as Float32Array;
     for (let i = 0; i < TICKETS; i++) {
       const tk = tickets[i];
       const z = travel - (TICKET_D0 + i * TICKET_GAP);
@@ -1115,8 +1037,6 @@ const stage: Stage = {
       tk.glow = Math.max(0, tk.glow - dt * 2.2);
       const vis = tk.state >= 1 && tk.state <= 4;
       const o = i * 4;
-      const ta = ticketT.array as Float32Array;
-      const sa = ticketS.array as Float32Array;
       ta[o] = tk.x;
       ta[o + 1] = tk.y;
       ta[o + 2] = tk.z;
@@ -1132,40 +1052,37 @@ const stage: Stage = {
     // Gates.
     const za = gateZ.array as Float32Array;
     for (let i = 0; i < TICKETS; i++) {
-      const z = travel - (TICKET_D0 + i * TICKET_GAP + GATE_AFTER);
+      const z = gateZAt(i);
       const prev = gatePrevZ[i];
       gatePrevZ[i] = z;
-      if (prev < 0 && z >= 0) {
+      if (prev < 0 && z >= 0 && carrying >= 0) {
         const side = pos.x < 0 ? 0 : 1;
-        if (carrying >= 0) {
-          const tk = tickets[carrying];
-          const type = TYPES[carrying];
-          tk.state = 3;
-          tk.age = 0;
-          tk.gx = side === 0 ? -2 : 2;
-          if (type === side) {
-            gateGood[i * 2 + side] = 1;
-            pulse = 1;
-            c.emit({ type: 'gate', label: side === 0 ? 'Automated' : 'Escalated', points: 150 });
-            burst(pos.x, pos.y, 0.2, side, 4.5);
-          } else {
-            gateBad[i * 2 + side] = 1;
-            c.emit({ type: 'hit', label: 'Misrouted' });
-            burst(pos.x, pos.y, 0.2, 2, 3.2);
-          }
-          carrying = -1;
+        const tk = tickets[carrying];
+        tk.state = 3;
+        tk.age = 0;
+        tk.gx = side === 0 ? -2 : 2;
+        if (TYPES[carrying] === side) {
+          gateGood[i * 2 + side] = 1;
+          pulse = 1;
+          c.emit({ type: 'gate', label: side === 0 ? 'Automated' : 'Escalated', points: 150 });
+          burst(pos.x, pos.y, 0.2, side, 4.5);
+        } else {
+          gateBad[i * 2 + side] = 1;
+          c.emit({ type: 'hit', label: 'Misrouted' });
+          burst(pos.x, pos.y, 0.2, 2, 3.2);
         }
+        carrying = -1;
       }
       for (let s = 0; s < 2; s++) {
         gateGood[i * 2 + s] = Math.max(0, gateGood[i * 2 + s] - dt * 2.5);
         gateBad[i * 2 + s] = Math.max(0, gateBad[i * 2 + s] - dt * 2);
+        // While a ticket is carried, the wrong gate dims so the right one stands out.
+        const focus = carrying >= 0 && TYPES[carrying] !== s ? 0.45 : 1;
         for (let l = 0; l < 2; l++) {
           const o = (i * 4 + s * 2 + l) * 4;
           za[o] = z;
           za[o + 1] = gateGood[i * 2 + s];
           za[o + 2] = gateBad[i * 2 + s];
-          // While a ticket is carried, the wrong gate dims so the right one stands out.
-          const focus = carrying >= 0 && TYPES[carrying] !== s ? 0.45 : 1;
           za[o + 3] = z > -110 && z < 8 ? focus : 0;
         }
       }
@@ -1174,36 +1091,35 @@ const stage: Stage = {
 
     // Shared signatures: live tickets (good, tethered while carried), and the
     // next gate pair (good for the matching lane, bad for the wrong one).
-    if (markers && pills) {
-      markers.begin(pos);
-      pills.begin();
-      for (let i = 0; i < TICKETS; i++) {
-        const tk = tickets[i];
-        if (tk.state === 1 && tk.z > -95) {
-          markers.good(tk.x, tk.y, tk.z, 1.05 * tk.s, TYPES[i] === 0 ? GOOD_ALT : GOOD, 1, i);
-          pills.add(PILL_TICKET + TYPES[i], tk.x, tk.y + 0.8 * tk.s, tk.z, 0.36);
-        } else if (tk.state === 2) {
-          markers.tether(tk.x, tk.y, tk.z, TYPES[i] === 0 ? GOOD_ALT : GOOD, 0.8);
-        }
+    markers.begin(pos);
+    pills.begin();
+    for (let i = 0; i < TICKETS; i++) {
+      const tk = tickets[i];
+      const tone = TYPES[i] === 0 ? GOOD_ALT : GOOD;
+      if (tk.state === 1 && tk.z > -95) {
+        markers.good(tk.x, tk.y, tk.z, 1.05 * tk.s, tone, 1, i);
+        pills.add(PILL_TICKET + TYPES[i], tk.x, tk.y + 0.8 * tk.s, tk.z, 0.36);
+      } else if (tk.state === 2) {
+        markers.tether(tk.x, tk.y, tk.z, tone, 0.8);
       }
-      for (let i = 0; i < TICKETS; i++) {
-        const z = travel - (TICKET_D0 + i * TICKET_GAP + GATE_AFTER);
-        if (z < -100 || z > 1) continue;
-        const gy = GATE_BOTTOM + 3.0;
-        for (let sd = 0; sd < 2; sd++) {
-          const gx = (sd === 0 ? -1 : 1) * (GATE_W / 2 + 0.05);
-          const wrong = carrying >= 0 && TYPES[carrying] !== sd;
-          if (carrying >= 0) {
-            if (wrong) markers.hazard(gx, gy, z, 1.2, 0.9, sd);
-            else markers.gate(gx, gy, z, 1.55, sd === 0 ? GOOD_ALT : GOOD, 1, sd);
-          }
-          pills.add(wrong ? PILL_WRONG + sd : PILL_LANE + sd, gx, GATE_BOTTOM + 6.15, z, 0.42);
-        }
-        break;
-      }
-      markers.end(t);
-      pills.end(c.camera);
     }
+    for (let i = 0; i < TICKETS; i++) {
+      const z = gateZAt(i);
+      if (z < -100 || z > 1) continue;
+      const gy = GATE_BOTTOM + 3.0;
+      for (let sd = 0; sd < 2; sd++) {
+        const gx = (sd === 0 ? -1 : 1) * (GATE_W / 2 + 0.05);
+        const wrong = carrying >= 0 && TYPES[carrying] !== sd;
+        if (carrying >= 0) {
+          if (wrong) markers.hazard(gx, gy, z, 1.2, 0.9, sd);
+          else markers.gate(gx, gy, z, 1.55, sd === 0 ? GOOD_ALT : GOOD, 1, sd);
+        }
+        pills.add(wrong ? PILL_WRONG + sd : PILL_LANE + sd, gx, GATE_BOTTOM + 6.15, z, 0.42);
+      }
+      break;
+    }
+    markers.end(t);
+    pills.end(c.camera);
 
     // Bursts.
     const ba = burstA.array as Float32Array;
@@ -1223,15 +1139,10 @@ const stage: Stage = {
     U.uPulse.value = c.reduced ? pulse * 0.4 : pulse;
 
     // Facts: the hook, the key design decision, then the measured outcome.
-    if (factsDone < FACT_AT.length && p >= FACT_AT[factsDone]) {
-      c.emit({ type: 'fact', text: facts[factsDone] });
-      factsDone++;
-      if (factsDone === FACT_AT.length) waveAt = t;
-    }
     // The closing wave: automation sweeps down the nave with the final fact.
+    if (facts.update(c, p)) waveAt = t;
     U.uWave.value = waveAt >= 0 && t - waveAt < 3 ? (t - waveAt) * 45 + 2 : -1;
   },
-
 
   autopilot(out) {
     const c = ctx;
@@ -1239,8 +1150,7 @@ const stage: Stage = {
     pilot.begin(c.player, c.speed);
     if (carrying >= 0) {
       // Carry the ticket through its lane: routine left, complex right.
-      const z = travel - (TICKET_D0 + carrying * TICKET_GAP + GATE_AFTER);
-      pilot.goal(TYPES[carrying] === 0 ? -GATE_W * 0.6 : GATE_W * 0.6, 0, z, true);
+      pilot.goal(TYPES[carrying] === 0 ? -GATE_W * 0.6 : GATE_W * 0.6, 0, gateZAt(carrying), true);
     } else {
       for (let i = 0; i < TICKETS; i++) if (tickets[i].state === 1) pilot.goal(tickets[i].x, tickets[i].y, tickets[i].z, true);
     }
@@ -1248,14 +1158,13 @@ const stage: Stage = {
   },
 
   exit() {
-    for (const o of owned) o.dispose();
-    owned.length = 0;
     ctx?.root.clear();
+    bin.dispose();
     ctx = null;
     ticketT = ticketS = gateZ = burstA = burstB = null;
     markers = null;
     pills = null;
-    uniforms = {};
+    U = null;
   },
 };
 

@@ -10,7 +10,6 @@ const DPR_FLOOR = 0.75;
 
 export class View {
   readonly renderer: WebGLRenderer;
-  readonly maxDpr: number;
   dpr: number;
   width = 1;
   height = 1;
@@ -23,11 +22,10 @@ export class View {
 
   private bloom: Bloom | null = null;
   private bloomAllowed: boolean;
-  private bloomLoading = false;
-  private ro: ResizeObserver;
+  private bloomLevel = 1;
+  private bloomBoost = 1;
   private slowFor = 0;
   private grace = 2;
-  private disposed = false;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -48,30 +46,24 @@ export class View {
     r.toneMappingExposure = 1.05;
     r.outputColorSpace = SRGBColorSpace;
     r.setClearColor(0x05070d, 1);
-    this.maxDpr = Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]);
-    this.dpr = this.maxDpr;
+    this.dpr = Math.min(window.devicePixelRatio || 1, DPR_CAP[quality]);
     this.bloomAllowed = quality !== 'low' && !new URLSearchParams(location.search).has('nobloom');
-    this.ro = new ResizeObserver(() => this.resize());
-    this.ro.observe(canvas);
+    new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     if (this.bloomAllowed) void this.loadBloom();
   }
 
   /** Bloom code is a separate chunk that the low tier never downloads. */
   private async loadBloom() {
-    if (this.bloomLoading || this.bloom) return;
-    this.bloomLoading = true;
     try {
       const { createBloom } = await import('./bloom');
-      if (this.disposed || !this.bloomAllowed) return;
+      if (!this.bloomAllowed) return;
       this.bloom = createBloom(this.renderer, this.scene, this.camera, this.width, this.height, this.quality);
       this.bloom.setStrength(this.bloomLevel * this.bloomBoost);
       this.bloomOn = true;
       this.grace = 2;
     } catch (err) {
       console.warn('[overdrive] bloom unavailable', err);
-    } finally {
-      this.bloomLoading = false;
     }
   }
 
@@ -85,9 +77,6 @@ export class View {
     this.bloom?.setSize(w, h);
     this.onResize(w, h);
   }
-
-  private bloomLevel = 1;
-  private bloomBoost = 1;
 
   /** Bloom strength multiplier, for flashes. */
   setBloomBoost(k: number) {
@@ -147,13 +136,5 @@ export class View {
     camera.layers.set(0);
     renderer.autoClear = true;
     scene.background = bg;
-  }
-
-  dispose() {
-    this.disposed = true;
-    this.ro.disconnect();
-    this.bloom?.dispose();
-    this.bloom = null;
-    this.renderer.dispose();
   }
 }

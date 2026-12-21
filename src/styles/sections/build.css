@@ -29,11 +29,9 @@
   padding: 0.75rem 0.9rem;
   text-align: left;
   color: var(--ink-dim);
-  font: inherit;
   background: var(--surface-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-s);
-  cursor: pointer;
   transition: border-color var(--dur-fast), color var(--dur-fast), background-color var(--dur-fast);
 }
 .build__quirk:hover { border-color: var(--line-strong); color: var(--ink); }
@@ -85,9 +83,6 @@
   position: relative;
   display: grid;
   grid-template-columns: repeat(var(--n), minmax(0, 1fr));
-  list-style: none;
-  margin: 0;
-  padding: 0;
 }
 .build__st {
   /* Flex centring overflows evenly, so a wide label never shifts its dot. */
@@ -212,7 +207,6 @@
 .build__line.is-me .build__line-who,
 .build__line.is-me .build__line-x { color: var(--flow); }
 
-
 .build__stage {
   position: relative;
   overflow: hidden;
@@ -230,7 +224,10 @@
   animation: build-in var(--dur-slow) var(--ease-out-expo);
 }
 .build__kicker {
-  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
   font-family: var(--font-mono);
   font-size: var(--step--2);
   letter-spacing: 0.12em;
@@ -238,7 +235,6 @@
   color: var(--ink-faint);
 }
 .build__h {
-  margin: 0;
   font-family: var(--font-display);
   font-size: var(--step-2);
   font-weight: 500;
@@ -247,23 +243,10 @@
   color: var(--ink);
   text-wrap: balance;
 }
-.build__p { margin: 0; color: var(--ink-dim); line-height: 1.55; }
-.build__hint { margin: 0; font-family: var(--font-mono); font-size: var(--step--2); color: var(--ink-faint); }
-
-.build__cites { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.build__cites li {
-  padding: 0.7rem 0.85rem;
-  border-left: 2px solid var(--flow);
-  background: var(--flow-soft);
-  color: var(--ink);
-  font-size: var(--step--1);
-  line-height: 1.5;
-  animation: build-in var(--dur-slow) var(--ease-out-expo) backwards;
-}
-.build__cites li:nth-child(2) { animation-delay: 0.6s; }
+.build__p { color: var(--ink-dim); line-height: 1.55; }
+.build__hint { font-family: var(--font-mono); font-size: var(--step--2); color: var(--ink-faint); }
 
 .build__code {
-  margin: 0;
   padding: 0.9rem 0;
   overflow-x: auto;
   background: rgb(var(--bg-rgb) / 0.85);
@@ -278,7 +261,7 @@
 .build__code-line.is-del { color: var(--heat); background: var(--heat-soft); text-decoration: line-through; text-decoration-color: rgb(var(--heat-rgb) / 0.5); }
 .build__code-line.is-hidden { visibility: hidden; }
 
-.build__checks { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-family: var(--font-mono); font-size: var(--step--1); }
+.build__checks { display: grid; gap: 0.5rem; font-family: var(--font-mono); font-size: var(--step--1); }
 .build__checks li { color: var(--ink); animation: build-in var(--dur-base) var(--ease-out-expo) backwards; }
 .build__checks li:nth-child(2) { animation-delay: 0.25s; }
 .build__checks li:nth-child(3) { animation-delay: 0.5s; }
@@ -298,18 +281,15 @@
   animation: build-shake 0.4s var(--ease-out-quart);
 }
 @keyframes build-shake { 25% { transform: translateX(-4px); } 50% { transform: translateX(3px); } 75% { transform: translateX(-2px); } }
-.build__finding-head { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0; }
+.build__finding-head { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 .build__finding .build__p { color: var(--ink); }
 
-.build__plan { display: grid; gap: 0.45rem; margin: 0; padding-left: 1.3rem; color: var(--ink-dim); font-size: var(--step--1); }
-.build__plan li::marker { color: var(--flow); font-family: var(--font-mono); }
 .build__gate { display: flex; flex-wrap: wrap; gap: var(--space-2xs); }
 
 .build__stats {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-2xs);
-  margin: 0;
 }
 .build__stats div { display: flex; flex-direction: column; justify-content: space-between; padding: 0.7rem 0.8rem; border: var(--hairline); border-radius: var(--radius-s); background: rgb(var(--bg-rgb) / 0.5); }
 .build__stats dt { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-faint); }
@@ -395,11 +375,6 @@
   .build__chart-line { stroke-dashoffset: 0; }
   .build__chart-ev { opacity: 1; }
 }
-:root[data-reduced-motion] .build *,
-:root[data-reduced-motion] .build *::before,
-:root[data-reduced-motion] .build *::after { animation: none !important; }
-:root[data-reduced-motion] .build__chart-line { stroke-dashoffset: 0; }
-:root[data-reduced-motion] .build__chart-ev { opacity: 1; }
 
 @media print {
   .build__controls, .build__rail-wrap { display: none; }
@@ -409,7 +384,6 @@
 /* ---- Who owns the step -------------------------------------------------- */
 .build__panel.is-me { box-shadow: inset 3px 0 0 var(--flow); }
 .build__panel.is-agents { box-shadow: inset 3px 0 0 var(--volt-dim); }
-.build__kicker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6em; }
 .build__who {
   padding: 0.2em 0.55em;
   border-radius: var(--radius-pill);
@@ -419,7 +393,7 @@
 .build__who.is-me { color: var(--bg); background: var(--flow); }
 .build__who.is-agents { color: var(--volt-ink); background: var(--volt); }
 
-.build__criteria { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; font-size: var(--step--1); color: var(--ink); }
+.build__criteria { display: grid; gap: 0.5rem; font-size: var(--step--1); color: var(--ink); }
 .build__criteria li { display: flex; gap: 0.6rem; align-items: baseline; }
 .build__box {
   flex: none;
@@ -435,7 +409,7 @@
 }
 .build__criteria.is-met .build__box { color: var(--bg); background: var(--flow); border-color: var(--flow); }
 
-.build__harness { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.build__harness { display: grid; gap: 0.55rem; }
 .build__harness li {
   display: grid;
   grid-template-columns: 7.5em 1fr;
@@ -451,14 +425,13 @@
 .build__harness span:first-child { font-family: var(--font-mono); font-size: var(--step--2); letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-faint); }
 .build__harness b { font-weight: 400; font-size: var(--step--1); color: var(--ink); line-height: 1.6; }
 
-.build__tests { margin: 0; font-family: var(--font-mono); font-size: var(--step--1); color: var(--volt); }
+.build__tests { font-family: var(--font-mono); font-size: var(--step--1); color: var(--volt); }
 .build__p--dim { color: var(--ink-dim); font-size: var(--step--1); }
 
 .build__steer { display: grid; gap: 0.6rem; }
 .build__steer-row {
   display: grid;
   gap: 0.3rem;
-  margin: 0;
   padding: 0.75rem 0.9rem;
   border-radius: var(--radius-s);
   line-height: 1.5;

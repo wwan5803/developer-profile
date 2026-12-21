@@ -4,27 +4,19 @@ import { availability } from '../../ui/availability';
 import { esc } from '../../ui/dom';
 import type { Stage } from '../contract';
 import type { RunSummary } from '../engine/types';
-import { shortCompany } from './roster';
+import { roleFor, shortCompany, stackOf } from './roster';
+import { fmt, store } from './util';
 
-const fmt = new Intl.NumberFormat('en-AU');
 const BEST_KEY = 'overdrive.best';
 
 export interface Best { score: number; uptime: number }
 
 export function readBest(): Best | null {
   try {
-    const v = JSON.parse(localStorage.getItem(BEST_KEY) ?? 'null') as Best | null;
+    const v = JSON.parse(store.get(BEST_KEY) ?? 'null') as Best | null;
     return v && typeof v.score === 'number' ? v : null;
   } catch {
     return null;
-  }
-}
-
-function saveBest(b: Best) {
-  try {
-    localStorage.setItem(BEST_KEY, JSON.stringify(b));
-  } catch {
-    /* private mode: no best score */
   }
 }
 
@@ -54,15 +46,14 @@ export function renderResults(
   roles: Role[],
   who: Identity,
 ): { isBest: boolean } {
-  const stack = new Set<string>();
-  for (const r of roles) for (const k of r.stack) stack.add(k);
+  const stack = stackOf(roles);
   const collectedStack = s.skills.filter((k) => stack.has(k));
   const coverage = stack.size ? collectedStack.length / stack.size : 0;
   const prof = engineerProfile(s, coverage);
 
   const prev = readBest();
   const isBest = !prev || s.score > prev.score;
-  if (isBest && s.score > 0) saveBest({ score: s.score, uptime: s.uptime });
+  if (isBest && s.score > 0) store.set(BEST_KEY, JSON.stringify({ score: s.score, uptime: s.uptime }));
   const best = isBest ? s.score : prev!.score;
 
   const missed = [...stack].filter((k) => !s.skills.includes(k));
@@ -72,7 +63,7 @@ export function renderResults(
 
   const cards = stages
     .map((st, i) => {
-      const role = roles.find((r) => r.id === st.meta.roleId) ?? roles[i];
+      const role = roleFor(roles, st, i);
       const hl = role?.highlights[0] ?? role?.summary ?? '';
       return `
         <li class="od-scard" style="--i:${i}">

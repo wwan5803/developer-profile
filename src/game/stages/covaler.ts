@@ -5,31 +5,32 @@
 // player's run. All motion runs in shaders driven by distance and time. In
 // comfort mode the ribbons run straight (no twist around the corridor), the
 // side dashboards fade before they sweep past, and nothing scans or flickers.
-import {
-  AdditiveBlending,
-  BufferAttribute,
-  BufferGeometry,
-  CanvasTexture,
-  Color,
-  DoubleSide,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  LinearFilter,
-  Mesh,
-  PlaneGeometry,
-  Points,
-  ShaderMaterial,
-  SRGBColorSpace,
-  Vector3,
-} from 'three';
+import { AdditiveBlending, Color, DoubleSide, Mesh, PlaneGeometry, Points, Vector3 } from 'three';
 import type { GameEvent, Stage, StageContext } from '../contract';
-import meta from './covaler.meta';
-import { RingLayer, RingSpec } from './_shared-b/rings';
-import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
+import { STAGE_META } from './meta';
 import { HIGHLIGHTS } from './_lookups';
-import { Pilot } from './_pilot';
-import { GOOD, LabelPills, Markers } from './_shared/interactive';
+import {
+  Bin,
+  Facts,
+  GLSL_FOG,
+  GLSL_OUT,
+  calmMode,
+  canvasTexture,
+  clamp01,
+  fogUniforms,
+  instanced,
+  pixelScale,
+  pointCloud,
+  rng,
+  smooth,
+  tier,
+  GLSL_UV_VERT,
+} from './kit/core';
+import { GOOD, LabelPills, Markers } from './kit/markers';
+import { Pilot } from './kit/pilot';
+import { RingLayer, type RingSpec } from './kit/rings';
 
+const meta = STAGE_META.covaler;
 
 // Track layout (distance units; the world moves ~28 units per second).
 const REG_START = 100;
@@ -49,6 +50,7 @@ const MAGNET_MAX = 1.3;
 const CHART = { x: 0, y: 13.5, z: -66, w: 60, h: 22 } as const;
 // Plot area inside the chart quad, in uv units.
 const PLOT = { x0: 0.05, x1: 0.95, y0: 0.1, y1: 0.76 } as const;
+const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 const PATH_GLSL = /* glsl */ `
 const float SL_START = ${SL_START.toFixed(1)};
@@ -62,11 +64,6 @@ vec2 trackPath(float s) {
 }
 `;
 
-function smooth(a: number, b: number, x: number) {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
 /** CPU twin of trackPath() in PATH_GLSL. */
 function trackPath(s: number, out: { x: number; y: number }) {
   const w = smooth(SL_START - 24, SL_START - 4, s);
@@ -79,9 +76,10 @@ function trackPath(s: number, out: { x: number; y: number }) {
 
 // ---- Runtime state (module scope so update() never allocates) ----
 let ctx: StageContext | null = null;
+const bin = new Bin();
 let dist = 0;
 let nextRing = 0;
-let factsSent = 0;
+const facts = new Facts();
 let rings: RingLayer | null = null;
 let markers: Markers | null = null;
 let pills: LabelPills | null = null;
@@ -94,15 +92,12 @@ const ringSpecs: RingSpec[] = [];
 const ringHome = new Float32Array(48);
 const LABEL_LIFT = 1.4;
 const gateEvents: GameEvent[] = [];
-const facts: GameEvent[] = [];
 const barState = new Float32Array(24);
 const barHeight = new Float32Array(24);
 const packetFrom: Vector3[] = [];
 const packetTo: Vector3[] = [];
 const packetTime = new Float32Array(PACKETS);
 let packetNext = 0;
-const disposables: { dispose(): void }[] = [];
-const meshes: (Mesh | Points)[] = [];
 const uShared = {
   uDist: { value: 0 },
   uTime: { value: 0 },
@@ -110,10 +105,6 @@ const uShared = {
   /** 1 in comfort mode: straight ribbons, no scanlines, calmer panels. */
   uCalm: { value: 1 },
 };
-
-function pickHighlight(role: StageContext['role'], re: RegExp, fallback: string) {
-  return role.highlights.find((h) => re.test(h)) ?? fallback;
-}
 
 function buildRingLabels(role: StageContext['role']): string[] {
   const filters = ['Filter: publisher', 'Filter: date range', 'Filter: audience', 'Filter: region', 'Filter: device'];
@@ -130,19 +121,13 @@ function buildRingLabels(role: StageContext['role']): string[] {
 
 // ---------------------------------------------------------------- river
 function buildRiver(c: StageContext) {
-  const count = c.quality === 'high' ? 42000 : c.quality === 'medium' ? 28000 : 14700;
+  const count = tier(c.quality, 42000, 28000, 14700);
   const r = rng(1902);
   const seeds = new Float32Array(count * 4);
   for (let i = 0; i < seeds.length; i++) seeds[i] = r();
-  const geo = new BufferGeometry();
-  geo.setAttribute('aSeed', new BufferAttribute(seeds, 4));
-  // Positions are computed in the shader; three still needs a position attribute.
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(count * 3), 3));
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: { ...uShared, uSize: { value: c.quality === 'low' ? 1.25 : 1 }, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute vec4 aSeed;
       uniform float uDist;
@@ -152,7 +137,7 @@ function buildRiver(c: StageContext) {
       uniform float uCalm;
       varying vec3 vCol;
       varying float vA;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       const float L = 140.0;
       const vec3 DEEP = vec3(0.05, 0.42, 0.62);
       const vec3 CYAN = vec3(0.24, 0.88, 1.0);
@@ -231,21 +216,16 @@ function buildRiver(c: StageContext) {
         if (d > 1.0) discard;
         float a = exp(-d * 3.5) + (1.0 - smoothstep(0.0, 0.18, d)) * 0.6;
         gl_FragColor = vec4(vCol * a * vA * 0.8, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const pts = new Points(geo, mat);
-  pts.frustumCulled = false;
-  pts.renderOrder = 1;
-  disposables.push(geo, mat);
-  return pts;
+  return bin.track(new Points(pointCloud(count, { aSeed: { data: seeds, size: 4 } }), mat), 1);
 }
 
 // ---------------------------------------------------------------- sky
 function buildSky() {
-  const geo = new PlaneGeometry(420, 180);
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: { uTime: uShared.uTime, uBase: { value: new Color(meta.fog.color) } },
     depthWrite: false,
     vertexShader: /* glsl */ `
@@ -267,14 +247,12 @@ function buildSky() {
         vec3 col = uBase + vec3(0.0, 0.05, 0.08) * band + vec3(0.02, 0.18, 0.26) * core * 0.3;
         col += vec3(0.0, 0.08, 0.1) * aur * smoothstep(0.0, 40.0, y) * exp(-y * 0.03);
         gl_FragColor = vec4(col, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
+  const m = bin.track(new Mesh(new PlaneGeometry(420, 180), mat), -10);
   m.position.set(0, 10, -97);
-  m.renderOrder = -10;
-  disposables.push(geo, mat);
   return m;
 }
 
@@ -294,20 +272,13 @@ function buildPanels(c: StageContext) {
       meta2.push(11, 6.2, 0.72, r());
     }
   }
-  const base = new PlaneGeometry(1, 1);
-  const geo = new InstancedBufferGeometry();
-  geo.index = base.index;
-  geo.setAttribute('position', base.getAttribute('position'));
-  geo.setAttribute('uv', base.getAttribute('uv'));
-  geo.setAttribute('aPanel', new InstancedBufferAttribute(new Float32Array(data), 4));
-  geo.setAttribute('aMeta', new InstancedBufferAttribute(new Float32Array(meta2), 4));
-  geo.instanceCount = data.length / 4;
-  base.dispose();
-  const mat = new ShaderMaterial({
+  const geo = instanced(new PlaneGeometry(1, 1), data.length / 4, {
+    aPanel: { data: new Float32Array(data), size: 4 },
+    aMeta: { data: new Float32Array(meta2), size: 4 },
+  });
+  const mat = bin.shader({
     uniforms: { ...uShared, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     side: DoubleSide,
     defines: c.quality === 'low' ? { LOW: 1 } : {},
     vertexShader: /* glsl */ `
@@ -344,7 +315,7 @@ function buildPanels(c: StageContext) {
       varying float vType;
       varying float vDepth;
       varying float vNear;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       const vec3 CYAN = vec3(0.24, 0.88, 1.0);
       const vec3 VOLT = vec3(0.78, 1.0, 0.24);
       float h1(float n) { return fract(sin(n) * 43758.5453); }
@@ -423,15 +394,11 @@ function buildPanels(c: StageContext) {
         vec3 col = CYAN * (bg + grid + content * scan + frame * 0.9 + glowEdge + corner * 0.9 + sweep) + mix(CYAN, VOLT, 0.4) * volt * 0.5;
         float a = (1.0 - fogF(vDepth)) * vNear;
         gl_FragColor = vec4(col * a * 0.3, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = 2;
-  disposables.push(geo, mat);
-  return m;
+  return bin.track(new Mesh(geo, mat), 2);
 }
 
 // ---------------------------------------------------------------- thread
@@ -442,14 +409,9 @@ function buildThread() {
   const n = Math.floor((to - from) / step);
   const s = new Float32Array(n);
   for (let i = 0; i < n; i++) s[i] = from + i * step;
-  const geo = new BufferGeometry();
-  geo.setAttribute('aS', new BufferAttribute(s, 1));
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: { ...uShared, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute float aS;
       uniform float uDist;
@@ -458,7 +420,7 @@ function buildThread() {
       uniform float uCalm;
       varying float vA;
       varying float vV;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       ${PATH_GLSL}
       void main() {
         float z = uDist - aS;
@@ -481,15 +443,11 @@ function buildThread() {
         if (d > 1.0) discard;
         vec3 col = mix(vec3(0.24, 0.88, 1.0), vec3(0.5, 0.95, 0.65), vV);
         gl_FragColor = vec4(col * exp(-d * 3.0) * vA * 0.8, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const pts = new Points(geo, mat);
-  pts.frustumCulled = false;
-  pts.renderOrder = 3;
-  disposables.push(geo, mat);
-  return pts;
+  return bin.track(new Points(pointCloud(n, { aS: { data: s, size: 1 } }), mat), 3);
 }
 
 // ---------------------------------------------------------------- horizon chart
@@ -510,13 +468,8 @@ function buildChart(role: StageContext['role']) {
   g.fillStyle = '#c6ff3d';
   g.textAlign = 'right';
   g.fillText('● LIVE', 1016, 64);
-  const tex = new CanvasTexture(canvas);
-  tex.colorSpace = SRGBColorSpace;
-  tex.minFilter = LinearFilter;
-  tex.generateMipmaps = false;
-
-  const geo = new PlaneGeometry(CHART.w, CHART.h);
-  const mat = new ShaderMaterial({
+  const tex = bin.add(canvasTexture(canvas, { anisotropy: 1 }));
+  const mat = bin.shader({
     uniforms: {
       uTime: uShared.uTime,
       uCalm: uShared.uCalm,
@@ -527,16 +480,8 @@ function buildChart(role: StageContext['role']) {
       uFade: { value: 0 },
       uAspect: { value: CHART.w / CHART.h },
     },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
-    vertexShader: /* glsl */ `
-      varying vec2 vUv;
-      void main() {
-        vUv = uv;
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-      }
-    `,
+    ...ADDITIVE,
+    vertexShader: GLSL_UV_VERT,
     fragmentShader: /* glsl */ `
       uniform float uTime;
       uniform float uCalm;
@@ -616,14 +561,12 @@ function buildChart(role: StageContext['role']) {
         }
         float scan = mix(0.9 + 0.1 * sin(uv.y * 400.0 - uTime * 6.0), 1.0, uCalm);
         gl_FragColor = vec4(col * scan * uFade, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
+  const m = bin.track(new Mesh(new PlaneGeometry(CHART.w, CHART.h), mat));
   m.position.set(CHART.x, CHART.y, CHART.z);
-  m.renderOrder = 0;
-  disposables.push(geo, mat, tex);
   return { mesh: m, fade: mat.uniforms.uFade };
 }
 
@@ -633,15 +576,12 @@ function buildPackets() {
   const slot = new Float32Array(n * 2);
   for (let i = 0; i < PACKETS; i++)
     for (let j = 0; j < TRAIL; j++) slot.set([i, j / (TRAIL - 1)], (i * TRAIL + j) * 2);
-  const geo = new BufferGeometry();
-  geo.setAttribute('aSlot', new BufferAttribute(slot, 2));
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
   for (let i = 0; i < PACKETS; i++) {
     packetFrom.push(new Vector3());
     packetTo.push(new Vector3());
     packetTime[i] = -10;
   }
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: {
       uTime: uShared.uTime,
       uScale: uShared.uScale,
@@ -649,9 +589,7 @@ function buildPackets() {
       uTo: { value: packetTo },
       uStart: { value: packetTime },
     },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute vec2 aSlot;
       uniform float uTime;
@@ -685,18 +623,13 @@ function buildPackets() {
         if (d > 1.0) discard;
         vec3 col = mix(vec3(0.78, 1.0, 0.24), vec3(1.0), exp(-d * 10.0));
         gl_FragColor = vec4(col * exp(-d * 2.5) * vA, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
       }
     `,
   });
-  const pts = new Points(geo, mat);
-  pts.frustumCulled = false;
-  pts.renderOrder = 6;
-  disposables.push(geo, mat);
-  return pts;
+  return bin.track(new Points(pointCloud(n, { aSlot: { data: slot, size: 2 } }), mat), 6);
 }
 
-const FACT_DUE = [0.3, 0.72];
 const apPt = { x: 0, y: 0 };
 let chartFade: { value: number } | null = null;
 
@@ -707,20 +640,16 @@ const stage: Stage = {
     ctx = c;
     dist = 0;
     nextRing = 0;
-    factsSent = 0;
     pilot.reset();
     packetNext = 0;
-    disposables.length = 0;
-    meshes.length = 0;
     ringSpecs.length = 0;
     gateEvents.length = 0;
-    facts.length = 0;
     packetFrom.length = 0;
     packetTo.length = 0;
     uShared.uDist.value = 0;
     uShared.uTime.value = 0;
-    uShared.uScale.value = pointScale(c.renderer, c.camera);
-    calm = c.comfort !== false || c.reduced;
+    uShared.uScale.value = pixelScale(c.renderer, c.camera);
+    calm = calmMode(c);
     uShared.uCalm.value = calm ? 1 : 0;
     pullK = 0;
 
@@ -741,26 +670,22 @@ const stage: Stage = {
       const k = i / (RING_N - 1);
       barHeight[i] = Math.min(0.95, Math.max(0.12, 0.22 + 0.6 * k + 0.13 * Math.sin(i * 1.9) + 0.06 * Math.sin(i * 4.3)));
     }
-    facts.push(
-      {
-        type: 'fact',
-        text: pickHighlight(c.role, HIGHLIGHTS.covaler.dashboard, 'Built the Narratiive Dashboard for filtering and visualising publisher data.'),
-      },
-      {
-        type: 'fact',
-        text: pickHighlight(c.role, HIGHLIGHTS.covaler.delivery, 'Implemented CI/CD with Buildkite and Docker, and integrated AWS services.'),
-      },
+    const pick = (re: RegExp, fallback: string) => c.role.highlights.find((h) => re.test(h)) ?? fallback;
+    facts.start(
+      [
+        pick(HIGHLIGHTS.covaler.dashboard, 'Built the Narratiive Dashboard for filtering and visualising publisher data.'),
+        pick(HIGHLIGHTS.covaler.delivery, 'Implemented CI/CD with Buildkite and Docker, and integrated AWS services.'),
+      ],
+      [0.3, 0.72],
     );
 
-    const low = c.quality === 'low';
     // Filter rings are gates: volt, with the shared dashed ring and reticle.
-    rings = new RingLayer(ringSpecs, { color: c.palette.volt, hit: c.palette.flow, low, reduced: c.reduced }, meta.fog);
-    markers = new Markers(8, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm);
-    pills = new LabelPills(names.map((text) => ({ text })), c.renderer, c.palette, 3);
+    rings = bin.add(new RingLayer(ringSpecs, c, meta.fog));
+    markers = bin.add(new Markers(8, c.palette, calm, meta.fog));
+    pills = bin.add(new LabelPills(names.map((text) => ({ text })), c.renderer, c.palette, 3));
     const chart = buildChart(c.role);
     chartFade = chart.fade;
-    meshes.push(buildSky(), buildRiver(c), buildPanels(c), buildThread(), rings.mesh, chart.mesh, buildPackets(), markers.mesh, pills.mesh);
-    for (const m of meshes) c.root.add(m);
+    c.root.add(buildSky(), buildRiver(c), buildPanels(c), buildThread(), rings.mesh, chart.mesh, buildPackets(), markers.mesh, pills.mesh);
   },
 
   update(t, dt, p) {
@@ -769,7 +694,7 @@ const stage: Stage = {
     dist += c.speed * dt;
     uShared.uDist.value = dist;
     uShared.uTime.value = t;
-    uShared.uScale.value = pointScale(c.renderer, c.camera);
+    uShared.uScale.value = pixelScale(c.renderer, c.camera);
     rings.set(dist, t);
     if (chartFade) chartFade.value = Math.min(1, t / 1.5);
 
@@ -784,7 +709,7 @@ const stage: Stage = {
         const dx = c.player.pos.x - hx;
         const dy = c.player.pos.y - hy;
         const d = Math.sqrt(dx * dx + dy * dy);
-        const reach = Math.max(0, Math.min(1, (MAGNET_RANGE - d) / 1.2));
+        const reach = clamp01((MAGNET_RANGE - d) / 1.2);
         const pull = Math.min(MAGNET_MAX, d * 0.6) * reach * Math.min(1, (z + 16) / 12);
         const inv = d > 1e-4 ? pull / d : 0;
         r.x = hx + dx * inv;
@@ -833,7 +758,7 @@ const stage: Stage = {
     markers.end(t);
     pills.end(c.camera);
 
-    if (factsSent < facts.length && p >= FACT_DUE[factsSent]) c.emit(facts[factsSent++]);
+    facts.update(c, p);
   },
 
 
@@ -852,18 +777,13 @@ const stage: Stage = {
   },
 
   exit() {
-    for (const m of meshes) m.removeFromParent();
-    for (const d of disposables) d.dispose();
-    rings?.dispose();
-    markers?.dispose();
-    pills?.dispose();
+    ctx?.root.clear();
+    bin.dispose();
     rings = null;
     markers = null;
     pills = null;
     chartFade = null;
     ctx = null;
-    meshes.length = 0;
-    disposables.length = 0;
   },
 };
 

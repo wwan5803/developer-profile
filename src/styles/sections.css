@@ -170,22 +170,6 @@
   }
 }
 
-.card--flat {
-  background: transparent;
-  box-shadow: none;
-}
-
-.card--plain::before,
-.card--plain::after {
-  content: none;
-}
-
-.card--raised {
-  background:
-    linear-gradient(to bottom, rgb(255 255 255 / 0.03), transparent 40%),
-    var(--surface-2);
-}
-
 /* ---- Chip ---------------------------------------------------------------- */
 .chip {
   display: inline-flex;
@@ -210,23 +194,10 @@
   border-color: rgb(var(--volt-rgb) / 0.3);
 }
 
-.chip--flow {
-  color: var(--flow);
-  background: var(--flow-soft);
-  border-color: rgb(var(--flow-rgb) / 0.3);
-}
-
-.chip--heat {
-  color: var(--heat);
-  background: var(--heat-soft);
-  border-color: rgb(var(--heat-rgb) / 0.3);
-}
-
 .chips {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3xs) var(--space-2xs);
-  list-style: none;
 }
 
 /* ---- Buttons ------------------------------------------------------------- */
@@ -265,7 +236,6 @@
   transition: opacity var(--dur-base) var(--ease-out-expo);
 }
 
-.btn__icon,
 .btn > svg {
   flex: none;
   width: 1em;
@@ -303,7 +273,6 @@
   .btn:hover::after {
     opacity: 1;
   }
-  .btn:hover .btn__icon,
   .btn:hover > svg {
     transform: translateX(3px);
   }
@@ -314,29 +283,6 @@
 }
 
 /* ---- Utilities ----------------------------------------------------------- */
-.mono {
-  font-family: var(--font-mono);
-  font-size: 0.875em;
-  letter-spacing: 0.02em;
-  font-variant-numeric: tabular-nums;
-}
-
-.label {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-
-.dim {
-  color: var(--ink-dim);
-}
-
-.volt {
-  color: var(--volt);
-}
-
 .visually-hidden {
   position: absolute !important;
   width: 1px !important;
@@ -348,57 +294,6 @@
   clip-path: inset(50%) !important;
   white-space: nowrap !important;
   border: 0 !important;
-}
-
-.rule {
-  height: 1px;
-  border: 0;
-  background: var(--line);
-}
-
-/* 12-column grid. Children span the full row until a span class applies. */
-.grid-12 {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 1fr));
-  gap: var(--space-m);
-}
-
-.grid-12 > * {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-@media (min-width: 760px) {
-  .grid-12 > .span-md-6 {
-    grid-column: span 6;
-  }
-  .grid-12 > .span-md-4 {
-    grid-column: span 4;
-  }
-  .grid-12 > .span-md-8 {
-    grid-column: span 8;
-  }
-}
-
-@media (min-width: 1024px) {
-  .grid-12 > .span-3 {
-    grid-column: span 3;
-  }
-  .grid-12 > .span-4 {
-    grid-column: span 4;
-  }
-  .grid-12 > .span-5 {
-    grid-column: span 5;
-  }
-  .grid-12 > .span-6 {
-    grid-column: span 6;
-  }
-  .grid-12 > .span-7 {
-    grid-column: span 7;
-  }
-  .grid-12 > .span-8 {
-    grid-column: span 8;
-  }
 }
 
 /* ---- Print --------------------------------------------------------------- */

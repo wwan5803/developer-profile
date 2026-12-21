@@ -1,25 +1,15 @@
 // Stage registry. Loads the six career stages in order and falls back to the
 // stub for any module that is missing or fails to load, so a stage still in
-// progress never breaks the build or the run. Each stage's metadata lives in a
-// tiny `<id>.meta.ts` that both the stage and this registry import.
-import type { Stage, StageMeta } from '../contract';
+// progress never breaks the build or the run. Each stage's metadata lives in
+// meta.ts, which both the stage and this registry import.
+import type { Stage } from '../contract';
 import { makeStub } from './_stub';
-import sk8tech from './sk8tech.meta';
-import acy from './acy.meta';
-import covaler from './covaler.meta';
-import centr from './centr.meta';
-import onetwo from './onetwo.meta';
-import everest from './everest.meta';
+import { STAGE_META } from './meta';
 
-export const STAGE_ORDER = ['sk8tech', 'acy', 'covaler', 'centr', 'onetwo', 'everest'] as const;
-export type StageId = (typeof STAGE_ORDER)[number];
-
-/** The real metadata of every stage, available before any stage code loads. */
-export const STAGE_META: Record<StageId, StageMeta> = { sk8tech, acy, covaler, centr, onetwo, everest };
-
+type StageId = keyof typeof STAGE_META;
 type Mod = { default?: Stage };
-// Only stage modules: helpers (`_*.ts`), metadata and this file are excluded.
-const modules = import.meta.glob<Mod>(['./*.ts', '!./index.ts', '!./_*.ts', '!./*.meta.ts']);
+// Only stage modules: helpers (`_*.ts`, kit/), metadata and this file are excluded.
+const modules = import.meta.glob<Mod>(['./*.ts', '!./index.ts', '!./_*.ts', '!./meta.ts']);
 
 function isStage(s: unknown): s is Stage {
   const st = s as Stage | undefined;
@@ -31,7 +21,7 @@ function isStage(s: unknown): s is Stage {
 export async function loadStages(): Promise<{ stages: Stage[]; stubbed: StageId[] }> {
   const stubbed: StageId[] = [];
   const stages = await Promise.all(
-    STAGE_ORDER.map(async (id) => {
+    (Object.keys(STAGE_META) as StageId[]).map(async (id) => {
       const load = modules[`./${id}.ts`];
       if (load) {
         try {

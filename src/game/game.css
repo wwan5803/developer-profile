@@ -14,6 +14,9 @@
 }
 
 html.od {
+  /* The HUD's top and bottom edges, clear of notches and home bars. */
+  --hud-top: max(0.9rem, env(safe-area-inset-top));
+  --hud-bottom: max(1rem, env(safe-area-inset-bottom));
   height: 100%;
   background: var(--bg);
   color-scheme: dark;
@@ -113,8 +116,8 @@ html.od {
 /* A still frame and horizon ticks while flying: a fixed reference against the moving world. */
 .od-frame {
   position: fixed;
-  inset: calc(max(0.9rem, env(safe-area-inset-top)) + 3.4rem) max(0.75rem, env(safe-area-inset-right))
-    calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem) max(0.75rem, env(safe-area-inset-left));
+  inset: calc(var(--hud-top) + 3.4rem) max(0.75rem, env(safe-area-inset-right)) calc(var(--hud-bottom) + 3.6rem)
+    max(0.75rem, env(safe-area-inset-left));
   z-index: 4;
   pointer-events: none;
   opacity: 0;
@@ -181,15 +184,35 @@ html.od {
 
 /* ---- Shared bits ----------------------------------------------------------- */
 
+/* Small mono labels. */
+.od-eyebrow,
+.od-toggle,
+.od-link,
+.od-best,
+.od-res__stat dt,
+.od-res__best,
+.od-res__k,
+.od-res__sh {
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+
+/* Glass pills over the live scene. */
+.od-btn,
+.od-chip {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-pill);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
 .od-eyebrow {
   display: inline-flex;
   align-items: center;
   gap: 0.75em;
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-eyebrow__dot {
   position: relative;
@@ -226,10 +249,6 @@ html.od {
   white-space: nowrap;
   color: var(--ink);
   background: rgb(var(--bg-rgb) / 0.55);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   transition: border-color var(--dur-fast), background-color var(--dur-fast), color var(--dur-fast);
 }
 .od-btn kbd {
@@ -240,12 +259,6 @@ html.od {
   width: 2.5rem;
   padding: 0;
   justify-content: center;
-}
-@media (hover: hover) {
-  .od-btn:hover {
-    border-color: var(--volt-dim);
-    background: rgb(var(--volt-rgb) / 0.08);
-  }
 }
 
 /* ---- Title screen -------------------------------------------------------- */
@@ -399,7 +412,16 @@ html.od {
   color: var(--volt);
   transition: transform var(--dur-base) var(--ease-spring);
 }
+/* Hover lift on pointer devices. Before :active, which must win while pressed. */
 @media (hover: hover) {
+  .od-btn:hover {
+    border-color: var(--volt-dim);
+    background: rgb(var(--volt-rgb) / 0.08);
+  }
+  .od-cta:hover {
+    transform: translateY(-2px);
+    border-color: var(--volt-dim);
+  }
   .od-launch:hover {
     transform: translateY(-2px) scale(1.02);
     box-shadow:
@@ -461,11 +483,7 @@ html.od {
   align-items: center;
   gap: 0.6rem;
   min-height: 2.75rem;
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-toggle__track {
   position: relative;
@@ -505,12 +523,8 @@ html.od {
   align-items: center;
   gap: 0.5em;
   min-height: 2.75rem;
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.14em;
-  text-transform: uppercase;
   text-decoration: none;
-  color: var(--ink-dim);
   transition: color var(--dur-fast);
 }
 .od-link:hover {
@@ -566,11 +580,7 @@ html.od {
   position: absolute;
   top: max(var(--gutter), env(safe-area-inset-top));
   right: var(--gutter);
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-fallback {
   max-width: 50ch;
@@ -604,40 +614,6 @@ html.od {
     display: none;
   }
 }
-@media (max-width: 640px) {
-  .od-title {
-    grid-template-rows: 1fr;
-  }
-  .od-title::before {
-    background:
-      linear-gradient(0deg, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.7) 45%, transparent 75%),
-      linear-gradient(180deg, rgb(var(--bg-rgb) / 0.5), transparent 20%);
-  }
-  .od-title__inner {
-    gap: 0.8rem;
-    padding-bottom: 0.5rem;
-  }
-  .od-title__h {
-    font-size: clamp(3.2rem, 17.5vw, 5.5rem);
-  }
-  .od-title__sub {
-    font-size: var(--step-1);
-  }
-  .od-title__launch {
-    width: 100%;
-  }
-  .od-launch {
-    width: 100%;
-    justify-content: space-between;
-  }
-  .od-launch__key {
-    display: none;
-  }
-  .od-best {
-    left: var(--gutter);
-    right: auto;
-  }
-}
 @media (max-height: 560px) and (min-width: 641px) {
   .od-title__h {
     font-size: clamp(3rem, 15vh, 7rem);
@@ -657,7 +633,7 @@ html.od {
   justify-content: space-between;
   align-items: flex-start;
   gap: 1rem;
-  padding: calc(max(0.9rem, env(safe-area-inset-top)) + 6px) var(--gutter) 0;
+  padding: calc(var(--hud-top) + 6px) var(--gutter) 0;
   pointer-events: none;
   font-family: var(--font-mono);
   font-size: max(0.75rem, var(--step--2));
@@ -708,11 +684,7 @@ html.od {
   gap: 0.6em;
   padding: 0.45rem 0.85rem;
   color: var(--ink);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius-pill);
   background: rgb(var(--bg-rgb) / 0.8);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
   white-space: nowrap;
 }
 .od-chip__dot {
@@ -810,7 +782,7 @@ html.od {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0 var(--gutter) max(1rem, env(safe-area-inset-bottom));
+  padding: 0 var(--gutter) var(--hud-bottom);
   pointer-events: none;
   animation: od-fade 0.6s 0.3s both;
 }
@@ -823,37 +795,6 @@ html.od {
 }
 .od-ctrl [data-sound-hud][aria-pressed='false'] .od-snd-wave {
   opacity: 0.2;
-}
-
-@media (max-width: 640px) {
-  .od-hud {
-    padding-inline: 0.9rem;
-  }
-  .od-hud__left,
-  .od-hud__right {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-  }
-  .od-hud__right {
-    align-items: flex-end;
-  }
-  .od-stat b {
-    font-size: var(--step-0);
-  }
-  .od-ctrl {
-    padding-inline: 0.9rem;
-    gap: 0.4rem;
-  }
-  .od-ctrl .od-btn {
-    padding: 0 0.8rem;
-  }
-  .od-ctrl .od-btn--icon {
-    padding: 0;
-  }
-  .od-ctrl kbd {
-    display: none;
-  }
 }
 
 /* ---- Floating pickup labels ------------------------------------------------- */
@@ -909,11 +850,6 @@ html.od {
 }
 .od-float[data-kind='hit'] small {
   color: #ffb08f;
-}
-@media (max-width: 640px) {
-  .od-float {
-    font-size: 16px;
-  }
 }
 
 /* ---- Title card --------------------------------------------------------------- */
@@ -1094,13 +1030,10 @@ html.od {
 }
 /* Comfort: the card fades; it does not zoom or blur. */
 .od[data-comfort] .od-card.is-on .od-card__verb {
-  animation: od-fade-in 0.7s 0.1s ease-out both;
+  animation: od-fade 0.7s 0.1s ease-out both;
 }
 .od[data-comfort] .od-card.is-out > * {
   animation: od-fade-out 0.5s ease-in-out both !important;
-}
-@keyframes od-fade-in {
-  from { opacity: 0; }
 }
 @keyframes od-fade-out {
   to { opacity: 0; }
@@ -1111,7 +1044,7 @@ html.od {
 .od-toast {
   position: fixed;
   left: 50%;
-  bottom: calc(max(1rem, env(safe-area-inset-bottom)) + 3.6rem);
+  bottom: calc(var(--hud-bottom) + 3.6rem);
   z-index: 9;
   display: flex;
   align-items: baseline;
@@ -1292,11 +1225,7 @@ html.od {
   border-left: 1px solid var(--line);
 }
 .od-res__stat dt {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-res__stat dd {
   font-family: var(--font-display);
@@ -1315,11 +1244,7 @@ html.od {
   color: var(--volt);
 }
 .od-res__best {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-res__best b {
   color: var(--volt);
@@ -1345,11 +1270,7 @@ html.od {
   background: var(--charge);
 }
 .od-res__k {
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
   letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-res__level {
   margin-top: 0.2rem;
@@ -1404,12 +1325,6 @@ html.od {
   color: var(--volt);
   border-color: var(--volt-dim);
 }
-@media (hover: hover) {
-  .od-cta:hover {
-    transform: translateY(-2px);
-    border-color: var(--volt-dim);
-  }
-}
 
 .od-res__skills {
   grid-area: skills;
@@ -1420,12 +1335,9 @@ html.od {
 }
 .od-res__sh {
   margin-bottom: 0.9rem;
-  font-family: var(--font-mono);
   font-weight: 500;
   font-size: var(--step--1);
   letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
 }
 .od-skills {
   display: flex;
@@ -1545,7 +1457,71 @@ html.od {
     grid-template-areas: 'head' 'score' 'you' 'skills' 'route';
   }
 }
+/* Phones. */
 @media (max-width: 640px) {
+  .od-title {
+    grid-template-rows: 1fr;
+  }
+  .od-title::before {
+    background:
+      linear-gradient(0deg, rgb(var(--bg-rgb) / 0.95) 0%, rgb(var(--bg-rgb) / 0.7) 45%, transparent 75%),
+      linear-gradient(180deg, rgb(var(--bg-rgb) / 0.5), transparent 20%);
+  }
+  .od-title__inner {
+    gap: 0.8rem;
+    padding-bottom: 0.5rem;
+  }
+  .od-title__h {
+    font-size: clamp(3.2rem, 17.5vw, 5.5rem);
+  }
+  .od-title__sub {
+    font-size: var(--step-1);
+  }
+  .od-title__launch {
+    width: 100%;
+  }
+  .od-launch {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .od-launch__key {
+    display: none;
+  }
+  .od-best {
+    left: var(--gutter);
+    right: auto;
+  }
+  .od-hud {
+    padding-inline: 0.9rem;
+  }
+  .od-hud__left,
+  .od-hud__right {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.35rem;
+  }
+  .od-hud__right {
+    align-items: flex-end;
+  }
+  .od-stat b {
+    font-size: var(--step-0);
+  }
+  .od-ctrl {
+    padding-inline: 0.9rem;
+    gap: 0.4rem;
+  }
+  .od-ctrl .od-btn {
+    padding: 0 0.8rem;
+  }
+  .od-ctrl .od-btn--icon {
+    padding: 0;
+  }
+  .od-ctrl kbd {
+    display: none;
+  }
+  .od-float {
+    font-size: 16px;
+  }
   .od-res__stats {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     justify-content: stretch;

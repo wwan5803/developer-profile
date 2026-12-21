@@ -1,10 +1,10 @@
+import type { Quality } from '../perf/quality';
+
 /**
  * Builds the "Live Grid" network once, on the CPU: a jittered grid of device
  * nodes, a few hub nodes, and a sparse k-nearest-neighbour edge list. Every
  * edge is oriented towards its nearest hub, so pulses flow into the hubs.
  */
-
-export type Quality = 'high' | 'medium' | 'low';
 
 export interface GridData {
   /** Node positions as x, 0, z (height comes from the vertex shader). */
@@ -19,13 +19,10 @@ export interface GridData {
   lineProg: Float32Array;
   /** Per vertex: pulse phase, speed, colour (0 volt, 1 flow, 2 heat), normalised distance of the edge start. */
   lineEdge: Float32Array;
-  nodeCount: number;
-  edgeCount: number;
-  spacing: number;
 }
 
 /** Plane extents in world units. The camera sits near z = 9, looking towards -z. */
-export const FIELD = { width: 58, zNear: 6, zFar: -24, centreX: 0, centreZ: -6 } as const;
+const FIELD = { width: 58, zNear: 6, zFar: -24, centreX: 0, centreZ: -6 } as const;
 
 const NODE_COUNT: Record<Quality, number> = { high: 2400, medium: 1400, low: 600 };
 
@@ -197,5 +194,5 @@ export function buildGrid(quality: Quality): GridData {
     }
   }
 
-  return { nodePos, nodeData, hubPos, hubData, linePos, lineProg, lineEdge, nodeCount: n, edgeCount, spacing };
+  return { nodePos, nodeData, hubPos, hubData, linePos, lineProg, lineEdge };
 }

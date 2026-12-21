@@ -2,6 +2,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
 import { profile } from '../src/data/profile.ts';
+import { SECTIONS as ALL_SECTIONS } from '../src/data/sections.ts';
 
 // Stands in for Google Fonts, so no test needs the network. Arial and Liberation
 // Sans share their widths, and at 107% they set the CV's text as wide as Inter
@@ -36,7 +37,7 @@ const test = base.extend<{ problems: string[] }>({
   ],
 });
 
-const SECTIONS = ['impact', 'career', 'build', 'work', 'stack', 'philosophy', 'contact'];
+const SECTIONS = ALL_SECTIONS.map((s) => s.id);
 const PAGES = ['/', '/cv/', '/game/'];
 
 /** Opens a page in its lightest graphics tier, unless told otherwise, and waits until its scripts have set it up. */

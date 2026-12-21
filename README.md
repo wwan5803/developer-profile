@@ -69,7 +69,7 @@ To move to a custom domain:
 
 [`ARCHITECTURE.md`](ARCHITECTURE.md) covers the design tokens, file ownership, module contracts and budgets. In short:
 
-- `index.html` is the shell, with one `<section data-section="…">` per CV section.
+- `index.html` is the shell. The build writes one `<section data-section="…">` per CV section into it, from the list in `src/data/sections.ts`.
 - `src/main.ts` mounts the hero copy and the HUD, then every section module (`src/sections/*`). If one section fails to load, it shows a message with a reload link and a link to the plain CV, and the rest of the page carries on. Each section module exports `mount(root, profile)` and imports its own stylesheet from `src/styles/sections/`.
 - `src/motion/*` drives behaviour through data attributes: `data-reveal`, `data-counter`, `data-scramble`, `data-magnetic`, `data-tilt`, smooth anchors, the scroll-progress bar and the custom cursor.
 - `src/scene/*` is the WebGL hero. It is loaded with a dynamic `import()` after the content renders. If WebGL is unavailable, the hero falls back to a static CSS gradient.

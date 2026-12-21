@@ -1,9 +1,10 @@
 import '../styles/sections/skills.css';
-import type { Profile, SkillGroup } from '../data/types';
+import type { Profile } from '../data/types';
 import { $, $$, esc } from '../ui/dom';
 import { addFrame } from '../perf/loop';
 import { whenVisible } from '../perf/visibility';
 import { prefersReducedMotion } from '../perf/quality';
+import { head } from './shared';
 
 /**
  * Skills that belong together across groups. Names are matched loosely
@@ -22,10 +23,7 @@ const AFFINITY: string[][] = [
 ];
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const matches = (name: string, key: string) => {
-  const n = norm(name);
-  return n === key || n.startsWith(key);
-};
+const matches = (name: string, key: string) => norm(name).startsWith(key);
 
 interface SkNode {
   group: number;
@@ -37,29 +35,19 @@ interface SkNode {
   /** Base radius in CSS pixels before scale. */
   size: number;
   r: number;
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
+  x: number; y: number; vx: number; vy: number;
   /** Current spring target (overview or focus layout). */
-  hx: number;
-  hy: number;
-  /** Direction of the label, away from the hub. */
-  ca: number;
-  sa: number;
+  hx: number; hy: number;
+  /** Direction of the label, away from the hub, as cosine and sine. */
+  ca: number; sa: number;
   phase: number;
-  alpha: number;
-  target: number;
+  alpha: number; target: number;
   neighbours: number[];
-  /** Index of the matching list item, for list-to-canvas hover. */
+  /** The matching list item, for list-to-canvas hover. Hubs have none. */
   li: HTMLElement | null;
 }
 
-interface SkLink {
-  a: number;
-  b: number;
-  cross: boolean;
-}
+interface SkLink { a: number; b: number; cross: boolean }
 
 const DASH = [2, 5];
 const SOLID: number[] = [];
@@ -74,49 +62,35 @@ function pips(level: number): string {
 
 const yearsText = (y?: number) => (y ? `${y} yr${y === 1 ? '' : 's'}` : '');
 
-export function mount(root: HTMLElement, profile: Profile): () => void {
-  const groups: SkillGroup[] = profile.skills ?? [];
+export function mount(root: HTMLElement, { skills: groups }: Profile): void {
   const tone = (i: number) => (i % 2 === 0 ? 'volt' : 'flow');
 
   const listMarkup = groups
-    .map(
-      (g, gi) => `
+    .map((g, gi) => `
       <section class="skills__group" data-group="${gi}" data-tone="${tone(gi)}" aria-labelledby="skills-group-${gi}">
         <h3 class="skills__group-title" id="skills-group-${gi}"><span class="skills__swatch" aria-hidden="true"></span>${esc(g.name)}</h3>
         <ul class="skills__items" role="list">
           ${g.skills
-            .map(
-              (s) => `
+            .map((s) => `
             <li class="skills__item">
               <span class="skills__name">${esc(s.name)}</span>
               ${pips(s.level)}
               <span class="skills__years">${s.years ? esc(yearsText(s.years)) : ''}</span>
-            </li>`,
-            )
+            </li>`)
             .join('')}
         </ul>
-      </section>`,
-    )
+      </section>`)
     .join('');
 
   root.innerHTML = `
     <div class="section__inner">
-      <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>05</span> Stack</p>
-        <h2 class="section__title" id="stack-title">The toolkit, wired together</h2>
-        <p class="section__lede">Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects.</p>
-      </header>
-      ${
-        groups.length
-          ? `<div class="skills__layout">
+      ${head('skills', 'The toolkit, wired together', 'Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects.')}
+      <div class="skills__layout">
         <div class="skills__stage" data-reveal>
           <div class="skills__filters" role="group" aria-label="Highlight a skill group on the circuit board">
             <button type="button" class="chip skills__chip" data-filter="-1" aria-pressed="true">All</button>
             ${groups
-              .map(
-                (g, gi) =>
-                  `<button type="button" class="chip skills__chip" data-filter="${gi}" data-tone="${tone(gi)}" aria-pressed="false">${esc(g.name)}</button>`,
-              )
+              .map((g, gi) => `<button type="button" class="chip skills__chip" data-filter="${gi}" data-tone="${tone(gi)}" aria-pressed="false">${esc(g.name)}</button>`)
               .join('')}
           </div>
           <div class="skills__board">
@@ -126,12 +100,8 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
           <p class="skills__hint" aria-hidden="true">Hover a node to trace its links. Pick a group to isolate it.</p>
         </div>
         <div class="skills__list" data-reveal="stagger">${listMarkup}</div>
-      </div>`
-          : `<p class="skills__empty">Skills are being catalogued.</p>`
-      }
+      </div>
     </div>`;
-
-  if (!groups.length) return () => {};
 
   const canvas = $<HTMLCanvasElement>('.skills__canvas', root)!;
   const board = $<HTMLElement>('.skills__board', root)!;
@@ -141,8 +111,13 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     board.hidden = true;
-    return () => {};
+    return;
   }
+  const c = ctx; // a const, so the functions below see it as non-null
+  const circle = (x: number, y: number, r: number) => {
+    c.beginPath();
+    c.arc(x, y, r, 0, Math.PI * 2);
+  };
 
   // ---- Colours and fonts from the design tokens ----
   const cs = getComputedStyle(root);
@@ -154,8 +129,6 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     heat: tok('--heat', fg),
     ink: tok('--ink', fg),
     dim: tok('--ink-dim', fg),
-    faint: tok('--ink-faint', tok('--ink-dim', fg)),
-    line: tok('--line', fg),
     lineStrong: tok('--line-strong', tok('--line', fg)),
     bg: tok('--bg', 'transparent'),
   };
@@ -187,9 +160,9 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     for (const s of g.skills) {
       const idx = nodes.length;
       const lv = Math.max(1, Math.min(5, s.level || 1));
-      nodes.push(makeNode({ group: gi, hub: false, name: s.name, level: lv, years: s.years, size: 2.2 + lv * 1.25 }));
-      nodes[idx].li = listItems[liCursor++] ?? null;
-      if (nodes[idx].li) nodes[idx].li!.dataset.node = String(idx);
+      const li = listItems[liCursor++];
+      li.dataset.node = String(idx);
+      nodes.push(makeNode({ group: gi, hub: false, name: s.name, level: lv, years: s.years, size: 2.2 + lv * 1.25, li }));
       links.push({ a: hub, b: idx, cross: false });
       nodes[hub].neighbours.push(idx);
       nodes[idx].neighbours.push(hub);
@@ -220,25 +193,16 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
 
   // ---- State ----
   const reduced = prefersReducedMotion();
-  let W = 0;
-  let H = 0;
-  let dpr = 1;
-  let scale = 1;
+  let W = 0, H = 0, dpr = 1, scale = 1;
   const core = { x: 0, y: 0, alpha: 1 };
-  let filter = -1;
-  let hover = -1;
+  let filter = -1, hover = -1;
   let showAllLabels = false;
-  let fontHub = '';
-  let fontSat = '';
-  let fontSatFocus = '';
-  let laidOut = false;
-  let visible = false;
+  let fontHub = '', fontSat = '', fontSatFocus = '';
+  let laidOut = false, visible = false;
   let stopLoop: (() => void) | null = null;
-  let wakeAt = -1;
-  let energy = 0;
-  let px = -1e4;
-  let py = -1e4;
-  let pointerInside = false;
+  let wakeAt = -1, energy = 0;
+  // The pointer, in canvas pixels.
+  let px = -1e4, py = -1e4, pointerInside = false;
 
   // ---- Layout: computes spring targets; runs on resize and filter changes only ----
   function layout() {
@@ -286,13 +250,16 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     }
     core.x = cx;
     core.y = cy;
-    if (!laidOut || reduced) {
-      for (const nd of nodes) {
-        nd.x = nd.hx;
-        nd.y = nd.hy;
-        nd.vx = nd.vy = 0;
-      }
-      laidOut = true;
+    if (!laidOut || reduced) snap();
+    laidOut = true;
+  }
+
+  /** Puts every node at rest on its spring target. */
+  function snap() {
+    for (const nd of nodes) {
+      nd.x = nd.hx;
+      nd.y = nd.hy;
+      nd.vx = nd.vy = 0;
     }
   }
 
@@ -310,20 +277,17 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
 
   // ---- Drawing (no allocations) ----
   function draw() {
-    ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx!.clearRect(0, 0, W, H);
-    const c = ctx!;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, W, H);
     const hn = hover >= 0 ? nodes[hover] : null;
-    const coreAlpha = filter >= 0 ? 0 : 1;
-    core.alpha += (coreAlpha - core.alpha) * (reduced ? 1 : 0.12);
+    core.alpha += ((filter >= 0 ? 0 : 1) - core.alpha) * (reduced ? 1 : 0.12);
 
     // Core bus: faint traces from the centre to each hub, like a backplane.
     if (core.alpha > 0.01) {
       c.lineWidth = 1;
       c.strokeStyle = C.lineStrong;
       c.setLineDash(SOLID);
-      for (let gi = 0; gi < hubIndex.length; gi++) {
-        const h = nodes[hubIndex[gi]];
+      for (const h of hubIndex.map((i) => nodes[i])) {
         c.globalAlpha = core.alpha * h.alpha * 0.8;
         c.beginPath();
         // Orthogonal "circuit" routing: horizontal then vertical.
@@ -336,15 +300,13 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       c.fillStyle = C.bg;
       c.strokeStyle = C.volt;
       c.lineWidth = 1.5;
-      c.beginPath();
-      c.arc(core.x, core.y, 5 * scale, 0, Math.PI * 2);
+      circle(core.x, core.y, 5 * scale);
       c.fill();
       c.stroke();
     }
 
     // Links.
-    for (let i = 0; i < links.length; i++) {
-      const l = links[i];
+    for (const l of links) {
       const a = nodes[l.a];
       const b = nodes[l.b];
       const touches = hn !== null && (l.a === hover || l.b === hover);
@@ -387,20 +349,17 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       if (nd.hub) {
         c.globalAlpha = nd.alpha * 0.14;
         c.fillStyle = col;
-        c.beginPath();
-        c.arc(nd.x, nd.y, nd.r * 2.4, 0, Math.PI * 2);
+        circle(nd.x, nd.y, nd.r * 2.4);
         c.fill();
         c.globalAlpha = nd.alpha;
         c.fillStyle = C.bg;
         c.strokeStyle = col;
         c.lineWidth = 1.5;
-        c.beginPath();
-        c.arc(nd.x, nd.y, nd.r, 0, Math.PI * 2);
+        circle(nd.x, nd.y, nd.r);
         c.fill();
         c.stroke();
         c.fillStyle = col;
-        c.beginPath();
-        c.arc(nd.x, nd.y, nd.r * 0.45, 0, Math.PI * 2);
+        circle(nd.x, nd.y, nd.r * 0.45);
         c.fill();
         c.font = fontHub;
         c.textAlign = 'center';
@@ -408,20 +367,18 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
         c.fillText(nd.label, nd.x, nd.y + nd.r + 13 * scale);
       } else {
         c.fillStyle = col;
-        c.beginPath();
-        c.arc(nd.x, nd.y, isHover ? nd.r * 1.35 : nd.r, 0, Math.PI * 2);
+        circle(nd.x, nd.y, isHover ? nd.r * 1.35 : nd.r);
         c.fill();
         if (isHover) {
           c.strokeStyle = C.ink;
           c.lineWidth = 1;
-          c.beginPath();
-          c.arc(nd.x, nd.y, nd.r * 1.35 + 4, 0, Math.PI * 2);
+          circle(nd.x, nd.y, nd.r * 1.35 + 4);
           c.stroke();
         }
         const focused = filter === nd.group || (hn !== null && hn.group === nd.group);
         if (focused || showAllLabels || isHover) {
           c.font = filter === nd.group ? fontSatFocus : fontSat;
-          c.fillStyle = isHover ? C.ink : focused ? C.ink : C.dim;
+          c.fillStyle = isHover || focused ? C.ink : C.dim;
           c.textAlign = nd.ca > 0.25 ? 'left' : nd.ca < -0.25 ? 'right' : 'center';
           const off = nd.r + 6;
           const dy = Math.abs(nd.ca) <= 0.25 ? (nd.sa > 0 ? 8 : -8) : 0;
@@ -469,27 +426,16 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       nd.x += nd.vx * dt;
       nd.y += nd.vy * dt;
       nd.alpha += (nd.target - nd.alpha) * ease;
-      if (
-        !restless &&
-        (Math.abs(nd.vx) > 0.4 ||
-          Math.abs(nd.vy) > 0.4 ||
-          Math.abs(nd.x - nd.hx) > 0.08 ||
-          Math.abs(nd.y - nd.hy) > 0.08 ||
-          Math.abs(nd.alpha - nd.target) > 0.004)
-      ) {
-        restless = true;
-      }
+      restless ||=
+        Math.abs(nd.vx) > 0.4 || Math.abs(nd.vy) > 0.4 ||
+        Math.abs(nd.x - nd.hx) > 0.08 || Math.abs(nd.y - nd.hy) > 0.08 ||
+        Math.abs(nd.alpha - nd.target) > 0.004;
     }
     draw();
     if (!restless) {
       // Settled: snap exactly to rest, draw once more, and leave the loop.
-      for (let i = 0; i < nodes.length; i++) {
-        const nd = nodes[i];
-        nd.x = nd.hx;
-        nd.y = nd.hy;
-        nd.vx = nd.vy = 0;
-        nd.alpha = nd.target;
-      }
+      snap();
+      for (const nd of nodes) nd.alpha = nd.target;
       core.alpha = filter >= 0 ? 0 : 1;
       draw();
       sleep();
@@ -497,17 +443,12 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   }
 
   function sleep() {
-    if (stopLoop) {
-      stopLoop();
-      stopLoop = null;
-    }
+    stopLoop?.();
+    stopLoop = null;
   }
 
   function wake() {
-    if (reduced) {
-      draw();
-      return;
-    }
+    if (reduced) return draw();
     wakeAt = -1;
     if (!stopLoop && visible && W > 0) stopLoop = addFrame(frame);
   }
@@ -528,19 +469,12 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     draw();
     wake();
   }
-  const ro = new ResizeObserver(resize);
-  ro.observe(board);
+  new ResizeObserver(resize).observe(board);
 
-  const unwatch = whenVisible(
+  whenVisible(
     board,
-    () => {
-      visible = true;
-      wake();
-    },
-    () => {
-      visible = false;
-      sleep();
-    },
+    () => { visible = true; wake(); },
+    () => { visible = false; sleep(); },
   );
 
   // ---- Tooltip ----
@@ -597,21 +531,21 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     py = e.clientY - r.top;
   };
 
-  const onMove = (e: PointerEvent) => {
+  canvas.addEventListener('pointermove', (e) => {
     local(e);
     pointerInside = e.pointerType === 'mouse' && !reduced;
     setHover(pick(px, py));
     if (hover >= 0) showTip(hover);
     wake();
-  };
-  const onLeave = (e: PointerEvent) => {
+  });
+  canvas.addEventListener('pointerleave', (e) => {
     if (e.pointerType !== 'mouse') return;
     pointerInside = false;
     px = py = -1e4;
     setHover(-1);
     wake();
-  };
-  const onDown = (e: PointerEvent) => {
+  });
+  canvas.addEventListener('pointerdown', (e) => {
     local(e);
     const i = pick(px, py);
     if (i >= 0 && nodes[i].hub) {
@@ -619,11 +553,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       return;
     }
     setHover(i);
-  };
-
-  canvas.addEventListener('pointermove', onMove);
-  canvas.addEventListener('pointerleave', onLeave);
-  canvas.addEventListener('pointerdown', onDown);
+  });
 
   // ---- Filters ----
   function setFilter(gi: number) {
@@ -636,39 +566,23 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     updateTargets();
     wake();
   }
-  const onChip = (e: Event) => {
+  $('.skills__filters', root)!.addEventListener('click', (e) => {
     const btn = (e.target as HTMLElement).closest<HTMLButtonElement>('.skills__chip');
     if (!btn) return;
     const gi = Number(btn.dataset.filter);
     setFilter(gi === filter ? -1 : gi);
-  };
-  const filters = $<HTMLElement>('.skills__filters', root)!;
-  filters.addEventListener('click', onChip);
+  });
 
   // ---- List -> canvas hover ----
   const list = $<HTMLElement>('.skills__list', root)!;
-  const onListOver = (e: Event) => {
+  list.addEventListener('pointerover', (e) => {
     const li = (e.target as HTMLElement).closest<HTMLElement>('.skills__item');
     if (li?.dataset.node) setHover(Number(li.dataset.node));
-  };
-  const onListOut = (e: PointerEvent) => {
+  });
+  list.addEventListener('pointerout', (e) => {
     const to = e.relatedTarget as Node | null;
     if (!to || !list.contains(to)) setHover(-1);
-  };
-  list.addEventListener('pointerover', onListOver);
-  list.addEventListener('pointerout', onListOut);
+  });
 
   resize();
-
-  return () => {
-    sleep();
-    ro.disconnect();
-    unwatch();
-    canvas.removeEventListener('pointermove', onMove);
-    canvas.removeEventListener('pointerleave', onLeave);
-    canvas.removeEventListener('pointerdown', onDown);
-    filters.removeEventListener('click', onChip);
-    list.removeEventListener('pointerover', onListOver);
-    list.removeEventListener('pointerout', onListOut);
-  };
 }

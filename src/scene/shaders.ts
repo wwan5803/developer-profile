@@ -5,6 +5,14 @@
  * Colours are written in sRGB directly (ShaderMaterial skips colour management).
  */
 
+/** The design tokens --volt, --flow and --heat, plus the colour of an idle wire. */
+const COLOURS = /* glsl */ `
+const vec3 VOLT = vec3(0.776, 1.0, 0.239);
+const vec3 FLOW = vec3(0.239, 0.878, 1.0);
+const vec3 HEAT = vec3(1.0, 0.478, 0.271);
+const vec3 WIRE = vec3(0.55, 0.66, 1.0);
+`;
+
 /** Shared field: terrain, pointer charge, ripple shockwaves, fog and intro. */
 const FIELD = /* glsl */ `
 uniform float uTime;
@@ -16,11 +24,7 @@ uniform float uDim;
 uniform vec2 uFog;         // near, far (view depth)
 uniform float uScale;      // drawing-buffer pixels per world unit at distance 1
 
-const vec3 VOLT = vec3(0.776, 1.0, 0.239);
-const vec3 FLOW = vec3(0.239, 0.878, 1.0);
-const vec3 HEAT = vec3(1.0, 0.478, 0.271);
-const vec3 WIRE = vec3(0.55, 0.66, 1.0);
-
+${COLOURS}
 float terrain(vec2 p) {
   float t = uTime;
   return sin(p.x * 0.17 + t * 0.13) * 0.6
@@ -148,11 +152,7 @@ varying vec4 vEdge;
 varying float vGlow;
 varying float vFog;
 
-const vec3 VOLT = vec3(0.776, 1.0, 0.239);
-const vec3 FLOW = vec3(0.239, 0.878, 1.0);
-const vec3 HEAT = vec3(1.0, 0.478, 0.271);
-const vec3 WIRE = vec3(0.55, 0.66, 1.0);
-
+${COLOURS}
 void main() {
   // Lines draw in from the centre outwards, each from its start towards its end.
   float drawn = clamp((uLines * 1.25 - vEdge.w) * 5.0, 0.0, 1.0);

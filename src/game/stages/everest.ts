@@ -12,7 +12,7 @@
 import {
   AdditiveBlending,
   BoxGeometry,
-  NormalBlending,
+  Color,
   Euler,
   Group,
   InstancedBufferAttribute,
@@ -20,37 +20,47 @@ import {
   LineSegments,
   Matrix4,
   Mesh,
+  NormalBlending,
   OctahedronGeometry,
   PlaneGeometry,
   Points,
   Quaternion,
-  ShaderMaterial,
   SphereGeometry,
   TorusGeometry,
   Vector3,
+  type CanvasTexture,
+  type ShaderMaterialParameters,
+  type WebGLRenderer,
 } from 'three';
 import type { Stage, StageContext } from '../contract';
-import meta from './everest.meta';
 import { profile } from '../../data/profile';
+import { STAGE_META } from './meta';
+import { AMBER } from './_lookups';
 import {
-  GLSL_OUT,
-  GLSL_UTIL,
-  bloomProbe,
+  Bin,
+  Facts,
+  GLSL_FOG,
+  GLSL_HASH,
+  GLSL_OUT_CLAMPED as GLSL_OUT,
+  baseUniforms,
+  calmMode,
+  canvasTexture,
+  clamp,
   clamp01,
-  col,
   count,
   geometry,
   instanced,
   pixelScale,
   rng,
   smooth,
-  textAtlas,
-  type U,
-} from './_shared-c/kit';
-import { AMBER } from './_lookups';
-import { Pilot } from './_pilot';
-import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
+  tier,
+  GLSL_SKY_VERT,
+  GLSL_UV_VERT,
+} from './kit/core';
+import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
+import { Pilot } from './kit/pilot';
 
+const meta = STAGE_META.everest;
 const GROUND = -3.9;
 const LOOP = 140;
 const WRAP_NEAR = 14;
@@ -78,8 +88,6 @@ const copy = profile.game.everest;
 const COMMON = /* glsl */ `
 uniform float uTime;
 uniform float uTravel;
-uniform vec2 uFog;
-uniform vec3 uFogColor;
 uniform vec3 uVolt;
 uniform vec3 uFlow;
 uniform vec3 uHeat;
@@ -89,10 +97,13 @@ uniform float uDive;
 uniform float uReduced;
 /** 1 in comfort mode: a still floor, no flashes, a soft finale. */
 uniform float uCalm;
-/** Decoration tones (see _shared/interactive.ts): muted volt and flow. */
+/** Decoration tones (see kit/markers.ts): muted volt and flow. */
 uniform vec3 uDecVolt;
 uniform vec3 uDecFlow;
-${GLSL_UTIL}
+/** 1 while the engine renders through its bloom composer (see the probe in enter()). */
+uniform float uBloom;
+${GLSL_FOG}
+${GLSL_HASH}
 ${GLSL_DECOR}
 const vec3 WIRE = vec3(0.30, 0.42, 1.0);
 
@@ -169,7 +180,7 @@ void main() {
   vColor = aData.z > 1.5 ? uDecFlow : aData.z > 0.5 ? uDecVolt : vec3(0.45, 0.52, 0.75);
   vColor = mix(vColor, uDecVolt, clamp(e * 0.7, 0.0, 1.0));
   vHot = clamp(e + flash, 0.0, 1.5);
-  float fog = 1.0 - fogAmt(-mv.z, uFog);
+  float fog = 1.0 - fogF(-mv.z);
   vAlpha = on * (tw * 0.7 + e * 1.2 + flash * 1.6) * fog * uFade;
   float size = 0.11 * aData.y * (1.0 + e * 0.8 + flash);
 #ifdef GLOW
@@ -223,7 +234,7 @@ void main() {
   vEdge = aEdge;
   vGlow = e;
   float on = step(length(g), uPower);
-  vFog = (1.0 - fogAmt(-mv.z, uFog)) * uFade * on;
+  vFog = (1.0 - fogF(-mv.z)) * uFade * on;
 }
 `;
 
@@ -244,14 +255,6 @@ void main() {
   vec3 c = WIRE * (0.09 + vGlow * 0.3) + pc * (packet + tail) * (0.8 + uRush * (1.0 - uCalm * 0.6)) + uDecVolt * vGlow * 0.25;
   gl_FragColor = vec4(c * vFog, 1.0);
   ${GLSL_OUT}
-}
-`;
-
-const skyVert = /* glsl */ `
-varying vec2 vP;
-void main() {
-  vP = position.xy;
-  gl_Position = vec4(position.xy, 0.99999, 1.0);
 }
 `;
 
@@ -296,7 +299,7 @@ void main() {
   vDim = abs(normal.x) > 0.5 ? sc.zy : abs(normal.y) > 0.5 ? sc.xz : sc.xy;
   vUv = uv;
   vKind = aKind;
-  vFog = (1.0 - fogAmt(-mv.z, uFog)) * uFade;
+  vFog = (1.0 - fogF(-mv.z)) * uFade;
 }
 `;
 
@@ -376,7 +379,7 @@ void main() {
   p = mix(p, uPlayer + vec3(cos(ang), sin(ang), 0.0) * 0.3, k * k);
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  float fog = 1.0 - fogAmt(-mv.z, uFog);
+  float fog = 1.0 - fogF(-mv.z);
   float fadeH = smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.7, 1.0, h));
   vA = fog * uFade * mix(fadeH, 1.0 - k, step(0.001, k)) * (dt0 > 0.0 && k >= 1.0 ? 0.0 : 1.0);
   vHot = 1.0 - h;
@@ -419,7 +422,7 @@ void main() {
   float since = dt0 > 0.0 ? uTime - dt0 : -1.0;
   vFlash = since >= 0.0 ? exp(-since * 5.0) : 0.0;
   float drained = since >= 0.0 ? 0.18 : 1.0;
-  vA = (1.0 - fogAmt(-mv.z, uFog)) * uFade * drained * (1.0 - smoothstep(-2.0, 4.0, p.z));
+  vA = (1.0 - fogF(-mv.z)) * uFade * drained * (1.0 - smoothstep(-2.0, 4.0, p.z));
 }
 `;
 
@@ -474,7 +477,7 @@ void main() {
   gl_Position = projectionMatrix * mv;
   vSeed = s;
   vN = normalize(R * normal);
-  vA = (1.0 - fogAmt(-mv.z, uFog)) * uFade * (since >= 0.0 ? clamp(1.0 - since * 2.0, 0.0, 1.0) : 1.0) * (1.0 - smoothstep(0.5, 3.0, p.z));
+  vA = (1.0 - fogF(-mv.z)) * uFade * (since >= 0.0 ? clamp(1.0 - since * 2.0, 0.0, 1.0) : 1.0) * (1.0 - smoothstep(0.5, 3.0, p.z));
 }
 `;
 
@@ -593,14 +596,6 @@ void main() {
          + mix(uVolt, vec3(1.0), 0.6 * uFinaleK) * core * (0.05 + charge * 0.9 * uFinaleK);
   gl_FragColor = vec4(c * uHubVis, 1.0);
   ${GLSL_OUT}
-}
-`;
-
-const quadVert = /* glsl */ `
-varying vec2 vUv;
-void main() {
-  vUv = uv;
-  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }
 `;
 
@@ -732,6 +727,28 @@ void main() {
 }
 `;
 
+const hubLabelFrag = /* glsl */ `
+${COMMON}
+${HUB}
+uniform sampler2D uAtlas;
+varying vec2 vUv;
+void main() {
+  // A dark plate with a volt hairline and light text (premultiplied, normal
+  // blending), kept below the bloom threshold so it reads against the glow.
+  vec2 p = (vUv - 0.5) * vec2(2.0 * ${(1024 / 200).toFixed(3)}, 2.0);
+  vec2 q = abs(p) - vec2(${(1024 / 200).toFixed(3)} - 1.0, 0.0);
+  float d = length(max(q, 0.0)) - 0.92;
+  float plate = 1.0 - smoothstep(-0.02, 0.02, d);
+  float line = 1.0 - smoothstep(0.0, 0.05, abs(d + 0.03));
+  float t = texture2D(uAtlas, vUv).a;
+  float vis = uHubVis * (1.0 - smoothstep(0.6, 1.0, uHubGlow));
+  vec3 c = vec3(0.012, 0.018, 0.03) * plate + uVolt * 0.45 * line + uInk * 0.6 * t * plate;
+  float a = max(plate * 0.9, line);
+  gl_FragColor = vec4(c * vis, a * vis);
+  ${GLSL_OUT}
+}
+`;
+
 // ─── Builders ─────────────────────────────────────────────────────────────
 
 interface GridBuild { nodePos: Float32Array; nodeData: Float32Array; linePos: Float32Array; lineProg: Float32Array; lineEdge: Float32Array }
@@ -742,7 +759,7 @@ interface GridBuild { nodePos: Float32Array; nodeData: Float32Array; linePos: Fl
  * centre line, so pulses flow to the hub.
  */
 function buildGrid(q: StageContext['quality']): GridBuild {
-  const f = q === 'high' ? 1 : q === 'medium' ? 0.65 : 0.35;
+  const f = tier(q, 1, 0.65, 0.35);
   const cols = Math.round(64 * Math.sqrt(f));
   const rows = Math.round(120 * Math.sqrt(f));
   const r = rng(2026);
@@ -799,20 +816,82 @@ function buildGrid(q: StageContext['quality']): GridBuild {
   return { nodePos, nodeData, linePos: new Float32Array(lp), lineProg: new Float32Array(pr), lineEdge: new Float32Array(ed) };
 }
 
+/** The hub's label texture: the retailer in large letters, its optimiser below. */
+function hubLabelTexture(text: string, sub?: string): CanvasTexture {
+  const w = 2048;
+  const h = 400;
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d');
+  if (!g) throw new Error('2D canvas unavailable');
+  const font = '"Inter", "Helvetica Neue", Arial, sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillStyle = '#fff';
+  let size = sub ? h * 0.42 : h * 0.6;
+  g.font = `700 ${size}px ${font}`;
+  g.letterSpacing = `${0.16 * size}px`;
+  while (g.measureText(text).width > w * 0.9 && size > 8) {
+    size -= 2;
+    g.font = `700 ${size}px ${font}`;
+  }
+  g.fillText(text, w / 2, sub ? h * 0.36 : h * 0.5);
+  if (sub) {
+    const s = h * 0.2;
+    g.font = `500 ${s}px ${font}`;
+    g.letterSpacing = `${0.3 * s}px`;
+    g.globalAlpha = 0.75;
+    g.fillText(sub, w / 2, h * 0.8);
+  }
+  return canvasTexture(c, { mipmaps: true, anisotropy: 8 });
+}
+
 // ─── Stage state ──────────────────────────────────────────────────────────
 
+function makeUniforms(c: StageContext, calm: boolean) {
+  const pal = c.palette;
+  return {
+    ...baseUniforms(c, meta.fog),
+    uFade: { value: 0 },
+    uDive: { value: 1 },
+    uDecVolt: { value: new Color(decor(pal.volt, 0.7, 0.5)) },
+    uDecFlow: { value: new Color(decor(pal.flow, 0.55, 0.6)) },
+    uFinaleK: { value: calm ? 0.35 : 1 },
+    uBloom: { value: 0 },
+    uScale: { value: 1 },
+    uRip: { value: Array.from({ length: RIPPLES }, () => new Vector3(0, 0, -1e3)) },
+    uShock: { value: new Vector3(0, 0, -1e3) },
+    uPower: { value: 0 },
+    uRush: { value: 0 },
+    uDrainT: { value: new Array<number>(STREAMS).fill(-1) },
+    uStream: { value: STREAM_X.map((x, i) => new Vector3(x, -(STREAM_D0 + i * STREAM_GAP), 0)) },
+    uPlayer: { value: new Vector3() },
+    uHub: { value: new Vector3() },
+    uCharge: { value: 0 },
+    uConverge: { value: 0 },
+    uHitT: { value: new Array<number>(QUIRKS).fill(-1) },
+    uHubVis: { value: 0 },
+    uHubGlow: { value: 0 },
+    uGroundLocal: { value: 0 },
+    uGroundW: { value: GROUND },
+    uShockR: { value: 0 },
+    uFlash: { value: 0 },
+    uHubNdc: { value: new Vector3() },
+  };
+}
+
 let ctx: StageContext | null = null;
+const bin = new Bin();
 let travel = 0;
-let uniforms: Record<string, U<unknown>> = {};
-const owned: { dispose(): void }[] = [];
+let U: ReturnType<typeof makeUniforms> | null = null;
 const streamPrev = new Float32Array(STREAMS);
 const quirkHit = new Uint8Array(QUIRKS);
 const quirkX = new Float32Array(QUIRKS);
 let vendors: string[] = [];
 let collectLabels: string[] = [];
 let quirkLabels: string[] = [];
-let facts: string[] = [];
-let factsDone = 0;
+const facts = new Facts();
 let collected = 0;
 let charge = 0;
 let ripNext = 0;
@@ -825,13 +904,16 @@ let markers: Markers | null = null;
 let pills: LabelPills | null = null;
 let calm = true;
 const pilot = new Pilot();
-const ringM = new Matrix4();
-const ringQ = new Quaternion();
-const ringE = new Euler();
-const ringS = new Vector3();
-const ringP = new Vector3();
+const _m = new Matrix4();
+const _q = new Quaternion();
+const _e = new Euler();
+const _s = new Vector3();
+const _p = new Vector3();
 const hubWorld = new Vector3();
 const hubNdc = new Vector3();
+
+const streamZ = (s: number) => travel - (STREAM_D0 + s * STREAM_GAP);
+const quirkZ = (k: number) => travel - (STREAM_D0 + (k + 0.5) * STREAM_GAP);
 
 const stage: Stage = {
   meta,
@@ -841,9 +923,8 @@ const stage: Stage = {
     const q = c.quality;
     const low = q === 'low';
     const pal = c.palette;
-    calm = c.comfort !== false || c.reduced;
+    calm = calmMode(c);
     travel = 0;
-    factsDone = 0;
     collected = 0;
     charge = 0;
     ripNext = 0;
@@ -858,93 +939,40 @@ const stage: Stage = {
     const role = c.role;
     const lc = (s: string) => s.charAt(0).toLowerCase() + s.slice(1);
     const o0 = amber?.outcomes[0];
-    facts = [
-      amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : role.highlights[0] ?? role.summary,
-      copy.highlight,
-      `${copy.outcome.value} ${lc(copy.outcome.label)}`,
-    ];
+    facts.start(
+      [
+        amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : role.highlights[0] ?? role.summary,
+        copy.highlight,
+        `${copy.outcome.value} ${lc(copy.outcome.label)}`,
+      ],
+      FACT_AT,
+    );
 
-    const fogC = col(stage.meta.fog.color);
-    uniforms = {
-      uTime: { value: 0 },
-      uTravel: { value: 0 },
-      uFog: { value: [stage.meta.fog.near, stage.meta.fog.far] },
-      uFogColor: { value: fogC },
-      uVolt: { value: col(pal.volt) },
-      uFlow: { value: col(pal.flow) },
-      uHeat: { value: col(pal.heat) },
-      uInk: { value: col(pal.ink) },
-      uFade: { value: 0 },
-      uDive: { value: 1 },
-      uReduced: { value: c.reduced ? 1 : 0 },
-      uCalm: { value: calm ? 1 : 0 },
-      uDecVolt: { value: col(decor(pal.volt, 0.7, 0.5)) },
-      uDecFlow: { value: col(decor(pal.flow, 0.55, 0.6)) },
-      uFinaleK: { value: calm ? 0.35 : 1 },
-      uBloom: { value: 0 },
-      uScale: { value: 1 },
-      uRip: { value: Array.from({ length: RIPPLES }, () => new Vector3(0, 0, -1e3)) },
-      uShock: { value: new Vector3(0, 0, -1e3) },
-      uPower: { value: 0 },
-      uRush: { value: 0 },
-      uDrainT: { value: new Array<number>(STREAMS).fill(-1) },
-      uStream: { value: STREAM_X.map((x, i) => new Vector3(x, -(STREAM_D0 + i * STREAM_GAP), 0)) },
-      uPlayer: { value: new Vector3() },
-      uHub: { value: new Vector3() },
-      uCharge: { value: 0 },
-      uConverge: { value: 0 },
-      uHitT: { value: new Array<number>(QUIRKS).fill(-1) },
-      uHubVis: { value: 0 },
-      uHubGlow: { value: 0 },
-      uGroundLocal: { value: 0 },
-      uGroundW: { value: GROUND },
-      uShockR: { value: 0 },
-      uFlash: { value: 0 },
-      uHubNdc: { value: new Vector3() },
-    };
-    const U = uniforms;
-    const add = { transparent: true, depthWrite: false, blending: AdditiveBlending };
-    const mat = (
-      vertexShader: string,
-      fragmentShader: string,
-      extra: Partial<ConstructorParameters<typeof ShaderMaterial>[0]> = {},
-      own: Record<string, U<unknown>> = {},
-      defines: Record<string, number> = {},
-    ) => {
-      const m = new ShaderMaterial({
+    U = makeUniforms(c, calm);
+    const uniforms = U;
+    const mat = (vertexShader: string, fragmentShader: string, extra: ShaderMaterialParameters = {}, own = {}, defines = {}) =>
+      bin.shader({
         vertexShader,
         fragmentShader,
-        uniforms: { ...U, ...own },
+        uniforms: { ...uniforms, ...own },
         defines: low ? { LOW: 1, ...defines } : defines,
-        ...add,
+        transparent: true,
+        depthWrite: false,
+        blending: AdditiveBlending,
         ...extra,
       });
-      owned.push(m);
-      return m;
-    };
-    const group = new Group();
 
     // Night sky.
-    const skyGeo = new PlaneGeometry(2, 2);
-    owned.push(skyGeo);
-    const sky = new Mesh(skyGeo, mat(skyVert, skyFrag, { blending: 1 /* Normal */ }));
-    sky.frustumCulled = false;
-    sky.renderOrder = -10;
+    const sky = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { blending: NormalBlending })), -10);
 
     // The grid: power lines, device nodes and a soft glow pass.
     const gb = buildGrid(q);
     const lineGeo = geometry({ position: { data: gb.linePos, size: 3 }, aProg: { data: gb.lineProg, size: 1 }, aEdge: { data: gb.lineEdge, size: 4 } });
     const nodeGeo = geometry({ position: { data: gb.nodePos, size: 3 }, aData: { data: gb.nodeData, size: 4 } });
-    owned.push(lineGeo, nodeGeo);
-    const lines = new LineSegments(lineGeo, mat(lineVert, lineFrag));
-    const nodes = new Points(nodeGeo, mat(nodeVert, nodeFrag));
-    lines.frustumCulled = nodes.frustumCulled = false;
-    group.add(sky, lines, nodes);
-    if (!low) {
-      const glow = new Points(nodeGeo, mat(nodeVert, nodeFrag, {}, {}, { GLOW: 1 }));
-      glow.frustumCulled = false;
-      group.add(glow);
-    }
+    const lines = bin.track(new LineSegments(lineGeo, mat(lineVert, lineFrag)));
+    const nodes = bin.track(new Points(nodeGeo, mat(nodeVert, nodeFrag)));
+    c.root.add(sky, lines, nodes);
+    if (!low) c.root.add(bin.track(new Points(nodeGeo, mat(nodeVert, nodeFrag, {}, {}, { GLOW: 1 }))));
 
     // Vendor clusters (houses, rooftop panels, home batteries) plus scenery.
     const r = rng(8);
@@ -973,47 +1001,30 @@ const stage: Stage = {
     }
     const boxGeo = new BoxGeometry(1, 1, 1);
     const kinds = new Float32Array(boxes.length * 4);
-    const boxMesh = new InstancedMesh(boxGeo, mat(boxVert, boxFrag, { transparent: false, depthWrite: true, blending: 1 }), boxes.length);
-    const m4 = new Matrix4();
-    const qq = new Quaternion();
-    const ee = new Euler();
-    const sv = new Vector3();
-    const pv = new Vector3();
+    const boxMesh = bin.track(new InstancedMesh(boxGeo, mat(boxVert, boxFrag, { transparent: false, depthWrite: true, blending: NormalBlending }), boxes.length));
     boxes.forEach((b, i) => {
-      ee.set(b.rx, b.ry, 0, 'YXZ');
-      qq.setFromEuler(ee);
-      m4.compose(pv.set(b.x, b.y, b.z), qq, sv.set(b.sx, b.sy, b.sz));
-      boxMesh.setMatrixAt(i, m4);
+      _q.setFromEuler(new Euler(b.rx, b.ry, 0, 'YXZ'));
+      boxMesh.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q, _s.set(b.sx, b.sy, b.sz)));
       kinds[i * 4] = b.kind;
       kinds[i * 4 + 1] = b.stream;
       kinds[i * 4 + 2] = r();
     });
     boxGeo.setAttribute('aKind', new InstancedBufferAttribute(kinds, 4));
-    boxMesh.frustumCulled = false;
-    owned.push(boxGeo, boxMesh);
 
     // Energy streams: rising particles and a light beam per vendor cluster.
     const per = count(q, 110, 36);
     const sp = new Float32Array(STREAMS * per * 4);
     for (let s = 0; s < STREAMS; s++) {
       for (let k = 0; k < per; k++) {
-        const o = (s * per + k) * 4;
-        sp[o] = s;
-        sp[o + 1] = r() * Math.PI * 2;
-        sp[o + 2] = 0.15 + Math.pow(r(), 0.7) * 0.7;
-        sp[o + 3] = r();
+        sp.set([s, r() * Math.PI * 2, 0.15 + Math.pow(r(), 0.7) * 0.7, r()], (s * per + k) * 4);
       }
     }
     const streamGeo = geometry({ position: { data: new Float32Array(STREAMS * per * 3), size: 3 }, aP: { data: sp, size: 4 } });
-    owned.push(streamGeo);
-    const streamPts = new Points(streamGeo, mat(streamVert, streamFrag));
-    streamPts.frustumCulled = false;
+    const streamPts = bin.track(new Points(streamGeo, mat(streamVert, streamFrag)));
     const beamGeo = instanced(new PlaneGeometry(1, 1), STREAMS, {
       aStream: { data: Float32Array.from({ length: STREAMS }, (_, i) => i), size: 1 },
     });
-    owned.push(beamGeo);
-    const beams = new Mesh(beamGeo, mat(beamVert, beamFrag));
-    beams.frustumCulled = false;
+    const beams = bin.track(new Mesh(beamGeo, mat(beamVert, beamFrag)));
 
     // Vendor quirks: glitching red shards between the streams.
     const shardsPer = count(q, 9, 4);
@@ -1021,39 +1032,22 @@ const stage: Stage = {
     const qb = new Float32Array(QUIRKS * shardsPer * 4);
     for (let k = 0; k < QUIRKS; k++) {
       const x = (STREAM_X[k] + STREAM_X[k + 1]) / 2;
-      const y = QUIRK_Y[k];
-      const z = -(STREAM_D0 + (k + 0.5) * STREAM_GAP);
       quirkX[k] = x;
       for (let s = 0; s < shardsPer; s++) {
         const o = (k * shardsPer + s) * 4;
-        qa[o] = x;
-        qa[o + 1] = y;
-        qa[o + 2] = z;
-        qa[o + 3] = k;
+        qa.set([x, QUIRK_Y[k], -(STREAM_D0 + (k + 0.5) * STREAM_GAP), k], o);
         const a = r() * Math.PI * 2;
         const d = Math.sqrt(r()) * 0.75;
-        qb[o] = Math.cos(a) * d;
-        qb[o + 1] = Math.sin(a) * d;
-        qb[o + 2] = (r() - 0.5) * 0.6;
-        qb[o + 3] = r();
+        qb.set([Math.cos(a) * d, Math.sin(a) * d, (r() - 0.5) * 0.6, r()], o);
       }
     }
-    const shardGeo = instanced(new OctahedronGeometry(0.5, 0), QUIRKS * shardsPer, {
-      aQ: { data: qa, size: 4 },
-      aQ2: { data: qb, size: 4 },
-    });
-    owned.push(shardGeo);
-    const shards = new Mesh(shardGeo, mat(shardVert, shardFrag));
-    shards.frustumCulled = false;
+    const shardGeo = instanced(new OctahedronGeometry(0.5, 0), QUIRKS * shardsPer, { aQ: { data: qa, size: 4 }, aQ2: { data: qb, size: 4 } });
+    const shards = bin.track(new Mesh(shardGeo, mat(shardVert, shardFrag)));
     // Shared interactivity language: stream gates, quirk hazard tape, pills.
-    markers = new Markers(STREAMS + QUIRKS, pal, { near: stage.meta.fog.near, far: stage.meta.fog.far * 0.9 }, calm);
-    pills = new LabelPills(
-      [...vendors.map((text) => ({ text })), ...quirkLabels.map((text) => ({ text, tone: 'bad' as const }))],
-      c.renderer,
-      pal,
-      3,
+    markers = bin.add(new Markers(STREAMS + QUIRKS, pal, calm, meta.fog));
+    pills = bin.add(
+      new LabelPills([...vendors.map((text) => ({ text })), ...quirkLabels.map((text) => ({ text, tone: 'bad' as const }))], c.renderer, pal, 3),
     );
-    owned.push(markers, pills);
 
     // Collected charge: sparks orbiting the player, each with a short trail.
     sparkN = count(q, 80, 28);
@@ -1061,35 +1055,18 @@ const stage: Stage = {
     for (let i = 0; i < sparkN; i++) {
       const a = r();
       const b = r();
-      for (let k = 0; k < 4; k++) {
-        const o = (i * 4 + k) * 4;
-        sk[o] = i;
-        sk[o + 1] = k;
-        sk[o + 2] = a;
-        sk[o + 3] = b;
-      }
+      for (let k = 0; k < 4; k++) sk.set([i, k, a, b], (i * 4 + k) * 4);
     }
     const sparkGeo = geometry({ position: { data: new Float32Array(sparkN * 4 * 3), size: 3 }, aS: { data: sk, size: 4 } });
-    owned.push(sparkGeo);
-    const sparks = new Points(sparkGeo, mat(sparkVert, sparkFrag, {}, { uN: { value: sparkN } }));
-    sparks.frustumCulled = false;
-    sparks.renderOrder = 8;
+    const sparks = bin.track(new Points(sparkGeo, mat(sparkVert, sparkFrag, {}, { uN: { value: sparkN } })), 8);
 
     // The Amber hub: orb, halo, orbit rings, pylon and converging beams.
     hub = new Group();
-    const orbGeo = new SphereGeometry(HUB_R, low ? 40 : 64, low ? 28 : 44);
-    owned.push(orbGeo);
-    const orb = new Mesh(orbGeo, mat(orbVert, orbFrag));
-    const haloGeo = new PlaneGeometry(HUB_R * 7.2, HUB_R * 7.2);
-    owned.push(haloGeo);
-    const halo = new Mesh(haloGeo, mat(quadVert, haloFrag));
-    halo.renderOrder = 2;
+    const orb = bin.track(new Mesh(new SphereGeometry(HUB_R, low ? 40 : 64, low ? 28 : 44), mat(orbVert, orbFrag)));
+    const halo = bin.track(new Mesh(new PlaneGeometry(HUB_R * 7.2, HUB_R * 7.2), mat(GLSL_UV_VERT, haloFrag)), 2);
     const ringGeo = new TorusGeometry(1, 0.006, 6, 200);
     ringGeo.setAttribute('aRing', new InstancedBufferAttribute(new Float32Array([0, 1, 2]), 1));
-    owned.push(ringGeo);
-    rings = new InstancedMesh(ringGeo, mat(ringVert, ringFrag), 3);
-    rings.frustumCulled = false;
-    owned.push(rings);
+    rings = bin.track(new InstancedMesh(ringGeo, mat(ringVert, ringFrag), 3));
 
     // Pylon: four tapering legs with cross braces, from the orb to the ground.
     const pl: number[] = [];
@@ -1097,10 +1074,9 @@ const stage: Stage = {
     const top = -HUB_R * 0.8;
     const bottom = -80;
     const levels = 16;
-    const leg = (t: number) => 1.2 + (1 - t) * 9;
     const corner = (t: number, c4: number): [number, number, number] => {
-      const w = leg(t);
-      const a = c4 * Math.PI / 2 + Math.PI / 4;
+      const w = 1.2 + (1 - t) * 9;
+      const a = (c4 * Math.PI) / 2 + Math.PI / 4;
       return [Math.cos(a) * w, bottom + (top - bottom) * t, Math.sin(a) * w];
     };
     for (let l = 0; l < levels; l++) {
@@ -1148,48 +1124,30 @@ const stage: Stage = {
       }
     }
     const pylonGeo = geometry({ position: { data: new Float32Array(pl), size: 3 }, aH: { data: new Float32Array(ph), size: 1 } });
-    owned.push(pylonGeo);
-    const pylon = new LineSegments(pylonGeo, mat(pylonVert, pylonFrag));
-    pylon.frustumCulled = false;
+    const pylon = bin.track(new LineSegments(pylonGeo, mat(pylonVert, pylonFrag)));
 
     // Hub label: the retailer and its optimiser, from the profile.
     const company = AMBER.company.exec(role.company)?.[0]?.trim() ?? 'Amber';
     const smart = amber?.diagram.nodes.find((n) => n.id === AMBER.hub);
-    const hAtlas = textAtlas([{ text: company.toUpperCase(), sub: smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined }], { w: 2048, rowH: 400, spacing: 0.16, glow: 0 });
-    const hLabelGeo = new PlaneGeometry(HUB_R * 3.2, HUB_R * 3.2 * 200 / 1024);
-    owned.push(hAtlas, hLabelGeo);
-    const hLabel = new Mesh(hLabelGeo, mat(quadVert, hubLabelFrag, { blending: NormalBlending, premultipliedAlpha: true }, { uAtlas: { value: hAtlas } }));
-    hLabel.renderOrder = 4;
+    const hAtlas = bin.add(hubLabelTexture(company.toUpperCase(), smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined));
+    const hLabelMat = mat(GLSL_UV_VERT, hubLabelFrag, { blending: NormalBlending, premultipliedAlpha: true }, { uAtlas: { value: hAtlas } });
+    const hLabel = bin.track(new Mesh(new PlaneGeometry(HUB_R * 3.2, (HUB_R * 3.2 * 200) / 1024), hLabelMat), 4);
     hLabel.position.set(0, HUB_R * 1.55, 0);
 
-    const shockGeo = new PlaneGeometry(1, 1);
-    owned.push(shockGeo);
-    shock = new Mesh(shockGeo, mat(quadVert, shockFrag, { depthTest: false }));
-    shock.renderOrder = 50;
-    shock.frustumCulled = false;
-
+    shock = bin.track(new Mesh(new PlaneGeometry(1, 1), mat(GLSL_UV_VERT, shockFrag, { depthTest: false })), 50);
     hub.add(pylon, orb, halo, rings, hLabel);
-    group.add(hub, shock);
 
-    const flashGeo = new PlaneGeometry(2, 2);
-    owned.push(flashGeo);
-    const flash = new Mesh(flashGeo, mat(flashVert, flashFrag, { depthTest: false }));
-    flash.frustumCulled = false;
-    flash.renderOrder = 100;
-
-    group.add(boxMesh, beams, streamPts, shards, sparks, flash, markers.mesh, pills.mesh);
-    const probe = bloomProbe(uniforms.uBloom as U<number>);
-    boxMesh.onBeforeRender = sky.onBeforeRender = lines.onBeforeRender = probe;
-    c.root.add(group);
+    const flash = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(flashVert, flashFrag, { depthTest: false })), 100);
+    c.root.add(hub, shock, boxMesh, beams, streamPts, shards, sparks, flash, markers.mesh, pills.mesh);
+    // Only these objects need the probe: they are drawn first in both passes.
+    boxMesh.onBeforeRender = sky.onBeforeRender = lines.onBeforeRender = (r: WebGLRenderer) => {
+      uniforms.uBloom.value = r.getRenderTarget() ? 1 : 0;
+    };
   },
 
   update(t, dt, p) {
     const c = ctx;
-    if (!c || !hub || !rings || !shock) return;
-    const U = uniforms as Record<string, U<number>>;
-    const V = uniforms as Record<string, U<Vector3>>;
-    const A = uniforms as Record<string, U<number[]>>;
-    const R = uniforms as Record<string, U<Vector3[]>>;
+    if (!c || !U || !hub || !rings || !shock || !markers || !pills) return;
     const conv = clamp01((p - CONVERGE_AT) / (1 - CONVERGE_AT));
     travel += c.speed * dt;
     U.uTime.value = t;
@@ -1202,23 +1160,22 @@ const stage: Stage = {
     U.uScale.value = pixelScale(c.renderer, c.camera);
     U.uRush.value = smooth(0, 0.6, conv);
     const pos = c.player.pos;
-    V.uPlayer.value.copy(pos);
+    U.uPlayer.value.copy(pos);
+    const drained = U.uDrainT.value;
 
     // Streams: fly through a column to take its vendor's telemetry.
     for (let s = 0; s < STREAMS; s++) {
-      const z = travel - (STREAM_D0 + s * STREAM_GAP);
+      const z = streamZ(s);
       const prev = streamPrev[s];
       streamPrev[s] = z;
-      if (prev < 0 && z >= 0 && A.uDrainT.value[s] < 0 && Math.abs(pos.x - STREAM_X[s]) < 1.0 + c.player.radius) {
-        A.uDrainT.value[s] = t;
+      if (prev < 0 && z >= 0 && drained[s] < 0 && Math.abs(pos.x - STREAM_X[s]) < 1.0 + c.player.radius) {
+        drained[s] = t;
         collected++;
-        const label = collectLabels[s % collectLabels.length];
-        c.emit({ type: 'collect', label, points: 100 });
+        c.emit({ type: 'collect', label: collectLabels[s % collectLabels.length], points: 100 });
         // Comfort mode: no ripple through the floor.
         if (!calm) {
-          const rp = R.uRip.value[ripNext];
+          U.uRip.value[ripNext].set(STREAM_X[s], -(STREAM_D0 + s * STREAM_GAP), t);
           ripNext = (ripNext + 1) % RIPPLES;
-          rp.set(STREAM_X[s], -(STREAM_D0 + s * STREAM_GAP), t);
         }
       }
     }
@@ -1227,41 +1184,36 @@ const stage: Stage = {
 
     // Quirks: analytic check of the shard cluster around the player.
     for (let k = 0; k < QUIRKS; k++) {
-      if (quirkHit[k]) continue;
-      const z = travel - (STREAM_D0 + (k + 0.5) * STREAM_GAP);
-      if (Math.abs(z) > 0.9) continue;
+      if (quirkHit[k] || Math.abs(quirkZ(k)) > 0.9) continue;
       const dx = pos.x - quirkX[k];
       const dy = pos.y - QUIRK_Y[k];
       const rr = 0.85 + c.player.radius;
       if (dx * dx + dy * dy < rr * rr) {
         quirkHit[k] = 1;
-        A.uHitT.value[k] = t;
+        U.uHitT.value[k] = t;
         c.emit({ type: 'hit', label: quirkLabels[k % quirkLabels.length] });
       }
     }
 
     // Shared signatures: the next streams (gate reticle at the player's height,
     // since only x matters), quirks (hazard tape) and their labels.
-    if (markers && pills) {
-      const drained = A.uDrainT.value;
-      const gy = Math.max(-1.6, Math.min(1.6, pos.y));
-      markers.begin(pos);
-      pills.begin();
-      for (let s = 0; s < STREAMS; s++) {
-        const z = travel - (STREAM_D0 + s * STREAM_GAP);
-        if (z < -100 || z > 2 || drained[s] >= 0) continue;
-        markers.gate(STREAM_X[s], gy, z, 1.0, GOOD, 1, s);
-        pills.add(s % vendors.length, STREAM_X[s], gy + 1.55, z, 0.4);
-      }
-      for (let k = 0; k < QUIRKS; k++) {
-        const z = travel - (STREAM_D0 + (k + 0.5) * STREAM_GAP);
-        if (z < -100 || z > 2 || quirkHit[k]) continue;
-        markers.hazard(quirkX[k], QUIRK_Y[k], z, 0.85, 1, k);
-        pills.add(vendors.length + (k % quirkLabels.length), quirkX[k], QUIRK_Y[k] + 1.3, z, 0.36);
-      }
-      markers.end(t);
-      pills.end(c.camera);
+    const gy = clamp(pos.y, -1.6, 1.6);
+    markers.begin(pos);
+    pills.begin();
+    for (let s = 0; s < STREAMS; s++) {
+      const z = streamZ(s);
+      if (z < -100 || z > 2 || drained[s] >= 0) continue;
+      markers.gate(STREAM_X[s], gy, z, 1.0, GOOD, 1, s);
+      pills.add(s % vendors.length, STREAM_X[s], gy + 1.55, z, 0.4);
     }
+    for (let k = 0; k < QUIRKS; k++) {
+      const z = quirkZ(k);
+      if (z < -100 || z > 2 || quirkHit[k]) continue;
+      markers.hazard(quirkX[k], QUIRK_Y[k], z, 0.85, 1, k);
+      pills.add(vendors.length + (k % quirkLabels.length), quirkX[k], QUIRK_Y[k] + 1.3, z, 0.36);
+    }
+    markers.end(t);
+    pills.end(c.camera);
 
     // The hub: far beacon during play, then it rushes in and fills the view.
     const play = smooth(0, CONVERGE_AT, p);
@@ -1276,16 +1228,14 @@ const stage: Stage = {
     U.uHubVis.value = smooth(0, 1.2, t) * (0.55 + 0.45 * play);
     U.uHubGlow.value = 0.15 + 0.35 * play + 0.5 * smooth(0.2, 0.6, conv) + 0.5 * smooth(0.62, 0.8, conv) - 0.4 * smooth(0.8, 0.9, conv);
     hubWorld.set(0, hy, hz);
-    V.uHub.value.copy(hubWorld);
+    U.uHub.value.copy(hubWorld);
     U.uConverge.value = smooth(0.04, 0.72, conv);
 
     // Orbit rings.
     for (let i = 0; i < 3; i++) {
       const rad = HUB_R * (1.35 + i * 0.42);
-      ringE.set(RING_TILT[i] + Math.sin(t * 0.3 + i) * 0.08, t * (0.15 + i * 0.07) * (i % 2 ? -1 : 1), 0.35 * i - 0.3);
-      ringQ.setFromEuler(ringE);
-      ringM.compose(ringP.set(0, 0, 0), ringQ, ringS.set(rad, rad, rad));
-      rings.setMatrixAt(i, ringM);
+      _q.setFromEuler(_e.set(RING_TILT[i] + Math.sin(t * 0.3 + i) * 0.08, t * (0.15 + i * 0.07) * (i % 2 ? -1 : 1), 0.35 * i - 0.3));
+      rings.setMatrixAt(i, _m.compose(_p.set(0, 0, 0), _q, _s.set(rad, rad, rad)));
     }
     rings.instanceMatrix.needsUpdate = true;
 
@@ -1293,7 +1243,7 @@ const stage: Stage = {
     const shockAt = 0.76;
     if (!shockFired && conv >= shockAt) {
       shockFired = true;
-      if (!calm) V.uShock.value.set(0, hz - travel, t);
+      if (!calm) U.uShock.value.set(0, hz - travel, t);
       c.emit({ type: 'gate', label: 'Delivered to Amber', points: 100 + collected * 50 });
     }
     const sr = shockFired ? clamp01((conv - shockAt) / (1 - shockAt)) : 0;
@@ -1302,65 +1252,34 @@ const stage: Stage = {
     shock.scale.setScalar((2 * HUB_R * hs * (1 + sr * 2.6)) / 0.9);
     U.uFlash.value = calm ? smooth(0.62, 1, conv) : smooth(0.8, 1, conv);
     hubNdc.copy(hubWorld).project(c.camera);
-    V.uHubNdc.value.set(hubNdc.x, hubNdc.y, c.camera.aspect);
+    U.uHubNdc.value.set(hubNdc.x, hubNdc.y, c.camera.aspect);
 
-    if (factsDone < FACT_AT.length && p >= FACT_AT[factsDone]) {
-      c.emit({ type: 'fact', text: facts[factsDone] });
-      factsDone++;
-    }
+    facts.update(c, p);
   },
-
 
   autopilot(out) {
     const c = ctx;
-    if (!c || !uniforms.uDrainT) return false;
-    const drained = (uniforms as Record<string, U<number[]>>).uDrainT.value;
+    if (!c || !U) return false;
+    const drained = U.uDrainT.value;
     pilot.begin(c.player, c.speed);
     // Streams are full-height columns, so only x matters; keep the current height.
-    const y = Math.max(-1.6, Math.min(1.6, c.player.pos.y));
-    for (let s = 0; s < STREAMS; s++) {
-      if (drained[s] < 0) pilot.goal(STREAM_X[s], y, travel - (STREAM_D0 + s * STREAM_GAP), true);
-    }
-    for (let k = 0; k < QUIRKS; k++) {
-      if (!quirkHit[k]) pilot.sphere(quirkX[k], QUIRK_Y[k], travel - (STREAM_D0 + (k + 0.5) * STREAM_GAP), 0.85);
-    }
+    const y = clamp(c.player.pos.y, -1.6, 1.6);
+    for (let s = 0; s < STREAMS; s++) if (drained[s] < 0) pilot.goal(STREAM_X[s], y, streamZ(s), true);
+    for (let k = 0; k < QUIRKS; k++) if (!quirkHit[k]) pilot.sphere(quirkX[k], QUIRK_Y[k], quirkZ(k), 0.85);
     return pilot.resolve(out);
   },
 
   exit() {
-    for (const o of owned) o.dispose();
-    owned.length = 0;
     ctx?.root.clear();
+    bin.dispose();
     ctx = null;
     hub = null;
     rings = null;
     shock = null;
     markers = null;
     pills = null;
-    uniforms = {};
+    U = null;
   },
 };
-
-const hubLabelFrag = /* glsl */ `
-${COMMON}
-${HUB}
-uniform sampler2D uAtlas;
-varying vec2 vUv;
-void main() {
-  // A dark plate with a volt hairline and light text (premultiplied, normal
-  // blending), kept below the bloom threshold so it reads against the glow.
-  vec2 p = (vUv - 0.5) * vec2(2.0 * ${(1024 / 200).toFixed(3)}, 2.0);
-  vec2 q = abs(p) - vec2(${(1024 / 200).toFixed(3)} - 1.0, 0.0);
-  float d = length(max(q, 0.0)) - 0.92;
-  float plate = 1.0 - smoothstep(-0.02, 0.02, d);
-  float line = 1.0 - smoothstep(0.0, 0.05, abs(d + 0.03));
-  float t = texture2D(uAtlas, vUv).a;
-  float vis = uHubVis * (1.0 - smoothstep(0.6, 1.0, uHubGlow));
-  vec3 c = vec3(0.012, 0.018, 0.03) * plate + uVolt * 0.45 * line + uInk * 0.6 * t * plate;
-  float a = max(plate * 0.9, line);
-  gl_FragColor = vec4(c * vis, a * vis);
-  ${GLSL_OUT}
-}
-`;
 
 export default stage;

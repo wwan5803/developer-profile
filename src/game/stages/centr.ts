@@ -7,31 +7,17 @@
 // mirrors the same formulas only for objects near z = 0. In comfort mode the
 // walls never breathe and no light waves run down the tunnel: the heartbeat is
 // a calm ECG glow and the distant heart's pulse, and the speed lines are few.
-import {
-  AdditiveBlending,
-  BufferAttribute,
-  BufferGeometry,
-  Color,
-  CylinderGeometry,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  NormalBlending,
-  PlaneGeometry,
-  Points,
-  ShaderMaterial,
-  BackSide,
-  Vector4,
-} from 'three';
+import { AdditiveBlending, BackSide, Color, CylinderGeometry, Mesh, NormalBlending, PlaneGeometry, Points, Vector4, type InstancedBufferAttribute } from 'three';
 import type { GameEvent, Stage, StageContext } from '../contract';
-import meta from './centr.meta';
 import { profile } from '../../data/profile';
-import { RingLayer, RingSpec } from './_shared-b/rings';
-import { FOG_GLSL, OUT_GLSL, fogUniforms, pointScale, rng } from './_shared-b/util';
+import { STAGE_META } from './meta';
 import { CRASH_FREE_METRIC, HIGHLIGHTS } from './_lookups';
-import { Pilot } from './_pilot';
-import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
+import { Bin, GLSL_FOG, GLSL_OUT, calmMode, clamp01, fogUniforms, instanced, pixelScale, pointCloud, rng, tier } from './kit/core';
+import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
+import { Pilot } from './kit/pilot';
+import { RingLayer, type RingSpec } from './kit/rings';
 
+const meta = STAGE_META.centr;
 
 const BEAT = 0.6; // seconds per beat, 100 bpm
 const TUNNEL_A = 7.6; // horizontal semi-axis
@@ -81,6 +67,8 @@ const SHIELDS = [
   { s: 334, x: 0, y: 2.0 },
 ];
 
+const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
+
 const BUG_GLSL = /* glsl */ `
 vec3 bugPos(vec4 a, vec4 b, float t, float dist) {
   float ang = a.w + t * b.y;
@@ -95,6 +83,7 @@ vec3 bugPos(vec4 a, vec4 b, float t, float dist) {
 
 // ---- Runtime state (module scope; update() never allocates) ----
 let ctx: StageContext | null = null;
+const bin = new Bin();
 let dist = 0;
 let boost = 0;
 let hurtUntil = 0;
@@ -121,8 +110,6 @@ const hitEvent: GameEvent = { type: 'hit', label: 'Crash' };
 const ssrFact: GameEvent = { type: 'fact', text: '' };
 const endFact: GameEvent = { type: 'fact', text: '' };
 const warn: Vector4[] = [];
-const disposables: { dispose(): void }[] = [];
-const meshes: (Mesh | Points)[] = [];
 const u = {
   uDist: { value: 0 },
   uTime: { value: 0 },
@@ -169,7 +156,7 @@ function buildTunnel(c: StageContext) {
   const geo = new CylinderGeometry(1, 1, 124, low ? 48 : 96, low ? 40 : 80, true);
   geo.rotateX(Math.PI / 2);
   geo.translate(0, 0, -50);
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: {
       ...u,
       uWarn: { value: warn },
@@ -226,7 +213,7 @@ function buildTunnel(c: StageContext) {
       varying float vW;
       varying float vZ;
       varying float vDepth;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       const float CIRC = 41.5;
       const float NT = 6.0;
       float g(float x, float c, float w) { float d = (x - c) / w; return exp(-d * d); }
@@ -295,21 +282,16 @@ function buildTunnel(c: StageContext) {
         col += vec3(1.0, 0.5, 0.2) * streak * 0.18;
         col = mix(col, uFogColor, fogF(vDepth));
         gl_FragColor = vec4(col, 1.0);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = -5;
-  disposables.push(geo, mat);
-  return m;
+  return bin.track(new Mesh(geo, mat), -5);
 }
 
 // ---------------------------------------------------------------- heart
 function buildHeart(c: StageContext) {
-  const geo = new PlaneGeometry(60, 60);
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: {
       uBeat: u.uBeat,
       uTime: u.uTime,
@@ -317,10 +299,8 @@ function buildHeart(c: StageContext) {
       uHeat: { value: new Color(decor(c.palette.heat, 0.35, 0.85)) },
       uVolt: { value: new Color(decor(c.palette.volt, 0.4, 0.8)) },
     },
-    transparent: true,
-    depthWrite: false,
+    ...ADDITIVE,
     depthTest: false,
-    blending: AdditiveBlending,
     vertexShader: /* glsl */ `
       varying vec2 vP;
       void main() {
@@ -344,36 +324,26 @@ function buildHeart(c: StageContext) {
         vec3 tint = mix(uHeat, uVolt, uHealthy);
         vec3 col = tint * (glow + rays) * (0.7 + 0.5 * uBeat) + mix(vec3(0.85, 0.55, 0.42), vec3(0.75, 0.85, 0.6), uHealthy) * core * (0.5 + 0.45 * uBeat);
         gl_FragColor = vec4(col * (1.0 - smoothstep(0.7, 1.0, r)), 1.0);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
+  const m = bin.track(new Mesh(new PlaneGeometry(60, 60), mat), -6);
   m.position.set(0, 0.4, -104);
-  m.renderOrder = -6;
-  disposables.push(geo, mat);
   return m;
 }
 
 // ---------------------------------------------------------------- speed lines
 function buildSpeedLines(c: StageContext) {
   // Few, dim and wall-bound in comfort mode: dense streaks drive vection.
-  const n = Math.round((c.quality === 'high' ? 260 : c.quality === 'medium' ? 180 : 90) * (calm ? 0.3 : 1));
+  const n = Math.round(tier(c.quality, 260, 180, 90) * (calm ? 0.3 : 1));
   const r = rng(2021);
   const data = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) data.set([r() * Math.PI * 2, 0.72 + r() * 0.22, r(), 3 + r() * 6], i * 4);
-  const base = new PlaneGeometry(1, 1);
-  const geo = new InstancedBufferGeometry();
-  geo.index = base.index;
-  geo.setAttribute('position', base.getAttribute('position'));
-  geo.setAttribute('aLine', new InstancedBufferAttribute(data, 4));
-  geo.instanceCount = n;
-  base.dispose();
-  const mat = new ShaderMaterial({
+  const geo = instanced(new PlaneGeometry(1, 1), n, { aLine: { data, size: 4 } });
+  const mat = bin.shader({
     uniforms: { ...u, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute vec4 aLine;
       uniform float uDist;
@@ -405,36 +375,27 @@ function buildSpeedLines(c: StageContext) {
       varying float vT;
       varying float vA;
       varying float vDepth;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       void main() {
         vec3 col = mix(vec3(0.9, 0.12, 0.03), vec3(1.0, 0.45, 0.15), vT);
         float nearFade = smoothstep(2.0, 9.0, vDepth);
         gl_FragColor = vec4(col * vT * vT * vA * nearFade * (1.0 - fogF(vDepth)), 1.0);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = 1;
-  disposables.push(geo, mat);
-  return m;
+  return bin.track(new Mesh(geo, mat), 1);
 }
 
 // ---------------------------------------------------------------- embers
 function buildEmbers(c: StageContext) {
-  const n = c.quality === 'high' ? 3200 : c.quality === 'medium' ? 2200 : 1100;
+  const n = tier(c.quality, 3200, 2200, 1100);
   const r = rng(99);
   const seeds = new Float32Array(n * 4);
   for (let i = 0; i < seeds.length; i++) seeds[i] = r();
-  const geo = new BufferGeometry();
-  geo.setAttribute('aSeed', new BufferAttribute(seeds, 4));
-  geo.setAttribute('position', new BufferAttribute(new Float32Array(n * 3), 3));
-  const mat = new ShaderMaterial({
+  const mat = bin.shader({
     uniforms: { ...u, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute vec4 aSeed;
       uniform float uDist;
@@ -443,7 +404,7 @@ function buildEmbers(c: StageContext) {
       uniform float uBeat;
       varying float vA;
       varying vec3 vCol;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       void main() {
         float a = aSeed.x * 6.28318 + uTime * 0.15 * (aSeed.w - 0.5);
         float rr = 0.55 + 0.4 * aSeed.y;
@@ -466,19 +427,16 @@ function buildEmbers(c: StageContext) {
         float d = dot(q, q) * 4.0;
         if (d > 1.0) discard;
         gl_FragColor = vec4(vCol * exp(-d * 3.0) * vA, 1.0);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const pts = new Points(geo, mat);
-  pts.frustumCulled = false;
-  disposables.push(geo, mat);
-  return pts;
+  return bin.track(new Points(pointCloud(n, { aSeed: { data: seeds, size: 4 } }), mat));
 }
 
 // ---------------------------------------------------------------- bugs
 function buildBugs(c: StageContext) {
-  const per = c.quality === 'high' ? 7 : c.quality === 'medium' ? 6 : 4;
+  const per = tier(c.quality, 7, 6, 4);
   const r = rng(404);
   const a: number[] = [];
   const b: number[] = [];
@@ -499,20 +457,14 @@ function buildBugs(c: StageContext) {
   bugA = new Float32Array(a);
   bugB = new Float32Array(b);
   bugAmbient = new Uint8Array(amb);
-  const dead = new Float32Array(bugCount).fill(-1);
-
-  const base = new PlaneGeometry(1, 1);
-  const geo = new InstancedBufferGeometry();
-  geo.index = base.index;
-  geo.setAttribute('position', base.getAttribute('position'));
-  geo.setAttribute('aA', new InstancedBufferAttribute(bugA, 4));
-  geo.setAttribute('aB', new InstancedBufferAttribute(bugB, 4));
-  bugDead = new InstancedBufferAttribute(dead, 1);
-  geo.setAttribute('aDead', bugDead);
-  geo.setAttribute('aAmb', new InstancedBufferAttribute(Float32Array.from(bugAmbient), 1));
-  geo.instanceCount = bugCount;
-  base.dispose();
-  const mat = new ShaderMaterial({
+  const geo = instanced(new PlaneGeometry(1, 1), bugCount, {
+    aA: { data: bugA, size: 4 },
+    aB: { data: bugB, size: 4 },
+    aDead: { data: new Float32Array(bugCount).fill(-1), size: 1 },
+    aAmb: { data: Float32Array.from(bugAmbient), size: 1 },
+  });
+  bugDead = geo.getAttribute('aDead') as InstancedBufferAttribute;
+  const mat = bin.shader({
     uniforms: { ...u, ...fogUniforms(meta.fog) },
     transparent: true,
     depthWrite: false,
@@ -564,7 +516,7 @@ function buildBugs(c: StageContext) {
       varying float vSeed;
       varying float vLeg;
       varying float vAmb;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       ${GLSL_DECOR}
       float seg(vec2 p, vec2 a, vec2 b) {
         vec2 pa = p - a, ba = b - a;
@@ -610,15 +562,11 @@ function buildBugs(c: StageContext) {
         col *= fog;
         if (a < 0.003) discard;
         gl_FragColor = vec4(col, a);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = 3;
-  disposables.push(geo, mat);
-  return m;
+  return bin.track(new Mesh(geo, mat), 3);
 }
 
 /** CPU twin of bugPos() in BUG_GLSL. */
@@ -643,21 +591,11 @@ function buildShields(c: StageContext) {
   const n = SHIELDS.length;
   const data = new Float32Array(n * 4);
   SHIELDS.forEach((s, i) => data.set([s.x, s.y, s.s, i], i * 4));
-  const state = new Float32Array(n).fill(-1);
-  const base = new PlaneGeometry(1, 1);
-  const geo = new InstancedBufferGeometry();
-  geo.index = base.index;
-  geo.setAttribute('position', base.getAttribute('position'));
-  geo.setAttribute('aS', new InstancedBufferAttribute(data, 4));
-  shieldState = new InstancedBufferAttribute(state, 1);
-  geo.setAttribute('aGot', shieldState);
-  geo.instanceCount = n;
-  base.dispose();
-  const mat = new ShaderMaterial({
+  const geo = instanced(new PlaneGeometry(1, 1), n, { aS: { data, size: 4 }, aGot: { data: new Float32Array(n).fill(-1), size: 1 } });
+  shieldState = geo.getAttribute('aGot') as InstancedBufferAttribute;
+  const mat = bin.shader({
     uniforms: { ...u, uVolt: { value: new Color(c.palette.volt) }, ...fogUniforms(meta.fog) },
-    transparent: true,
-    depthWrite: false,
-    blending: AdditiveBlending,
+    ...ADDITIVE,
     vertexShader: /* glsl */ `
       attribute vec4 aS;
       attribute float aGot;
@@ -688,7 +626,7 @@ function buildShields(c: StageContext) {
       varying float vAge;
       varying float vDepth;
       varying float vZ;
-      ${FOG_GLSL}
+      ${GLSL_FOG}
       float hex(vec2 p, float r) {
         p = abs(p);
         return max(dot(p, vec2(0.8660254, 0.5)), p.y) - r;
@@ -719,15 +657,11 @@ function buildShields(c: StageContext) {
         }
         a *= 1.0 - smoothstep(3.0, 8.0, vZ);
         gl_FragColor = vec4(col * a, 1.0);
-        ${OUT_GLSL}
+        ${GLSL_OUT}
       }
     `,
   });
-  const m = new Mesh(geo, mat);
-  m.frustumCulled = false;
-  m.renderOrder = 4;
-  disposables.push(geo, mat);
-  return m;
+  return bin.track(new Mesh(geo, mat), 4);
 }
 
 function updateWarnings(t: number) {
@@ -769,8 +703,6 @@ const stage: Stage = {
     pilot.reset();
     ssrFactSent = false;
     endFactSent = false;
-    disposables.length = 0;
-    meshes.length = 0;
     shieldEvents.length = 0;
     warn.length = 0;
     for (let i = 0; i < WARN; i++) warn.push(new Vector4(0, 0, 0, 0));
@@ -778,11 +710,11 @@ const stage: Stage = {
     u.uTime.value = 0;
     u.uBoost.value = 0;
     u.uHealthy.value = 0;
-    calm = c.comfort !== false || c.reduced;
+    calm = calmMode(c);
     boostGain = calm ? 0.2 : 0.6;
     u.uCalm.value = calm ? 1 : 0;
     u.uFlicker.value = calm ? 0 : 1;
-    u.uScale.value = pointScale(c.renderer, c.camera);
+    u.uScale.value = pixelScale(c.renderer, c.camera);
 
     const names = shieldLabels(c.role);
     for (const n of names) shieldEvents.push({ type: 'collect', label: n, points: 100 });
@@ -791,14 +723,11 @@ const stage: Stage = {
       'Improved SEO with server-side rendering using Next.js.';
     endFact.text = crashFact(c.role);
 
-    const low = c.quality === 'low';
     // SSR gates are gates: volt, with the shared ring and reticle.
-    rings = new RingLayer(SSR_GATES, { color: c.palette.volt, hit: c.palette.flow, low, reduced: c.reduced }, meta.fog);
-    markers = new Markers(SHIELDS.length + SSR_GATES.length + WARN + 4, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm);
-    pills = new LabelPills([...names.map((text) => ({ text })), { text: 'SSR boost' }], c.renderer, c.palette, 3);
-
-    meshes.push(buildHeart(c), buildTunnel(c), buildEmbers(c), buildSpeedLines(c), rings.mesh, buildBugs(c), buildShields(c), markers.mesh, pills.mesh);
-    for (const m of meshes) c.root.add(m);
+    rings = bin.add(new RingLayer(SSR_GATES, c, meta.fog));
+    markers = bin.add(new Markers(SHIELDS.length + SSR_GATES.length + WARN + 4, c.palette, calm, meta.fog));
+    pills = bin.add(new LabelPills([...names.map((text) => ({ text })), { text: 'SSR boost' }], c.renderer, c.palette, 3));
+    c.root.add(buildHeart(c), buildTunnel(c), buildEmbers(c), buildSpeedLines(c), rings.mesh, buildBugs(c), buildShields(c), markers.mesh, pills.mesh);
   },
 
   update(t, dt, p) {
@@ -815,8 +744,8 @@ const stage: Stage = {
     u.uPulse.value = 2 - ph * 95;
     u.uBoost.value = k;
     u.uPlayerX.value = c.player.pos.x;
-    u.uHealthy.value = Math.min(1, Math.max(0, (p - 0.86) / 0.08));
-    u.uScale.value = pointScale(c.renderer, c.camera);
+    u.uHealthy.value = clamp01((p - 0.86) / 0.08);
+    u.uScale.value = pixelScale(c.renderer, c.camera);
     rings.set(dist, t);
     updateWarnings(t);
 
@@ -950,19 +879,14 @@ const stage: Stage = {
   },
 
   exit() {
-    for (const m of meshes) m.removeFromParent();
-    for (const d of disposables) d.dispose();
-    rings?.dispose();
-    markers?.dispose();
-    pills?.dispose();
+    ctx?.root.clear();
+    bin.dispose();
     rings = null;
     markers = null;
     pills = null;
     bugDead = null;
     shieldState = null;
     ctx = null;
-    meshes.length = 0;
-    disposables.length = 0;
   },
 };
 

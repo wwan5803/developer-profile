@@ -1,9 +1,9 @@
 // ?debug=1 overlay: fps, frame time, draw calls and the quality tier.
 import type { Game } from '../engine/game';
 
-export function mountDebug(el: HTMLElement, game: Game): () => void {
+export function mountDebug(el: HTMLElement, game: Game) {
   el.hidden = false;
-  const id = window.setInterval(() => {
+  window.setInterval(() => {
     const d = game.debug();
     el.textContent =
       `fps   ${d.fps}\n` +
@@ -16,5 +16,4 @@ export function mountDebug(el: HTMLElement, game: Game): () => void {
       `state ${d.state}  ${d.stage}\n` +
       `speed ${d.speed.toFixed(1)}`;
   }, 250);
-  return () => window.clearInterval(id);
 }

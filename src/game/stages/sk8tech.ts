@@ -9,6 +9,7 @@
 // hazard tape) are bright.
 import {
   AdditiveBlending,
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
@@ -22,30 +23,17 @@ import {
   PlaneGeometry,
   Quaternion,
   RingGeometry,
-  ShaderMaterial,
   TorusKnotGeometry,
   Vector3,
-  BoxGeometry,
 } from 'three';
 import { BOUNDS, DESPAWN_Z, SPAWN_Z, type Stage, type StageContext } from '../contract';
-import meta from './sk8tech.meta';
-import {
-  Bin,
-  GLSL_FOG_FRAG,
-  GLSL_FOG_VERT,
-  GLSL_HASH,
-  GLSL_OUT,
-  HIDDEN,
-  makeFogUniforms,
-  rng,
-  Sparks,
-  syncFog,
-  type FogUniforms,
-} from './_shared-a/kit';
-import { Pilot } from './_pilot';
-import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './_shared/interactive';
+import { STAGE_META } from './meta';
+import { Bin, Facts, GLSL_FOG_FRAG, GLSL_FOG_VERT, GLSL_HASH, GLSL_OUT, HIDDEN, baseUniforms, calmMode, clamp, clamp01, rng, syncFog, tier } from './kit/core';
+import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './kit/markers';
+import { Pilot } from './kit/pilot';
+import { Sparks } from './kit/sparks';
 
-
+const meta = STAGE_META.sk8tech;
 const FALLBACK_STACK = ['AngularJS', 'React', 'Node.js', 'MongoDB'];
 const HAZARD_LABEL = 'jQuery spaghetti';
 
@@ -173,7 +161,7 @@ uniform float uTime;
 uniform float uBoot;
 uniform float uBootGlow;
 uniform float uPacket;
-uniform vec3 uCyan;
+uniform vec3 uFlow;
 uniform vec3 uDecA;
 uniform vec3 uDecC;
 varying vec3 vWorld;
@@ -192,7 +180,7 @@ void main() {
   float major = max(majX, gridLine(z / 8.0, 1.4));
   vec3 col = vec3(0.003, 0.006, 0.016);
   // Fake reflection: a soft sheen that brightens towards the horizon.
-  col += uCyan * 0.03 * smoothstep(20.0, 95.0, depth);
+  col += uFlow * 0.03 * smoothstep(20.0, 95.0, depth);
   col += uDecA * minor * 0.16;
   col += uDecA * major * 0.3;
   // Dim rails along the corridor edges.
@@ -217,7 +205,7 @@ uniform float uTime;
 uniform float uBoot;
 uniform float uFlicker;
 uniform float uHorizon;
-uniform vec3 uCyan;
+uniform vec3 uFlow;
 uniform vec3 uDecA;
 uniform vec3 uDecB;
 varying vec3 vWorld;
@@ -232,7 +220,7 @@ void main() {
   float above = p.y - uHorizon;
   vec3 col = vec3(0.0);
   // Horizon glow.
-  col += uCyan * exp(-max(above, 0.0) * 0.12) * 0.1;
+  col += uFlow * exp(-max(above, 0.0) * 0.12) * 0.1;
   col += uDecA * exp(-abs(above) * 0.9) * 0.1;
   // A giant power glyph rising from the horizon: the machine booting.
   vec2 c = vec2(0.0, uHorizon + 9.0);
@@ -250,7 +238,7 @@ void main() {
   float slit = 1.0;
   if (q.y < 4.0) {
     float k = (4.0 - q.y) / (R + 4.0);
-    slit = step(k * 0.55, fract(q.y * 0.16 + uTime * 0.35 * (1.0 - uFlicker * 0.0)));
+    slit = step(k * 0.55, fract(q.y * 0.16 + uTime * 0.35));
   }
   vec3 gcol = mix(uDecA, uDecB, smoothstep(-R, R, q.y));
   float pulse = 0.92 + 0.08 * sin(uTime * 1.2);
@@ -261,7 +249,7 @@ void main() {
   vec2 f = fract(p / 5.0) - 0.5;
   float star = smoothstep(0.08, 0.0, length(f)) * step(0.82, h) * smoothstep(0.0, 20.0, above);
   float tw = 1.0 - uFlicker * 0.6 * step(0.5, fract(h * 17.0 + uTime * 0.7));
-  col += mix(uCyan, vec3(1.0), 0.4) * star * 0.5 * tw;
+  col += mix(uFlow, vec3(1.0), 0.4) * star * 0.5 * tw;
   col *= smoothstep(0.0, 0.25, uBoot);
   gl_FragColor = vec4(col, 1.0);
   ${GLSL_OUT}
@@ -418,9 +406,26 @@ interface Spawn {
   dz: number[];
 }
 
+function makeUniforms(c: StageContext, calm: boolean) {
+  return {
+    ...baseUniforms(c, meta.fog),
+    uBoot: { value: c.reduced ? 0.3 : 0 },
+    uFlicker: { value: calm ? 0 : 1 },
+    uScan: { value: calm ? 0 : 1 },
+    uBootGlow: { value: calm ? 0.35 : 1.1 },
+    uPacket: { value: calm ? 0.35 : 1 },
+    // Decoration tones: the city never uses the bright interactive colours.
+    uDecA: { value: new Color(decor(c.palette.flow, 0.45, 0.8)) },
+    uDecB: { value: new Color(decor(c.palette.volt, 0.8, 0.5)) },
+    uDecC: { value: new Color(decor(c.palette.ink, 0.3, 0.55)) },
+    uFloorY: { value: FLOOR_Y },
+    uHorizon: { value: FLOOR_Y },
+  };
+}
+
 let ctx: StageContext | null = null;
 const bin = new Bin();
-let U: ({ [k: string]: { value: unknown } } & FogUniforms) | null = null;
+let U: ReturnType<typeof makeUniforms> | null = null;
 let travel = 0;
 let schedule: Spawn[] = [];
 let nextSpawn = 0;
@@ -428,8 +433,7 @@ let labels: string[] = [];
 let stackCount = 0;
 let labelCursor = 0;
 let calm = true;
-let facts: string[] = [];
-let factsDone = 0;
+const facts = new Facts();
 
 let orbs: InstancedMesh | null = null;
 let halos: InstancedMesh | null = null;
@@ -438,6 +442,8 @@ let pills: LabelPills | null = null;
 let knots: InstancedMesh | null = null;
 let shocks: InstancedMesh | null = null;
 let sparks: Sparks | null = null;
+/** The instanced meshes whose matrices update() rewrites each frame. */
+let pooled: InstancedMesh[] = [];
 
 // Tokens and hazards live in flat typed arrays.
 const tokX = new Float32Array(MAX_TOK);
@@ -446,8 +452,6 @@ const tokZ = new Float32Array(MAX_TOK);
 const tokPh = new Float32Array(MAX_TOK);
 const tokLabel = new Int16Array(MAX_TOK);
 const tokLive = new Uint8Array(MAX_TOK);
-/** Drawn y (with bob) this frame, for target(). */
-const tokDY = new Float32Array(MAX_TOK);
 const hazX = new Float32Array(MAX_HAZ);
 const hazY = new Float32Array(MAX_HAZ);
 const hazZ = new Float32Array(MAX_HAZ);
@@ -470,14 +474,6 @@ const _c = new Color();
 
 // ---------------------------------------------------------------- build helpers
 
-function u<T>(value: T): { value: T } {
-  return { value };
-}
-
-function material(params: ConstructorParameters<typeof ShaderMaterial>[0]): ShaderMaterial {
-  return bin.add(new ShaderMaterial(params));
-}
-
 function buildSchedule(r: () => number): Spawn[] {
   const out: Spawn[] = [];
   const add = (t: number): Spawn => {
@@ -485,18 +481,15 @@ function buildSchedule(r: () => number): Spawn[] {
     out.push(s);
     return s;
   };
-  const tok = (s: Spawn, x: number, y: number, dz: number) => {
-    s.kind.push(0);
-    s.x.push(Math.max(-BOUNDS.x + 0.4, Math.min(BOUNDS.x - 0.4, x)));
-    s.y.push(Math.max(-BOUNDS.y + 0.3, Math.min(BOUNDS.y - 0.3, y)));
-    s.dz.push(dz);
-  };
-  const haz = (s: Spawn, x: number, y: number, dz: number) => {
-    s.kind.push(1);
+  const push = (s: Spawn, kind: number, x: number, y: number, dz: number) => {
+    s.kind.push(kind);
     s.x.push(x);
     s.y.push(y);
     s.dz.push(dz);
   };
+  const tok = (s: Spawn, x: number, y: number, dz: number) =>
+    push(s, 0, clamp(x, -BOUNDS.x + 0.4, BOUNDS.x - 0.4), clamp(y, -BOUNDS.y + 0.3, BOUNDS.y - 0.3), dz);
+  const haz = (s: Spawn, x: number, y: number, dz: number) => push(s, 1, x, y, dz);
   const ph = r() * 6.28;
   // 1. A gentle sine weave to warm up.
   let s = add(0.6);
@@ -543,39 +536,39 @@ function buildSchedule(r: () => number): Spawn[] {
   return out;
 }
 
+/** The first free slot of a pool, or -1. */
+function freeSlot(live: Uint8Array): number {
+  for (let i = 0; i < live.length; i++) if (!live[i]) return i;
+  return -1;
+}
+
 function spawnToken(x: number, y: number, z: number): void {
-  if (!ctx || !orbs) return;
-  for (let i = 0; i < MAX_TOK; i++) {
-    if (tokLive[i]) continue;
-    tokLive[i] = 1;
-    tokX[i] = x;
-    tokY[i] = y;
-    tokZ[i] = z;
-    tokPh[i] = (i * 1.37) % 6.28;
-    const li = labelCursor++ % stackCount;
-    tokLabel[i] = li;
-    // Alternate volt and flow accents.
-    const col = li % 2 === 0 ? ctx.palette.volt : ctx.palette.flow;
-    _c.setHex(col);
-    const orbCol = orbs.geometry.getAttribute('aCol') as InstancedBufferAttribute;
-    orbCol.setXYZ(i, _c.r, _c.g, _c.b);
-    orbCol.needsUpdate = true;
-    const haloCol = (halos as InstancedMesh).geometry.getAttribute('aCol') as InstancedBufferAttribute;
-    haloCol.setXYZ(i, _c.r * 0.8, _c.g * 0.8, _c.b * 0.8);
-    haloCol.needsUpdate = true;
-    return;
-  }
+  const i = freeSlot(tokLive);
+  if (!ctx || !orbs || !halos || i < 0) return;
+  tokLive[i] = 1;
+  tokX[i] = x;
+  tokY[i] = y;
+  tokZ[i] = z;
+  tokPh[i] = (i * 1.37) % 6.28;
+  const li = labelCursor++ % stackCount;
+  tokLabel[i] = li;
+  // Alternate volt and flow accents.
+  _c.setHex(li % 2 === 0 ? ctx.palette.volt : ctx.palette.flow);
+  const orbCol = orbs.geometry.getAttribute('aCol') as InstancedBufferAttribute;
+  orbCol.setXYZ(i, _c.r, _c.g, _c.b);
+  orbCol.needsUpdate = true;
+  const haloCol = halos.geometry.getAttribute('aCol') as InstancedBufferAttribute;
+  haloCol.setXYZ(i, _c.r * 0.8, _c.g * 0.8, _c.b * 0.8);
+  haloCol.needsUpdate = true;
 }
 
 function spawnHazard(x: number, y: number, z: number): void {
-  for (let i = 0; i < MAX_HAZ; i++) {
-    if (hazLive[i]) continue;
-    hazLive[i] = 1;
-    hazX[i] = x;
-    hazY[i] = y;
-    hazZ[i] = z;
-    return;
-  }
+  const i = freeSlot(hazLive);
+  if (i < 0) return;
+  hazLive[i] = 1;
+  hazX[i] = x;
+  hazY[i] = y;
+  hazZ[i] = z;
 }
 
 function shock(x: number, y: number, z: number): void {
@@ -587,20 +580,29 @@ function shock(x: number, y: number, z: number): void {
   shockAge[i] = 0;
 }
 
+/** An instanced colour attribute, every instance from `from` on set to `hex`. */
+function colours(n: number, hex: number, from = 0): InstancedBufferAttribute {
+  const a = new Float32Array(n * 3);
+  _c.setHex(hex);
+  for (let i = from; i < n; i++) a.set([_c.r, _c.g, _c.b], i * 3);
+  return new InstancedBufferAttribute(a, 3);
+}
+
 // ---------------------------------------------------------------- stage
+
+const ADDITIVE = { blending: AdditiveBlending, transparent: true, depthWrite: false };
 
 const stage: Stage = {
   meta,
 
   enter(c) {
     ctx = c;
-    const q = c.quality === 'low' ? 0.4 : c.quality === 'medium' ? 0.7 : 1;
+    const q = tier(c.quality, 1, 0.7, 0.4);
     const low = c.quality === 'low';
-    calm = c.comfort !== false || c.reduced;
+    calm = calmMode(c);
     const r = rng(2015);
     travel = 0;
     labelCursor = 0;
-    factsDone = 0;
     nextSpawn = 0;
     tokLive.fill(0);
     hazLive.fill(0);
@@ -611,59 +613,23 @@ const stage: Stage = {
     stackCount = stack.length;
     labels = [...stack, HAZARD_LABEL];
     pills = bin.add(new LabelPills(labels.map((text, i) => ({ text, tone: i === stack.length ? 'bad' : 'good' })), c.renderer, c.palette, 4));
-    markers = bin.add(new Markers(MAX_TOK + MAX_HAZ * 2, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.9 }, calm));
+    markers = bin.add(new Markers(MAX_TOK + MAX_HAZ * 2, c.palette, calm, meta.fog));
     const hl = c.role.highlights;
-    facts = [hl[0], hl[2] ?? hl[1]].filter((x): x is string => !!x);
+    facts.start([hl[0], hl[2] ?? hl[1]].filter((x): x is string => !!x), [0.25, 0.65]);
 
-    const fog = makeFogUniforms(meta.fog);
-    U = {
-      ...fog,
-      uTime: u(0),
-      uTravel: u(0),
-      uBoot: u(c.reduced ? 0.3 : 0),
-      uFlicker: u(calm ? 0 : 1),
-      uScan: u(calm ? 0 : 1),
-      uBootGlow: u(calm ? 0.35 : 1.1),
-      uPacket: u(calm ? 0.35 : 1),
-      // Decoration tones: the city never uses the bright interactive colours.
-      uDecA: u(new Color(decor(c.palette.flow, 0.45, 0.8))),
-      uDecB: u(new Color(decor(c.palette.volt, 0.8, 0.5))),
-      uDecC: u(new Color(decor(c.palette.ink, 0.3, 0.55))),
-      uFloorY: u(FLOOR_Y),
-      uHorizon: u(FLOOR_Y),
-      uCyan: u(new Color(c.palette.flow)),
-      uVolt: u(new Color(c.palette.volt)),
-      uInk: u(new Color(c.palette.ink)),
-      uHeat: u(new Color(c.palette.heat)),
-    };
+    U = makeUniforms(c, calm);
+    const uniforms = U;
     const defines = low ? { LOW: '' } : {};
 
     // Sky with the horizon glyph (additive, so it sits on whatever background the engine fades).
-    const skyGeo = bin.add(new PlaneGeometry(520, 220));
-    const sky = new Mesh(
-      skyGeo,
-      material({
-        uniforms: U,
-        vertexShader: FLOOR_VERT,
-        fragmentShader: SKY_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-    );
+    const sky = bin.track(new Mesh(new PlaneGeometry(520, 220), bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE })), -2);
     sky.position.set(0, FLOOR_Y + 110 - 30, -162);
-    sky.renderOrder = -2;
-    sky.frustumCulled = false;
 
     // Grid floor.
-    const floorGeo = bin.add(new PlaneGeometry(220, 180));
+    const floorGeo = new PlaneGeometry(220, 180);
     floorGeo.rotateX(-Math.PI / 2);
-    const floor = new Mesh(
-      floorGeo,
-      material({ uniforms: U, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, defines }),
-    );
+    const floor = bin.track(new Mesh(floorGeo, bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, defines })));
     floor.position.set(0, FLOOR_Y, -70);
-    floor.frustumCulled = false;
 
     // City blocks: three rows per side plus a few sky bridges.
     const rows = [
@@ -693,27 +659,18 @@ const stage: Stage = {
       boxes.push(0, Z_MIN + ((i + 0.5) / bridges) * SPAN, 30, 1.1);
       metas.push(0.45, r(), i % 2 ? 1 : 0, 5.2 + r() * 2.2);
     }
-    const bCount = boxes.length / 4;
-    const bGeo = bin.add(new BoxGeometry(1, 1, 1));
+    const bGeo = new BoxGeometry(1, 1, 1);
     bGeo.setAttribute('aBox', new InstancedBufferAttribute(new Float32Array(boxes), 4));
     bGeo.setAttribute('aMeta', new InstancedBufferAttribute(new Float32Array(metas), 4));
-    const city = new InstancedMesh(
-      bGeo,
-      material({ uniforms: U, vertexShader: BUILDING_VERT, fragmentShader: BUILDING_FRAG, defines }),
-      bCount,
+    const city = bin.track(
+      new InstancedMesh(bGeo, bin.shader({ uniforms, vertexShader: BUILDING_VERT, fragmentShader: BUILDING_FRAG, defines }), boxes.length / 4),
     );
-    city.frustumCulled = false;
 
     // Speed streaks: crossed quads racing past outside the corridor.
-    const sGeo = bin.add(new BufferGeometry());
+    const sGeo = new BufferGeometry();
     sGeo.setAttribute(
       'position',
-      new BufferAttribute(
-        new Float32Array([
-          -0.5, 0, 0, 0.5, 0, 0, -0.5, 0, -1, 0.5, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, -0.5, -1, 0, 0.5, -1,
-        ]),
-        3,
-      ),
+      new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, -0.5, 0, -1, 0.5, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, -0.5, -1, 0, 0.5, -1]), 3),
     );
     sGeo.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1]), 2));
     sGeo.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]);
@@ -733,75 +690,31 @@ const stage: Stage = {
     }
     sGeo.setAttribute('aS', new InstancedBufferAttribute(sA, 4));
     sGeo.setAttribute('aS2', new InstancedBufferAttribute(sB, 2));
-    const streaks = new InstancedMesh(
-      sGeo,
-      material({
-        uniforms: U,
-        vertexShader: STREAK_VERT,
-        fragmentShader: STREAK_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-      sCount,
-    );
-    streaks.frustumCulled = false;
+    const streaks = bin.track(new InstancedMesh(sGeo, bin.shader({ uniforms, vertexShader: STREAK_VERT, fragmentShader: STREAK_FRAG, ...ADDITIVE }), sCount));
 
-    // Component tokens: orb + orbit ring + halo + label chip.
-    const oGeo = bin.add(new IcosahedronGeometry(TOKEN_R, low ? 2 : 3));
+    // Component tokens: orb + halo, with the shared ring, reticle and label.
+    const oGeo = new IcosahedronGeometry(TOKEN_R, low ? 2 : 3);
     oGeo.setAttribute('aCol', new InstancedBufferAttribute(new Float32Array(MAX_TOK * 3), 3));
-    orbs = new InstancedMesh(oGeo, material({ uniforms: U, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK);
+    orbs = bin.track(new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK));
 
-    const hGeo = bin.add(new PlaneGeometry(1, 1));
-    const hCol = new Float32Array((MAX_TOK + MAX_HAZ) * 3);
-    _c.setHex(c.palette.heat);
-    for (let i = 0; i < MAX_HAZ; i++) hCol.set([_c.r, _c.g, _c.b], (MAX_TOK + i) * 3);
-    hGeo.setAttribute('aCol', new InstancedBufferAttribute(hCol, 3));
-    halos = new InstancedMesh(
-      hGeo,
-      material({
-        uniforms: U,
-        vertexShader: ADD_VERT,
-        fragmentShader: HALO_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-      MAX_TOK + MAX_HAZ,
-    );
+    const hGeo = new PlaneGeometry(1, 1);
+    hGeo.setAttribute('aCol', colours(MAX_TOK + MAX_HAZ, c.palette.heat, MAX_TOK));
+    halos = bin.track(new InstancedMesh(hGeo, bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: HALO_FRAG, ...ADDITIVE }), MAX_TOK + MAX_HAZ));
 
-    const kGeo = bin.add(new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5));
-    knots = new InstancedMesh(
-      kGeo,
-      material({ uniforms: U, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }),
-      MAX_HAZ,
-    );
+    const kGeo = new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5);
+    knots = bin.track(new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ));
 
-    const shGeo = bin.add(new RingGeometry(0.86, 1, 48));
-    const shCol = new Float32Array(SHOCKS * 3);
-    _c.setHex(c.palette.volt);
-    for (let i = 0; i < SHOCKS; i++) shCol.set([_c.r, _c.g, _c.b], i * 3);
-    shGeo.setAttribute('aCol', new InstancedBufferAttribute(shCol, 3));
-    shocks = new InstancedMesh(
-      shGeo,
-      material({
-        uniforms: U,
-        vertexShader: ADD_VERT,
-        fragmentShader: SHOCK_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-      SHOCKS,
-    );
+    const shGeo = new RingGeometry(0.86, 1, 48);
+    shGeo.setAttribute('aCol', colours(SHOCKS, c.palette.volt));
+    shocks = bin.track(new InstancedMesh(shGeo, bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: SHOCK_FRAG, ...ADDITIVE }), SHOCKS));
 
     // Pop particles.
     sparks = bin.add(new Sparks(low ? 140 : 320, c.renderer.getPixelRatio()));
 
-    for (const m of [orbs, halos, knots, shocks]) {
+    pooled = [orbs, halos, knots, shocks];
+    for (const m of pooled) {
       for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDDEN);
       m.instanceMatrix.setUsage(DynamicDrawUsage);
-      m.frustumCulled = false;
     }
     c.root.add(sky, floor, city, streaks, orbs, halos, knots, shocks, sparks.points, markers.mesh, pills.mesh);
     schedule = buildSchedule(r);
@@ -813,16 +726,11 @@ const stage: Stage = {
     const move = c.speed * dt;
     travel += move;
     syncFog(U, c.scene, meta.fog);
-    (U.uTime as { value: number }).value = t;
-    (U.uTravel as { value: number }).value = travel;
-    const bt = Math.min(1, Math.max(0, (t - 0.1) / 1.6));
-    (U.uBoot as { value: number }).value = c.reduced ? Math.min(1, 0.3 + bt) : 1 - Math.pow(1 - bt, 3);
-
-    // Facts at ~25% and ~65%.
-    if (factsDone < facts.length && p >= (factsDone === 0 ? 0.25 : 0.65)) {
-      c.emit({ type: 'fact', text: facts[factsDone] });
-      factsDone++;
-    }
+    U.uTime.value = t;
+    U.uTravel.value = travel;
+    const bt = clamp01((t - 0.1) / 1.6);
+    U.uBoot.value = c.reduced ? Math.min(1, 0.3 + bt) : 1 - Math.pow(1 - bt, 3);
+    facts.update(c, p);
 
     // Spawns.
     while (nextSpawn < schedule.length && t >= schedule[nextSpawn].t) {
@@ -846,14 +754,9 @@ const stage: Stage = {
       let x = tokX[i];
       let y = tokY[i] + goodBob(t, tokPh[i], calm) * bob;
       const z = tokZ[i];
-      if (z > DESPAWN_Z) {
-        tokLive[i] = 0;
-        orbs.setMatrixAt(i, HIDDEN);
-        halos.setMatrixAt(i, HIDDEN);
-        continue;
-      }
+      let gone = z > DESPAWN_Z;
       let pulled = false;
-      if (z > -3 && z < 3) {
+      if (!gone && z > -3 && z < 3) {
         // A gentle magnet makes sweeping feel generous.
         const dx = pp.x - x;
         const dy = pp.y - y;
@@ -869,32 +772,28 @@ const stage: Stage = {
         }
         const rr = pr + TOKEN_R + 0.35;
         if (d2 < rr * rr) {
-          tokLive[i] = 0;
           c.emit({ type: 'collect', label: labels[tokLabel[i]], points: 10 });
-          const hex = tokLabel[i] % 2 === 0 ? c.palette.volt : c.palette.flow;
-          sparks.burst(x, y, z, hex, calm ? 16 : 26, calm ? 4 : 6);
+          sparks.burst(x, y, z, tokLabel[i] % 2 === 0 ? c.palette.volt : c.palette.flow, calm ? 16 : 26, calm ? 4 : 6);
           // The expanding ring sits right at the camera, so comfort mode skips it.
           if (!calm) shock(x, y, z);
-          orbs.setMatrixAt(i, HIDDEN);
-          halos.setMatrixAt(i, HIDDEN);
-          continue;
+          gone = true;
         }
       }
+      if (gone) {
+        tokLive[i] = 0;
+        orbs.setMatrixAt(i, HIDDEN);
+        halos.setMatrixAt(i, HIDDEN);
+        continue;
+      }
       // Grow in from the fog; shrink away once missed so nothing clips the camera.
-      const grow = Math.min(1, (z - SPAWN_Z + 40) / 30) * Math.max(0, Math.min(1, (3.5 - z) / 2.5));
-      _p.set(x, y, z);
-      _q.identity();
-      _s.setScalar(grow);
-      _m.compose(_p, _q, _s);
-      orbs.setMatrixAt(i, _m);
-      _s.setScalar(grow * 2.2);
-      _m.compose(_p, _q, _s);
-      halos.setMatrixAt(i, _m);
+      const grow = Math.min(1, (z - SPAWN_Z + 40) / 30) * clamp01((3.5 - z) / 2.5);
+      orbs.setMatrixAt(i, _m.makeScale(grow, grow, grow).setPosition(x, y, z));
+      halos.setMatrixAt(i, _m.makeScale(grow * 2.2, grow * 2.2, grow * 2.2).setPosition(x, y, z));
       // Shared good signature: ring, reticle, tether while magnetised, label above.
-      tokDY[i] = y;
       const li = tokLabel[i];
-      markers.good(x, y, z, TOKEN_R * Math.max(grow, 0.01), li % 2 === 0 ? GOOD : GOOD_ALT, Math.min(1, grow * 1.5), tokPh[i]);
-      if (pulled) markers.tether(x, y, z, li % 2 === 0 ? GOOD : GOOD_ALT);
+      const tone = li % 2 === 0 ? GOOD : GOOD_ALT;
+      markers.good(x, y, z, TOKEN_R * Math.max(grow, 0.01), tone, Math.min(1, grow * 1.5), tokPh[i]);
+      if (pulled) markers.tether(x, y, z, tone);
       pills.add(li, x, y + TOKEN_R * 1.9, z, 0.36);
     }
 
@@ -906,37 +805,27 @@ const stage: Stage = {
       const x = hazX[i] + Math.sin(t * 1.3 + i) * sway * bob;
       const y = hazY[i] + Math.cos(t * 1.1 + i * 2) * sway * 0.8 * bob;
       const z = hazZ[i];
-      const hIdx = MAX_TOK + i;
-      if (z > DESPAWN_Z) {
-        hazLive[i] = 0;
-        knots.setMatrixAt(i, HIDDEN);
-        halos.setMatrixAt(hIdx, HIDDEN);
-        continue;
-      }
-      if (z > -3 && z < 3) {
+      let gone = z > DESPAWN_Z;
+      if (!gone && z > -3 && z < 3) {
         const dx = pp.x - x;
         const dy = pp.y - y;
         const dz = pp.z - z;
         const rr = pr + HAZ_R;
         if (dx * dx + dy * dy + dz * dz < rr * rr) {
-          hazLive[i] = 0;
           c.emit({ type: 'hit', label: HAZARD_LABEL });
           sparks.burst(x, y, z, c.palette.heat, 40, 7);
-          knots.setMatrixAt(i, HIDDEN);
-          halos.setMatrixAt(hIdx, HIDDEN);
-          continue;
+          gone = true;
         }
       }
-      _p.set(x, y, z);
-      _e.set(t * 0.9 + i, t * 1.3, t * 0.5);
-      _q.setFromEuler(_e);
-      _s.setScalar(1 + Math.sin(t * 3 + i) * 0.04 * bob);
-      _m.compose(_p, _q, _s);
-      knots.setMatrixAt(i, _m);
-      _q.identity();
-      _s.setScalar(3.4);
-      _m.compose(_p, _q, _s);
-      halos.setMatrixAt(hIdx, _m);
+      if (gone) {
+        hazLive[i] = 0;
+        knots.setMatrixAt(i, HIDDEN);
+        halos.setMatrixAt(MAX_TOK + i, HIDDEN);
+        continue;
+      }
+      _q.setFromEuler(_e.set(t * 0.9 + i, t * 1.3, t * 0.5));
+      knots.setMatrixAt(i, _m.compose(_p.set(x, y, z), _q, _s.setScalar(1 + Math.sin(t * 3 + i) * 0.04 * bob)));
+      halos.setMatrixAt(MAX_TOK + i, _m.makeScale(3.4, 3.4, 3.4).setPosition(x, y, z));
       // Shared bad signature: hazard tape and chevrons, label above.
       markers.hazard(x, y, z, HAZ_R * 0.9, 1, i);
       pills.add(labels.length - 1, x, y + HAZ_R * 1.55, z, 0.38);
@@ -951,23 +840,15 @@ const stage: Stage = {
       shockAge[i] += dt;
       shockZ[i] += move * 0.3;
       const k = shockAge[i] / 0.5;
-      _p.set(shockX[i], shockY[i], shockZ[i]);
-      _q.identity();
-      _s.setScalar(0.4 + k * 1.4);
-      _m.compose(_p, _q, _s);
-      shocks.setMatrixAt(i, k >= 1 ? HIDDEN : _m);
+      const sc = 0.4 + k * 1.4;
+      shocks.setMatrixAt(i, k >= 1 ? HIDDEN : _m.makeScale(sc, sc, sc).setPosition(shockX[i], shockY[i], shockZ[i]));
     }
 
     sparks.update(dt, move);
     markers.end(t);
     pills.end(c.camera);
-
-    orbs.instanceMatrix.needsUpdate = true;
-    halos.instanceMatrix.needsUpdate = true;
-    knots.instanceMatrix.needsUpdate = true;
-    shocks.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < pooled.length; i++) pooled[i].instanceMatrix.needsUpdate = true;
   },
-
 
   autopilot(out) {
     if (!ctx) return false;
@@ -979,11 +860,10 @@ const stage: Stage = {
   },
 
   exit() {
-    if (ctx) {
-      for (const o of [...ctx.root.children]) o.removeFromParent();
-    }
+    ctx?.root.clear();
     bin.dispose();
     orbs = halos = knots = shocks = null;
+    pooled = [];
     sparks = null;
     markers = null;
     pills = null;

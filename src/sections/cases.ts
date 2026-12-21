@@ -1,10 +1,12 @@
 import '../styles/sections/cases.css';
 import type { CaseStudy, Decision, Profile } from '../data/types';
-import { esc } from '../ui/dom';
+import { esc, hashLinkClicked, pad2 } from '../ui/dom';
+import { wireTabs } from '../ui/tabs';
 import { prefersReducedMotion } from '../perf/quality';
 import { miniDiagram, renderDiagram } from './diagram';
+import { counterAttrs, head, sectionNo } from './shared';
 
-const num = (i: number) => String(i + 1).padStart(2, '0');
+const num = (i: number) => pad2(i + 1);
 const DRAFT = '<span class="cases__draft chip" title="Placeholder case study">Draft — details TBC</span>';
 const CLOSE_MS = 260;
 
@@ -17,9 +19,7 @@ function counterParts(value: string): { pre: string; to: string; suf: string } |
 
 function outcome(o: { value: string; label: string }): string {
   const c = counterParts(o.value);
-  const value = c
-    ? `<span data-counter data-counter-to="${esc(c.to)}" data-prefix="${esc(c.pre)}" data-suffix="${esc(c.suf)}">${esc(o.value)}</span>`
-    : esc(o.value);
+  const value = c ? `<span ${counterAttrs(c.to, c.pre, c.suf)}>${esc(o.value)}</span>` : esc(o.value);
   return `<li class="cases__outcome">
       <p class="cases__outcome-value">${value}</p>
       <p class="cases__outcome-label">${esc(o.label)}</p>
@@ -61,24 +61,22 @@ function decisions(c: CaseStudy, base: string): string {
 
 function dossier(c: CaseStudy, i: number): string {
   const base = `case-${c.id}`;
-  const parts: { key: string; title: string; body: string }[] = [];
-  if (c.problem) parts.push({ key: 'problem', title: 'Problem', body: `<p class="cases__prose cases__prose--lead">${esc(c.problem)}</p>` });
-  if (c.constraints.length) {
-    parts.push({
-      key: 'constraints', title: 'Constraints',
+  // Each part shows only when the case has something for it.
+  const parts = [
+    { key: 'problem', title: 'Problem', show: c.problem, body: `<p class="cases__prose cases__prose--lead">${esc(c.problem)}</p>` },
+    {
+      key: 'constraints', title: 'Constraints', show: c.constraints.length,
       body: `<ol class="cases__constraints">${c.constraints.map((k, j) => `<li><span class="cases__tag" aria-hidden="true">C${j + 1}</span><span>${esc(k)}</span></li>`).join('')}</ol>`,
-    });
-  }
-  if (c.diagram?.nodes.length) parts.push({ key: 'architecture', title: 'Architecture', body: `<div class="cases__diagram" data-diagram="${esc(c.id)}"></div>` });
-  if (c.decisions.length) parts.push({ key: 'decisions', title: 'Key decisions', body: decisions(c, base) });
-  if (c.approach.length) {
-    parts.push({
-      key: 'approach', title: 'Approach',
+    },
+    { key: 'architecture', title: 'Architecture', show: c.diagram.nodes.length, body: `<div class="cases__diagram" data-diagram="${esc(c.id)}"></div>` },
+    { key: 'decisions', title: 'Key decisions', show: c.decisions.length, body: decisions(c, base) },
+    {
+      key: 'approach', title: 'Approach', show: c.approach.length,
       body: `<ol class="cases__steps">${c.approach.map((s, j) => `<li class="cases__step"><span class="cases__step-n" aria-hidden="true">${num(j)}</span><p>${esc(s)}</p></li>`).join('')}</ol>`,
-    });
-  }
-  if (c.outcomes.length) parts.push({ key: 'outcomes', title: 'Outcomes', body: `<ul class="cases__outcomes">${c.outcomes.map(outcome).join('')}</ul>` });
-  if (c.lessons) parts.push({ key: 'lessons', title: 'Lessons', body: `<blockquote class="cases__lesson"><p>${esc(c.lessons)}</p></blockquote>` });
+    },
+    { key: 'outcomes', title: 'Outcomes', show: c.outcomes.length, body: `<ul class="cases__outcomes">${c.outcomes.map(outcome).join('')}</ul>` },
+    { key: 'lessons', title: 'Lessons', show: c.lessons, body: `<blockquote class="cases__lesson"><p>${esc(c.lessons)}</p></blockquote>` },
+  ].filter((p) => p.show);
 
   const toc = parts.map((p, j) => `<li><a href="#${base}--${p.key}"><span>${num(j)}</span>${p.title}</a></li>`).join('');
   const sections = parts.map((p, j) => `
@@ -127,52 +125,16 @@ function row(c: CaseStudy, i: number): string {
     </li>`;
 }
 
-/** Roving-tabindex tabs for the decision records. */
-function wireTabs(scope: HTMLElement): void {
-  scope.querySelectorAll<HTMLElement>('.cases__adr-tabs').forEach((list) => {
-    const tabs = Array.from(list.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-    const select = (k: number, focus = false) => {
-      tabs.forEach((t, j) => {
-        const on = j === k;
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        const p = document.getElementById(t.getAttribute('aria-controls')!);
-        if (p) p.hidden = !on;
-      });
-      if (focus) tabs[k].focus();
-    };
-    tabs.forEach((t, j) => {
-      t.addEventListener('click', () => select(j));
-      t.addEventListener('keydown', (e) => {
-        const n = tabs.length;
-        const k = { ArrowDown: j + 1, ArrowRight: j + 1, ArrowUp: j - 1, ArrowLeft: j - 1, Home: 0, End: n - 1 }[e.key];
-        if (k === undefined) return;
-        e.preventDefault();
-        select((k + n) % n, true);
-      });
-    });
-  });
-}
-
-export function mount(root: HTMLElement, profile: Profile): () => void {
+export function mount(root: HTMLElement, profile: Profile): void {
   const cases = profile.caseStudies;
   const reduced = prefersReducedMotion();
 
   root.innerHTML = `<div class="section__inner">
-      <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>04</span> Case studies</p>
-        <h2 class="section__title" id="work-title">How I build systems</h2>
-        <p class="section__lede">Each engagement is written up the way I would write a design doc: the problem, the constraints, the architecture, the decisions and the trade-offs I accepted, then what shipped and what I learned.</p>
-      </header>
-      ${cases.length
-        ? `<ol class="cases__index" data-reveal="stagger" aria-label="Case studies">${cases.map(row).join('')}</ol>
-           <div class="cases__archive">${cases.map((c, i) => `<div class="cases__store" data-store="${esc(c.id)}" hidden="until-found">${dossier(c, i)}</div>`).join('')}</div>`
-        : '<p class="cases__empty card">Case studies are being written up. Check back soon.</p>'}
+      ${head('cases', 'How I build systems', 'Each engagement is written up the way I would write a design doc: the problem, the constraints, the architecture, the decisions and the trade-offs I accepted, then what shipped and what I learned.')}
+      <ol class="cases__index" data-reveal="stagger" aria-label="Case studies">${cases.map(row).join('')}</ol>
+      <div class="cases__archive">${cases.map((c, i) => `<div class="cases__store" data-store="${esc(c.id)}" hidden="until-found">${dossier(c, i)}</div>`).join('')}</div>
     </div>`;
 
-  if (!cases.length) return () => {};
-
-  const cleanups: (() => void)[] = [];
   const articles = new Map<string, HTMLElement>();
   const stores = new Map<string, HTMLElement>();
   root.querySelectorAll<HTMLElement>('.cases__store').forEach((s) => {
@@ -181,19 +143,23 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     articles.set(id, s.querySelector<HTMLElement>('.cases__dossier')!);
   });
   for (const c of cases) {
-    const host = articles.get(c.id)?.querySelector<HTMLElement>('[data-diagram]');
-    if (host) cleanups.push(renderDiagram(host, c.diagram));
+    const host = articles.get(c.id)!.querySelector<HTMLElement>('[data-diagram]');
+    if (host) renderDiagram(host, c.diagram);
   }
-  wireTabs(root);
+  // Decision records, when a case has more than one.
+  root.querySelectorAll<HTMLElement>('.cases__adr-tabs').forEach((list) => {
+    const tabs = Array.from(list.querySelectorAll<HTMLElement>('[role="tab"]'));
+    const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls')!)!);
+    wireTabs(tabs, (i) => panels.forEach((p, j) => (p.hidden = i !== j)));
+  });
 
   // The dialog is a progressive enhancement over the in-page articles: opening
   // a case moves its article into the dialog, closing moves it back.
   const dialog = document.createElement('dialog');
   dialog.className = 'cases__dialog';
-  dialog.setAttribute('data-lenis-prevent', '');
   dialog.innerHTML = `
     <div class="cases__bar">
-      <p class="cases__crumb"><span>04 / Case studies</span><span data-crumb></span></p>
+      <p class="cases__crumb"><span>${sectionNo('cases')} / Case studies</span><span data-crumb></span></p>
       <div class="cases__bar-actions">
         <button type="button" class="btn btn--ghost cases__nav" data-prev aria-label="Previous case study"><span aria-hidden="true">←</span></button>
         <button type="button" class="btn btn--ghost cases__nav" data-next aria-label="Next case study"><span aria-hidden="true">→</span></button>
@@ -228,10 +194,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     else history.replaceState(history.state, '', url);
   };
 
-  const restore = (id: string) => {
-    const art = articles.get(id), store = stores.get(id);
-    if (art && store) store.append(art);
-  };
+  const restore = (id: string) => stores.get(id)!.append(articles.get(id)!);
 
   function open(id: string, opts: { push?: boolean; opener?: HTMLElement | null; target?: string } = {}) {
     const i = indexOf(id);
@@ -246,7 +209,6 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
         lastFocus = opts.opener ?? (focused === document.body ? null : focused);
         document.documentElement.classList.add('cases-locked');
         if (!dialog.open) dialog.showModal();
-        document.dispatchEvent(new CustomEvent('cases:dialog', { detail: { open: true } }));
       }
       const art = articles.get(id)!;
       slot.append(art);
@@ -262,8 +224,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     if (opts.push) { setHash(hash, true); pushed = true; }
     else if (location.hash !== hash) setHash(hash, false);
     if (opts.target && opts.target !== `case-${id}`) {
-      const el = document.getElementById(opts.target);
-      el?.scrollIntoView({ block: 'start' });
+      document.getElementById(opts.target)?.scrollIntoView({ block: 'start' });
     }
   }
 
@@ -281,7 +242,6 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     if (id) restore(id);
     current = null;
     document.documentElement.classList.remove('cases-locked');
-    document.dispatchEvent(new CustomEvent('cases:dialog', { detail: { open: false } }));
     const back = lastFocus?.isConnected && !dialog.contains(lastFocus)
       ? lastFocus
       : id ? document.getElementById(`case-${id}-row`) : null;
@@ -310,16 +270,14 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   nextBtn.addEventListener('click', () => go(1));
 
   // Capture phase, so case links win over the motion layer's smooth-anchor handler.
-  const onClick = (e: MouseEvent) => {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = (e.target as Element).closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+  document.addEventListener('click', (e) => {
+    const a = hashLinkClicked(e);
     if (!a) return;
     const hit = fromHash(a.hash);
     if (!hit || hit.target !== `case-${hit.id}`) return; // in-dossier contents links scroll normally
     e.preventDefault();
     open(hit.id, { push: !dialog.open, opener: a });
-  };
-  document.addEventListener('click', onClick, true);
+  }, true);
 
   const sync = () => {
     const hit = fromHash();
@@ -331,25 +289,13 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
 
   // Find-in-page (and fragment navigation) reveals an until-found store; show
   // that case in the dialog instead, then hide the store again.
-  const onMatch = (e: Event) => {
-    const store = e.target as HTMLElement;
-    const id = store.dataset.store;
-    if (!id) return;
-    open(id);
-    requestAnimationFrame(() => store.setAttribute('hidden', 'until-found'));
-  };
-  stores.forEach((s) => s.addEventListener('beforematch', onMatch));
+  stores.forEach((store, id) =>
+    store.addEventListener('beforematch', () => {
+      open(id);
+      requestAnimationFrame(() => store.setAttribute('hidden', 'until-found'));
+    }),
+  );
 
   // Deep links open the dossier on load.
   if (fromHash()) sync();
-
-  return () => {
-    cleanups.forEach((fn) => fn());
-    document.removeEventListener('click', onClick, true);
-    removeEventListener('popstate', sync);
-    removeEventListener('hashchange', sync);
-    clearTimeout(closeTimer);
-    if (dialog.open) dialog.close();
-    dialog.remove();
-  };
 }

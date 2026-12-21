@@ -1,3 +1,5 @@
+import { hashLinkClicked } from '../ui/dom';
+
 /** How far from the target a long jump lands before the smooth glide, in viewports. */
 const GLIDE = 0.8;
 
@@ -24,8 +26,7 @@ function glideTo(target: HTMLElement, reduced: boolean) {
 
 export function initAnchors(reduced: boolean) {
   document.addEventListener('click', (e) => {
-    if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    const a = (e.target as Element).closest?.('a[href^="#"]') as HTMLAnchorElement | null;
+    const a = hashLinkClicked(e);
     if (!a || a.hash.length < 2) return;
     const target = document.getElementById(decodeURIComponent(a.hash.slice(1)));
     if (!target) return;

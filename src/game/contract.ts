@@ -22,6 +22,15 @@ export const DESPAWN_Z = 10;
  */
 export const OVERLAY_LAYER = 1;
 
+/**
+ * GLSL that ends a ShaderMaterial fragment shader: the renderer's tone mapping
+ * and output colour space, so custom materials match the built-in ones.
+ */
+export const GLSL_OUT = /* glsl */ `
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+`;
+
 export type Quality = 'high' | 'medium' | 'low';
 
 export interface Palette {

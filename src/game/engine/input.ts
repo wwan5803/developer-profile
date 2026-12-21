@@ -1,5 +1,6 @@
 // Steering input: absolute pointer on mouse, relative drag on touch, arrows/WASD
 // on keyboard. Produces a target inside the corridor bounds.
+import { MathUtils } from 'three';
 import { BOUNDS } from '../contract';
 
 const KEY_SPEED = 9;
@@ -8,8 +9,6 @@ export class Input {
   /** Steering target in world units, clamped to the corridor. */
   tx = 0;
   ty = 0;
-  /** 'mouse' | 'touch' | 'keys': the last device that steered. */
-  device: 'mouse' | 'touch' | 'keys' = 'mouse';
   enabled = false;
 
   private keys = { l: false, r: false, u: false, d: false };
@@ -20,13 +19,14 @@ export class Input {
   private h = 1;
 
   constructor(private el: HTMLElement) {
-    window.addEventListener('pointermove', this.onMove, { passive: true });
-    window.addEventListener('pointerdown', this.onDown, { passive: true });
-    window.addEventListener('pointerup', this.onUp, { passive: true });
-    window.addEventListener('pointercancel', this.onUp, { passive: true });
-    window.addEventListener('keydown', this.onKey);
-    window.addEventListener('keyup', this.onKey);
-    window.addEventListener('blur', this.clearKeys);
+    const passive = { passive: true };
+    window.addEventListener('pointermove', (e) => this.onMove(e), passive);
+    window.addEventListener('pointerdown', (e) => this.onDown(e), passive);
+    window.addEventListener('pointerup', (e) => this.onUp(e), passive);
+    window.addEventListener('pointercancel', (e) => this.onUp(e), passive);
+    window.addEventListener('keydown', (e) => this.onKey(e));
+    window.addEventListener('keyup', (e) => this.onKey(e));
+    window.addEventListener('blur', () => this.clearKeys());
   }
 
   setSize(w: number, h: number) {
@@ -41,26 +41,24 @@ export class Input {
   }
 
   private clamp() {
-    this.tx = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, this.tx));
-    this.ty = Math.max(-BOUNDS.y, Math.min(BOUNDS.y, this.ty));
+    this.tx = MathUtils.clamp(this.tx, -BOUNDS.x, BOUNDS.x);
+    this.ty = MathUtils.clamp(this.ty, -BOUNDS.y, BOUNDS.y);
   }
 
-  private onDown = (e: PointerEvent) => {
+  private onDown(e: PointerEvent) {
     if (e.pointerType === 'mouse') return;
-    this.device = 'touch';
     this.dragId = e.pointerId;
     this.lastX = e.clientX;
     this.lastY = e.clientY;
-  };
+  }
 
-  private onUp = (e: PointerEvent) => {
+  private onUp(e: PointerEvent) {
     if (e.pointerId === this.dragId) this.dragId = -1;
-  };
+  }
 
-  private onMove = (e: PointerEvent) => {
+  private onMove(e: PointerEvent) {
     if (!this.enabled) return;
     if (e.pointerType === 'mouse') {
-      this.device = 'mouse';
       const r = this.el.getBoundingClientRect();
       const nx = ((e.clientX - r.left) / Math.max(1, r.width)) * 2 - 1;
       const ny = -(((e.clientY - r.top) / Math.max(1, r.height)) * 2 - 1);
@@ -80,9 +78,9 @@ export class Input {
     this.tx += (dx / unit) * BOUNDS.x * 2.4;
     this.ty -= (dy / unit) * BOUNDS.y * 3.2;
     this.clamp();
-  };
+  }
 
-  private onKey = (e: KeyboardEvent) => {
+  private onKey(e: KeyboardEvent) {
     const down = e.type === 'keydown';
     const k = e.key.toLowerCase();
     let hit = true;
@@ -91,16 +89,13 @@ export class Input {
     else if (k === 'arrowup' || k === 'w') this.keys.u = down;
     else if (k === 'arrowdown' || k === 's') this.keys.d = down;
     else hit = false;
-    if (hit && this.enabled) {
-      this.device = 'keys';
-      // Arrow keys would scroll or move focus otherwise.
-      if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
-    }
-  };
+    // Arrow keys would scroll or move focus otherwise.
+    if (hit && this.enabled && !(e.target instanceof HTMLInputElement)) e.preventDefault();
+  }
 
-  private clearKeys = () => {
+  private clearKeys() {
     this.keys.l = this.keys.r = this.keys.u = this.keys.d = false;
-  };
+  }
 
   update(dt: number) {
     if (!this.enabled) return;
@@ -111,15 +106,5 @@ export class Input {
       this.ty += ky * KEY_SPEED * 0.75 * dt;
       this.clamp();
     }
-  }
-
-  dispose() {
-    window.removeEventListener('pointermove', this.onMove);
-    window.removeEventListener('pointerdown', this.onDown);
-    window.removeEventListener('pointerup', this.onUp);
-    window.removeEventListener('pointercancel', this.onUp);
-    window.removeEventListener('keydown', this.onKey);
-    window.removeEventListener('keyup', this.onKey);
-    window.removeEventListener('blur', this.clearKeys);
   }
 }

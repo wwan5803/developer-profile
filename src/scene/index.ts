@@ -11,9 +11,10 @@ import {
   WebGLRenderer,
   type IUniform,
 } from 'three';
-import { addFrame } from '../perf/loop';
+import { addFrame, onNextFrame } from '../perf/loop';
 import { whenVisible } from '../perf/visibility';
-import { buildGrid, type Quality } from './graph';
+import type { Quality } from '../perf/quality';
+import { buildGrid } from './graph';
 import { hubFrag, hubVert, lineFrag, lineVert, nodeFrag, nodeVert } from './shaders';
 
 export interface HeroOptions {
@@ -22,7 +23,6 @@ export interface HeroOptions {
 }
 
 export interface Hero {
-  dispose(): void;
   /** Scroll progress through the hero, 0..1. The camera dollies forward and the scene dims. */
   setScroll(p: number): void;
   /** Sends a ripple out from a point given in client (viewport) pixels, like `event.clientX/Y`. */
@@ -66,7 +66,6 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
     depth: false,
   });
   renderer.setClearColor(KNOBS.bg, 1);
-  renderer.autoClear = true;
 
   const scene = new Scene();
   const camera = new PerspectiveCamera(KNOBS.fov, 1, 0.1, 80);
@@ -75,7 +74,7 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   camera.lookAt(look);
 
   // Uniform objects are shared by reference across all materials.
-  const shared: Record<string, IUniform> = {
+  const U = {
     uTime: { value: reducedMotion ? KNOBS.staticTime : 0 },
     uIntro: { value: reducedMotion ? 1 : 0 },
     uLines: { value: reducedMotion ? 1 : 0 },
@@ -86,93 +85,50 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
     uFog: { value: [KNOBS.fog.near, KNOBS.fog.far] },
     uScale: { value: 1 },
   };
-  const U = shared as {
-    uTime: { value: number };
-    uIntro: { value: number };
-    uLines: { value: number };
-    uPointer: { value: Vector3 };
-    uRipples: { value: Vector3[] };
-    uDim: { value: number };
-    uScale: { value: number };
-  };
+  const shared: Record<string, IUniform> = U;
 
   const grid = buildGrid(quality);
-  const common = { transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending };
-
-  // Power lines.
-  const lineGeo = new BufferGeometry();
-  lineGeo.setAttribute('position', new BufferAttribute(grid.linePos, 3));
-  lineGeo.setAttribute('aProg', new BufferAttribute(grid.lineProg, 1));
-  lineGeo.setAttribute('aEdge', new BufferAttribute(grid.lineEdge, 4));
-  const lineMat = new ShaderMaterial({ ...common, uniforms: shared, vertexShader: lineVert, fragmentShader: lineFrag });
-  const lines = new LineSegments(lineGeo, lineMat);
-
-  // Device nodes, plus an optional wide, faint second pass that fakes bloom.
-  const nodeGeo = new BufferGeometry();
-  nodeGeo.setAttribute('position', new BufferAttribute(grid.nodePos, 3));
-  nodeGeo.setAttribute('aData', new BufferAttribute(grid.nodeData, 4));
-  const nodeMat = new ShaderMaterial({
-    ...common,
-    uniforms: { ...shared, uSize: { value: KNOBS.nodeSize } },
-    vertexShader: nodeVert,
-    fragmentShader: nodeFrag,
-  });
-  const nodes = new Points(nodeGeo, nodeMat);
-
-  let glowMat: ShaderMaterial | null = null;
-  if (quality === 'high') {
-    glowMat = new ShaderMaterial({
-      ...common,
-      uniforms: { ...shared, uSize: { value: KNOBS.nodeSize } },
-      vertexShader: nodeVert,
-      fragmentShader: nodeFrag,
-      defines: { GLOW: '' },
+  const geometry = (attrs: Record<string, [Float32Array, number]>) => {
+    const geo = new BufferGeometry();
+    for (const [name, [data, size]] of Object.entries(attrs)) geo.setAttribute(name, new BufferAttribute(data, size));
+    return geo;
+  };
+  const material = (vertexShader: string, fragmentShader: string, size?: number, defines?: Record<string, string>) =>
+    new ShaderMaterial({
+      transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+      uniforms: size === undefined ? shared : { ...shared, uSize: { value: size } },
+      vertexShader, fragmentShader, defines: defines ?? {},
     });
-    const glow = new Points(nodeGeo, glowMat);
-    glow.renderOrder = 0;
-    glow.frustumCulled = false;
-    scene.add(glow);
-  }
 
-  // Hubs: the retailer and cloud endpoints the pulses converge on.
-  const hubGeo = new BufferGeometry();
-  hubGeo.setAttribute('position', new BufferAttribute(grid.hubPos, 3));
-  hubGeo.setAttribute('aData', new BufferAttribute(grid.hubData, 4));
-  const hubMat = new ShaderMaterial({
-    ...common,
-    uniforms: { ...shared, uSize: { value: KNOBS.hubSize } },
-    vertexShader: hubVert,
-    fragmentShader: hubFrag,
-  });
-  const hubs = new Points(hubGeo, hubMat);
-
-  lines.renderOrder = 1;
-  nodes.renderOrder = 2;
-  hubs.renderOrder = 3;
-  for (const o of [lines, nodes, hubs]) {
+  const lineGeo = geometry({ position: [grid.linePos, 3], aProg: [grid.lineProg, 1], aEdge: [grid.lineEdge, 4] });
+  const nodeGeo = geometry({ position: [grid.nodePos, 3], aData: [grid.nodeData, 4] });
+  const hubGeo = geometry({ position: [grid.hubPos, 3], aData: [grid.hubData, 4] });
+  // Drawn in this order: an optional wide, faint pass that fakes bloom, then
+  // the power lines, the device nodes, and the hubs (the retailer and cloud
+  // endpoints the pulses converge on).
+  const layers = [
+    quality === 'high' && new Points(nodeGeo, material(nodeVert, nodeFrag, KNOBS.nodeSize, { GLOW: '' })),
+    new LineSegments(lineGeo, material(lineVert, lineFrag)),
+    new Points(nodeGeo, material(nodeVert, nodeFrag, KNOBS.nodeSize)),
+    new Points(hubGeo, material(hubVert, hubFrag, KNOBS.hubSize)),
+  ];
+  layers.forEach((o, i) => {
+    if (!o) return;
+    o.renderOrder = i;
     o.frustumCulled = false; // the shader displaces vertices, and each is one draw call anyway
     scene.add(o);
-  }
+  });
 
   // ---- State (all preallocated; the frame loop allocates nothing) ----
   let width = 0;
   let rect = canvas.getBoundingClientRect();
-  let visible = false;
-  let lost = false;
-  let disposed = false;
+  let visible = false, lost = false;
   let t0 = -1;
-  let scrollTarget = 0;
-  let scroll = 0;
-  let pointerX = 0;
-  let pointerY = 0;
-  let pointerDirty = false;
-  let pointerActive = false;
-  let ndcX = 0;
-  let ndcY = 0;
-  let camOffX = 0;
-  let camOffY = 0;
-  let shiftX = 0;
-  let strength = 0;
+  let scrollTarget = 0, scroll = 0;
+  // The pointer in client pixels and in normalised device coordinates, and how strongly it charges the field.
+  let pointerX = 0, pointerY = 0, ndcX = 0, ndcY = 0, strength = 0;
+  let pointerDirty = false, pointerActive = false;
+  let camOffX = 0, camOffY = 0, shiftX = 0;
   let rippleSlot = 0;
   const hit = new Vector3();
   const ray = new Vector3();
@@ -203,7 +159,7 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   };
 
   const render = () => {
-    if (lost || disposed || !width) return;
+    if (lost || !width) return;
     renderer.render(scene, camera);
   };
 
@@ -242,27 +198,19 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   };
 
   let stopFrame: (() => void) | null = null;
-  const startLoop = () => {
-    if (!stopFrame && !disposed) stopFrame = addFrame(frame);
-  };
+  const startLoop = () => { stopFrame ??= addFrame(frame); };
   const stopLoop = () => {
     stopFrame?.();
     stopFrame = null;
   };
 
   // ---- On-demand rendering (reduced motion, resize) ----
-  let renderQueued: (() => void) | null = null;
-  const requestRender = () => {
-    if (renderQueued || disposed) return;
-    renderQueued = addFrame(() => {
-      renderQueued?.();
-      renderQueued = null;
-      if (visible) {
-        updateCamera();
-        render();
-      }
-    });
-  };
+  const requestRender = onNextFrame(() => {
+    if (visible) {
+      updateCamera();
+      render();
+    }
+  });
 
   // ---- Sizing ----
   const resize = () => {
@@ -285,19 +233,10 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   canvas.style.height = '100%';
   resize();
 
-  let resizeQueued: (() => void) | null = null;
-  const ro = new ResizeObserver(() => {
-    if (resizeQueued || disposed) return;
-    resizeQueued = addFrame(() => {
-      resizeQueued?.();
-      resizeQueued = null;
-      resize();
-    });
-  });
-  ro.observe(parent);
+  new ResizeObserver(onNextFrame(resize)).observe(parent);
 
   // ---- Visibility ----
-  const stopVisible = whenVisible(
+  whenVisible(
     canvas,
     () => {
       visible = true;
@@ -311,43 +250,36 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   );
 
   // ---- Context loss ----
-  const onLost = () => {
+  canvas.addEventListener('webglcontextlost', () => {
     lost = true;
     stopLoop();
-  };
-  const onRestored = () => {
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
     lost = false;
     if (!visible) return;
     if (reducedMotion) requestRender();
     else startLoop();
-  };
-  canvas.addEventListener('webglcontextlost', onLost);
-  canvas.addEventListener('webglcontextrestored', onRestored);
+  });
 
   // ---- Pointer ----
   const inside = (x: number, y: number) => {
     const r = canvas.getBoundingClientRect();
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   };
-  const onMove = (e: PointerEvent) => {
-    if (e.pointerType === 'touch') return; // no hover on touch
-    pointerX = e.clientX;
-    pointerY = e.clientY;
-    pointerActive = true;
-    pointerDirty = true;
-  };
-  const onLeave = () => {
-    pointerActive = false;
-  };
-  const onClick = (e: MouseEvent) => {
-    // Clicks on the hero's links and buttons must not also fire a ripple.
-    if ((e.target as Element | null)?.closest?.('a,button,input,select,textarea,label,[tabindex]')) return;
-    if (inside(e.clientX, e.clientY)) hero.pulse(e.clientX, e.clientY);
-  };
+  const onLeave = () => { pointerActive = false; };
   if (!reducedMotion) {
-    window.addEventListener('pointermove', onMove, { passive: true });
-    window.addEventListener('click', onClick, { passive: true });
-    window.addEventListener('blur', onLeave, { passive: true });
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return; // no hover on touch
+      pointerX = e.clientX;
+      pointerY = e.clientY;
+      pointerActive = pointerDirty = true;
+    }, { passive: true });
+    addEventListener('click', (e) => {
+      // Clicks on the hero's links and buttons must not also fire a ripple.
+      if ((e.target as Element | null)?.closest?.('a,button,input,select,textarea,label,[tabindex]')) return;
+      if (inside(e.clientX, e.clientY)) hero.pulse(e.clientX, e.clientY);
+    }, { passive: true });
+    addEventListener('blur', onLeave, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave, { passive: true });
   }
 
@@ -364,33 +296,10 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
       scrollTarget = next;
     },
     pulse(x: number, y: number) {
-      if (reducedMotion || disposed || lost) return;
+      if (reducedMotion || lost) return;
       if (!project(x, y, tap)) return;
       U.uRipples.value[rippleSlot].set(tap.x, tap.z, U.uTime.value);
       rippleSlot = (rippleSlot + 1) % 3;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      stopLoop();
-      renderQueued?.();
-      resizeQueued?.();
-      stopVisible();
-      ro.disconnect();
-      canvas.removeEventListener('webglcontextlost', onLost);
-      canvas.removeEventListener('webglcontextrestored', onRestored);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('click', onClick);
-      window.removeEventListener('blur', onLeave);
-      document.documentElement.removeEventListener('pointerleave', onLeave);
-      lineGeo.dispose();
-      nodeGeo.dispose();
-      hubGeo.dispose();
-      lineMat.dispose();
-      nodeMat.dispose();
-      glowMat?.dispose();
-      hubMat.dispose();
-      renderer.dispose();
     },
   };
 

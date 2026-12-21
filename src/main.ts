@@ -2,6 +2,8 @@ import './styles/tokens.css';
 import './styles/base.css';
 import './styles/sections.css'; // shared section primitives; each section imports its own CSS
 import { profile } from './data/profile';
+import type { SectionKey } from './data/sections';
+import type { Profile } from './data/types';
 import { $, $$ } from './ui/dom';
 import { mountHud } from './ui/hud';
 import { showSectionError } from './ui/section-error';
@@ -9,10 +11,10 @@ import { mountHeroCopy } from './sections/hero-copy';
 import { getQuality, prefersReducedMotion } from './perf/quality';
 import { initMotion } from './motion';
 
-type Mount = (root: HTMLElement, p: typeof profile) => void | (() => void);
+type Section = { mount(root: HTMLElement, p: Profile): void };
 
 // Sections below the fold load on demand, so first paint ships only the shell.
-const sections: Record<string, () => Promise<{ mount: Mount }>> = {
+const sections: Record<SectionKey, () => Promise<Section>> = {
   metrics: () => import('./sections/metrics'),
   timeline: () => import('./sections/timeline'),
   build: () => import('./sections/build'),
@@ -40,7 +42,7 @@ async function boot() {
       .filter((el) => el.dataset.section! in sections)
       .map(async (el) => {
         try {
-          (await sections[el.dataset.section!]()).mount(el, profile);
+          (await sections[el.dataset.section as SectionKey]()).mount(el, profile);
         } catch (err) {
           console.error(`Section "${el.dataset.section}" failed to load`, err);
           showSectionError(el);

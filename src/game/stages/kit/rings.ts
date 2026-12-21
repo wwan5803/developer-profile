@@ -2,17 +2,10 @@
 // One draw call for every ring in a stage. Each ring keeps a state slot
 // (time of pass and result) so the shader can brighten or dim it. The thin
 // rotating ring and the approach reticle come from the shared Markers
-// (_shared/interactive.ts), so every gate in the game reads the same way.
-import {
-  AdditiveBlending,
-  Color,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  Mesh,
-  PlaneGeometry,
-  ShaderMaterial,
-} from 'three';
-import { FOG_GLSL, FogSpec, OUT_GLSL, fogUniforms } from './util';
+// (markers.ts), so every gate in the game reads the same way.
+import { AdditiveBlending, Color, Mesh, PlaneGeometry, ShaderMaterial, type InstancedBufferAttribute } from 'three';
+import type { StageContext } from '../../contract';
+import { GLSL_FOG, GLSL_OUT, fogUniforms, instanced, type FogSpec } from './core';
 
 export interface RingSpec {
   x: number;
@@ -21,22 +14,15 @@ export interface RingSpec {
   r: number;
 }
 
-export interface RingStyle {
-  color: number;
-  hit: number;
-  low: boolean;
-  reduced: boolean;
-}
-
 export class RingLayer {
   readonly mesh: Mesh;
   readonly uniforms: Record<string, { value: unknown }>;
   private readonly stateAttr: InstancedBufferAttribute;
   private readonly dataAttr: InstancedBufferAttribute;
-  private readonly geometry: InstancedBufferGeometry;
   private readonly material: ShaderMaterial;
 
-  constructor(rings: RingSpec[], style: RingStyle, fog: FogSpec) {
+  /** Volt rings that turn flow when threaded. */
+  constructor(rings: RingSpec[], c: StageContext, fog: FogSpec) {
     const n = rings.length;
     const data = new Float32Array(n * 4);
     const state = new Float32Array(n * 2);
@@ -44,22 +30,15 @@ export class RingLayer {
       data.set([r.x, r.y, r.s, r.r], i * 4);
       state.set([-1, 0], i * 2);
     });
-    const base = new PlaneGeometry(1, 1);
-    this.geometry = new InstancedBufferGeometry();
-    this.geometry.index = base.index;
-    this.geometry.setAttribute('position', base.getAttribute('position'));
-    this.dataAttr = new InstancedBufferAttribute(data, 4);
-    this.geometry.setAttribute('aRing', this.dataAttr);
-    this.stateAttr = new InstancedBufferAttribute(state, 2);
-    this.geometry.setAttribute('aState', this.stateAttr);
-    this.geometry.instanceCount = n;
-    base.dispose();
+    const geometry = instanced(new PlaneGeometry(1, 1), n, { aRing: { data, size: 4 }, aState: { data: state, size: 2 } });
+    this.dataAttr = geometry.getAttribute('aRing') as InstancedBufferAttribute;
+    this.stateAttr = geometry.getAttribute('aState') as InstancedBufferAttribute;
 
     this.uniforms = {
       uDist: { value: 0 },
       uTime: { value: 0 },
-      uColor: { value: new Color(style.color) },
-      uHit: { value: new Color(style.hit) },
+      uColor: { value: new Color(c.palette.volt) },
+      uHit: { value: new Color(c.palette.flow) },
       ...fogUniforms(fog),
     };
     this.material = new ShaderMaterial({
@@ -67,7 +46,7 @@ export class RingLayer {
       transparent: true,
       depthWrite: false,
       blending: AdditiveBlending,
-      defines: { ...(style.low ? { LOW: 1 } : {}), ...(style.reduced ? { REDUCED: 1 } : {}) },
+      defines: { ...(c.quality === 'low' ? { LOW: 1 } : {}), ...(c.reduced ? { REDUCED: 1 } : {}) },
       vertexShader: /* glsl */ `
         attribute vec4 aRing;
         attribute vec2 aState;
@@ -102,7 +81,7 @@ export class RingLayer {
         varying float vZ;
         varying vec2 vState;
         varying float vSeed;
-        ${FOG_GLSL}
+        ${GLSL_FOG}
         void main() {
           float d = length(vL);
           if (d > 1.5) discard;
@@ -130,11 +109,11 @@ export class RingLayer {
           float nearFade = 1.0 - smoothstep(0.5, 4.0, vZ);
           a *= nearFade * (1.0 - fogF(vDepth));
           gl_FragColor = vec4(col * shape * a, 1.0);
-          ${OUT_GLSL}
+          ${GLSL_OUT}
         }
       `,
     });
-    this.mesh = new Mesh(this.geometry, this.material);
+    this.mesh = new Mesh(geometry, this.material);
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 4;
   }
@@ -161,7 +140,7 @@ export class RingLayer {
   }
 
   dispose() {
-    this.geometry.dispose();
+    this.mesh.geometry.dispose();
     this.material.dispose();
   }
 }

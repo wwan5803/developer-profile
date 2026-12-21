@@ -10,7 +10,6 @@ import {
   AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
-  BufferGeometry,
   Color,
   DoubleSide,
   DynamicDrawUsage,
@@ -19,34 +18,35 @@ import {
   Matrix4,
   Mesh,
   PlaneGeometry,
-  Quaternion,
-  ShaderMaterial,
-  Vector3,
-  type Texture,
+  type BufferGeometry,
 } from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { BOUNDS, DESPAWN_Z, SPAWN_Z, type Stage, type StageContext } from '../contract';
-import meta from './acy.meta';
+import { STAGE_META } from './meta';
+import { HIGHLIGHTS } from './_lookups';
 import {
   Bin,
+  Facts,
   GLSL_FOG_FRAG,
   GLSL_FOG_VERT,
   GLSL_HASH,
   GLSL_OUT,
   HIDDEN,
-  makeFogUniforms,
-  makeLabelAtlas,
-  mergeParts,
+  baseUniforms,
+  calmMode,
+  clamp,
+  geometry,
+  labelAtlas,
   rng,
-  smoothstep,
-  Sparks,
+  smooth,
   syncFog,
-  type FogUniforms,
-} from './_shared-a/kit';
-import { HIGHLIGHTS } from './_lookups';
-import { Pilot } from './_pilot';
-import { GLSL_HAZARD, GOOD, LabelPills, Markers, decor } from './_shared/interactive';
+  tier,
+} from './kit/core';
+import { GLSL_HAZARD, GOOD, LabelPills, Markers, decor } from './kit/markers';
+import { Pilot } from './kit/pilot';
+import { Sparks } from './kit/sparks';
 
-
+const meta = STAGE_META.acy;
 const FALLBACK_STACK = ['React', 'Redux', 'React Native', 'Node.js'];
 const TICKS_UP = ['+0.42%', '+1.18%', '+2.41%', '▲ 1.0832', 'BUY', '+128 pips', 'AUD/USD 0.7612', 'BTC 4,217', '+0.07'];
 const TICKS_DOWN = ['-0.37%', '-1.92%', '▼ 0.9921', 'SELL', '-64 pips', 'XAU 1,282', 'SPX 2,575', '-0.15'];
@@ -421,16 +421,42 @@ interface Wave {
   lane: number; // column for a green lane, or -1
 }
 
+function makeUniforms(c: StageContext, calm: boolean) {
+  const volt = new Color(c.palette.volt);
+  const flow = new Color(c.palette.flow);
+  return {
+    ...baseUniforms(c, meta.fog),
+    uIntro: { value: 0 },
+    uHead: { value: 8 },
+    uMotion: { value: c.reduced ? 0.35 : calm ? 0.6 : 1 },
+    // Breathing amplitude of the candles nearest the corridor.
+    uNearMotion: { value: calm ? 0.15 : 0.6 },
+    uFlicker: { value: calm ? 0 : 1 },
+    uPulse: { value: c.reduced ? 0 : 1 },
+    uFlashK: { value: calm ? 0.15 : 0.45 },
+    uChev: { value: calm ? 0.9 : 2.4 },
+    // Decoration: the canyon's candles are muted, so they never read as hazards or lanes.
+    uDecUpLo: { value: new Color(decor(c.palette.flow, 0.7, 0.32)) },
+    uDecUpHi: { value: new Color(decor(c.palette.volt, 0.72, 0.5)) },
+    uDecDnLo: { value: new Color(decor(0xff1f3d, 0.75, 0.3)) },
+    uDecDnHi: { value: new Color(decor(c.palette.heat, 0.72, 0.45)) },
+    uDecFlow: { value: new Color(decor(c.palette.flow, 0.5, 0.55)) },
+    uGreenLo: { value: flow.clone().lerp(volt, 0.25).multiplyScalar(0.7) },
+    uGreenHi: { value: volt },
+    uRedLo: { value: new Color(0xff1f3d).multiplyScalar(0.8) },
+    uRedHi: { value: new Color(c.palette.heat) },
+  };
+}
+
 let ctx: StageContext | null = null;
 const bin = new Bin();
-let U: ({ [k: string]: { value: unknown } } & FogUniforms) | null = null;
+let U: ReturnType<typeof makeUniforms> | null = null;
 let travel = 0;
 let waves: Wave[] = [];
 let nextWave = 0;
 let stack: readonly string[] = [];
 let laneCursor = 0;
-let facts: string[] = [];
-let factsDone = 0;
+const facts = new Facts();
 let calm = true;
 let markers: Markers | null = null;
 let pills: LabelPills | null = null;
@@ -455,21 +481,15 @@ const lLabel = new Int16Array(MAX_L);
 const lLive = new Uint8Array(MAX_L);
 
 const _m = new Matrix4();
-const _p = new Vector3();
-const _s = new Vector3();
-const _q = new Quaternion();
 
-function u<T>(value: T): { value: T } {
-  return { value };
-}
-
-function material(params: ConstructorParameters<typeof ShaderMaterial>[0]): ShaderMaterial {
-  return bin.add(new ShaderMaterial(params));
-}
-
-/** A unit candle: a body box plus a thin wick that pokes `wick` beyond it. */
+/** A unit candle: a body box plus a thin wick that pokes `wick` beyond it, tagged by `aPart` (0 body, 1 wick). */
 function candleGeometry(wick: number): BufferGeometry {
-  return mergeParts([new BoxGeometry(1, 1, 1), new BoxGeometry(0.08, wick, 0.08)]);
+  const parts = [new BoxGeometry(1, 1, 1), new BoxGeometry(0.08, wick, 0.08)];
+  parts.forEach((g, i) => g.setAttribute('aPart', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1)));
+  const merged = mergeGeometries(parts);
+  for (const g of parts) g.dispose();
+  if (!merged) throw new Error('candle parts do not match');
+  return merged;
 }
 
 function buildWaves(r: () => number): Wave[] {
@@ -494,7 +514,7 @@ function buildWaves(r: () => number): Wave[] {
     if (kind === 'cols') {
       // Move the gap at most two columns so it is always reachable.
       const step = Math.floor(r() * 5) - 2;
-      gap = Math.max(0, Math.min(COLS - 1, gap + (step === 0 ? 1 : step)));
+      gap = clamp(gap + (step === 0 ? 1 : step), 0, COLS - 1);
       w.gap = gap;
       const others = [0, 1, 2, 3, 4].filter((c) => c !== gap);
       // Prefer columns next to the gap so the gap is framed.
@@ -507,21 +527,15 @@ function buildWaves(r: () => number): Wave[] {
         w.dz.push((r() - 0.5) * 1.2);
       }
       w.lane = gap;
-    } else if (kind === 'low') {
-      for (let c = 0; c < COLS; c++) {
-        w.reds.push(c);
-        w.y0.push(-3.2);
-        w.y1.push(-0.4 + r() * 0.35);
-        w.dz.push((r() - 0.5) * 1.5);
-      }
     } else {
+      // A wall of candles across every column: duck under a 'high' wall, hop over a 'low' one.
       for (let c = 0; c < COLS; c++) {
         w.reds.push(c);
-        w.y0.push(0.35 - r() * 0.3);
-        w.y1.push(3.2);
+        w.y0.push(kind === 'low' ? -3.2 : 0.35 - r() * 0.3);
+        w.y1.push(kind === 'low' ? -0.4 + r() * 0.35 : 3.2);
         w.dz.push((r() - 0.5) * 1.5);
       }
-      w.lane = 1 + Math.floor(r() * 3);
+      if (kind === 'high') w.lane = 1 + Math.floor(r() * 3);
     }
     out.push(w);
   }
@@ -532,50 +546,46 @@ function spawnWave(w: Wave): void {
   if (!ctx || !hazMesh) return;
   const state = hazMesh.geometry.getAttribute('aState') as InstancedBufferAttribute;
   for (let i = 0; i < w.reds.length; i++) {
-    for (let h = 0; h < MAX_H; h++) {
-      if (hLive[h]) continue;
-      hLive[h] = 1;
-      hHit[h] = 0;
-      hX[h] = -BOUNDS.x + COL_W * (w.reds[i] + 0.5);
-      hW[h] = COL_W * 0.42;
-      hY0[h] = w.y0[i];
-      hY1[h] = w.y1[i];
-      hZ[h] = SPAWN_Z + w.dz[i];
-      state.setXY(h, 0, (h * 0.618) % 1);
-      break;
-    }
+    const h = hLive.indexOf(0);
+    if (h < 0) break;
+    hLive[h] = 1;
+    hHit[h] = 0;
+    hX[h] = -BOUNDS.x + COL_W * (w.reds[i] + 0.5);
+    hW[h] = COL_W * 0.42;
+    hY0[h] = w.y0[i];
+    hY1[h] = w.y1[i];
+    hZ[h] = SPAWN_Z + w.dz[i];
+    state.setXY(h, 0, (h * 0.618) % 1);
   }
   state.needsUpdate = true;
-  if (w.lane >= 0) {
-    for (let l = 0; l < MAX_L; l++) {
-      if (lLive[l]) continue;
-      lLive[l] = 1;
-      lX[l] = -BOUNDS.x + COL_W * (w.lane + 0.5);
-      // The lane leads into the gap: it starts well before the wall and ends just past it.
-      lZ[l] = SPAWN_Z + LANE_LEN * 0.5 - 2.5;
-      lRide[l] = 0;
-      lLabel[l] = laneCursor++ % stack.length;
-      break;
-    }
+  const l = w.lane >= 0 ? lLive.indexOf(0) : -1;
+  if (l >= 0) {
+    lLive[l] = 1;
+    lX[l] = -BOUNDS.x + COL_W * (w.lane + 0.5);
+    // The lane leads into the gap: it starts well before the wall and ends just past it.
+    lZ[l] = SPAWN_Z + LANE_LEN * 0.5 - 2.5;
+    lRide[l] = 0;
+    lLabel[l] = laneCursor++ % stack.length;
   }
 }
 
 // ---------------------------------------------------------------- stage
+
+const ADDITIVE = { blending: AdditiveBlending, transparent: true, depthWrite: false };
 
 const stage: Stage = {
   meta,
 
   enter(c) {
     ctx = c;
-    const q = c.quality === 'low' ? 0.4 : c.quality === 'medium' ? 0.7 : 1;
+    const q = tier(c.quality, 1, 0.7, 0.4);
     const low = c.quality === 'low';
-    calm = c.comfort !== false || c.reduced;
+    calm = calmMode(c);
     const r = rng(2017);
     travel = 0;
     nextWave = 0;
     laneCursor = 0;
     pilot.reset();
-    factsDone = 0;
     hLive.fill(0);
     lLive.fill(0);
 
@@ -583,55 +593,20 @@ const stage: Stage = {
     const hl = c.role.highlights;
     const lib = hl.find((h) => HIGHLIGHTS['acy-capital'].library.test(h)) ?? hl[1];
     const rn = hl.find((h) => HIGHLIGHTS['acy-capital'].mobile.test(h)) ?? hl[3];
-    facts = [lib, rn].filter((x): x is string => !!x);
+    facts.start([lib, rn].filter((x): x is string => !!x), [0.3, 0.7]);
 
-    const volt = new Color(c.palette.volt);
-    const flow = new Color(c.palette.flow);
-    const heat = new Color(c.palette.heat);
-    const decUp = new Color(decor(c.palette.volt, 0.72, 0.5));
-    const decDn = new Color(decor(c.palette.heat, 0.72, 0.45));
-    U = {
-      ...makeFogUniforms(meta.fog),
-      uTime: u(0),
-      uTravel: u(0),
-      uIntro: u(0),
-      uHead: u(8),
-      uMotion: u(c.reduced ? 0.35 : calm ? 0.6 : 1),
-      // Breathing amplitude of the candles nearest the corridor.
-      uNearMotion: u(calm ? 0.15 : 0.6),
-      uFlicker: u(calm ? 0 : 1),
-      uPulse: u(c.reduced ? 0 : 1),
-      uFlashK: u(calm ? 0.15 : 0.45),
-      uChev: u(calm ? 0.9 : 2.4),
-      // Decoration: the canyon's candles are muted, so they never read as hazards or lanes.
-      uDecUpLo: u(new Color(decor(c.palette.flow, 0.7, 0.32))),
-      uDecUpHi: u(decUp),
-      uDecDnLo: u(new Color(decor(0xff1f3d, 0.75, 0.3))),
-      uDecDnHi: u(decDn),
-      uDecFlow: u(new Color(decor(c.palette.flow, 0.5, 0.55))),
-      uVolt: u(volt),
-      uFlow: u(flow),
-      uInk: u(new Color(c.palette.ink)),
-      uGreenLo: u(flow.clone().lerp(volt, 0.25).multiplyScalar(0.7)),
-      uGreenHi: u(volt.clone()),
-      uRedLo: u(new Color(0xff1f3d).multiplyScalar(0.8)),
-      uRedHi: u(heat.clone()),
-    };
+    U = makeUniforms(c, calm);
+    const uniforms = U;
 
     // Backdrop price ladder.
-    const sky = new Mesh(
-      bin.add(new PlaneGeometry(520, 220)),
-      material({ uniforms: U, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, blending: AdditiveBlending, transparent: true, depthWrite: false }),
-    );
+    const sky = bin.track(new Mesh(new PlaneGeometry(520, 220), bin.shader({ uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE })), -2);
     sky.position.set(0, 40, -165);
-    sky.renderOrder = -2;
-    sky.frustumCulled = false;
 
     // Canyon walls and the candle sea below the corridor: one instanced draw.
     const c0: number[] = [];
     const c1: number[] = [];
     const wallRows = [
-        { x: 6.0, w: 0.75, sp: 1.5, base: -0.6, amp: 3.2 },
+      { x: 6.0, w: 0.75, sp: 1.5, base: -0.6, amp: 3.2 },
       { x: 8.2, w: 1.0, sp: 1.9, base: 1.8, amp: 4.6 },
       { x: 11.4, w: 1.4, sp: 2.5, base: 4.6, amp: 6.2 },
       { x: 16.5, w: 2.0, sp: 3.3, base: 8.5, amp: 8.5 },
@@ -659,15 +634,10 @@ const stage: Stage = {
         c1.push(r(), 0.9 + r() * 0.5, 0.6 + r() * 1.2, r() < 0.55 ? 1 : -1);
       }
     }
-    const wallGeo = bin.add(candleGeometry(1));
+    const wallGeo = candleGeometry(1);
     wallGeo.setAttribute('aC0', new InstancedBufferAttribute(new Float32Array(c0), 4));
     wallGeo.setAttribute('aC1', new InstancedBufferAttribute(new Float32Array(c1), 4));
-    const walls = new InstancedMesh(
-      wallGeo,
-      material({ uniforms: U, vertexShader: CANDLE_VERT, fragmentShader: CANDLE_FRAG }),
-      c0.length / 4,
-    );
-    walls.frustumCulled = false;
+    const walls = bin.track(new InstancedMesh(wallGeo, bin.shader({ uniforms, vertexShader: CANDLE_VERT, fragmentShader: CANDLE_FRAG }), c0.length / 4));
 
     // Ticker overhead: two camera-facing ribbons plus the drawing head, one draw.
     const N = low ? 160 : 320;
@@ -700,30 +670,33 @@ const stage: Stage = {
       tPos.push(x, y, 0);
     }
     tIdx.push(v, v + 1, v + 2, v + 1, v + 3, v + 2);
-    const tGeo = bin.add(new BufferGeometry());
-    tGeo.setAttribute('position', new BufferAttribute(new Float32Array(tPos), 3));
-    tGeo.setAttribute('aS', new BufferAttribute(new Float32Array(tS), 1));
-    tGeo.setAttribute('aSide', new BufferAttribute(new Float32Array(tSide), 1));
-    tGeo.setAttribute('aLine', new BufferAttribute(new Float32Array(tLine), 1));
+    const tGeo = geometry({
+      position: { data: new Float32Array(tPos), size: 3 },
+      aS: { data: new Float32Array(tS), size: 1 },
+      aSide: { data: new Float32Array(tSide), size: 1 },
+      aLine: { data: new Float32Array(tLine), size: 1 },
+    });
     tGeo.setIndex(tIdx);
-    const ticker = new Mesh(
-      tGeo,
-      material({
-        uniforms: U,
-        vertexShader: TICKER_VERT,
-        fragmentShader: TICKER_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-        side: DoubleSide,
-      }),
-    );
-    ticker.frustumCulled = false;
-    ticker.renderOrder = 1;
+    const tickerMat = bin.shader({ uniforms, vertexShader: TICKER_VERT, fragmentShader: TICKER_FRAG, ...ADDITIVE, side: DoubleSide });
+    const ticker = bin.track(new Mesh(tGeo, tickerMat), 1);
 
     // Floating prices.
     const ticks = [...TICKS_UP, ...TICKS_DOWN];
-    const numAtlas = makeLabelAtlas(ticks, { mono: true, px: 40 });
+    const px = 40;
+    const cellH = Math.ceil(px * 1.9);
+    const numAtlas = labelAtlas(ticks, {
+      width: 1024,
+      cellH,
+      px,
+      font: `600 ${px}px "JetBrains Mono", ui-monospace, Menlo, monospace`,
+      gap: 2,
+      rowGap: 0,
+      cellW: (tw) => tw + px * 0.3 * 2 + 12,
+      draw(g, label, x, y, w) {
+        g.fillStyle = '#ffffff';
+        g.fillText(label, x + w / 2, y + cellH / 2 + px * 0.04);
+      },
+    });
     bin.add(numAtlas.texture);
     const nCount = Math.round(40 * q);
     const nN = new Float32Array(nCount * 4);
@@ -737,55 +710,35 @@ const stage: Stage = {
       const overhead = r() < 0.25;
       nN.set([overhead ? (r() * 2 - 1) * 4 : side * (5.5 + r() * 5), overhead ? 3.8 + r() * 2 : -1 + r() * 6, Z_MIN + r() * SPAN, r()], i * 4);
       nRect.set(numAtlas.rects.subarray(li * 4, li * 4 + 4), i * 4);
-      const col = up ? decUp : decDn;
+      const col = up ? U.uDecUpHi.value : U.uDecDnHi.value;
       nCol.set([col.r, col.g, col.b], i * 3);
       nW[i] = 0.7 * numAtlas.aspects[li];
     }
-    const nGeo = bin.add(new PlaneGeometry(1, 1));
+    const nGeo = new PlaneGeometry(1, 1);
     nGeo.setAttribute('aN', new InstancedBufferAttribute(nN, 4));
     nGeo.setAttribute('aRect', new InstancedBufferAttribute(nRect, 4));
     nGeo.setAttribute('aCol', new InstancedBufferAttribute(nCol, 3));
     nGeo.setAttribute('aW', new InstancedBufferAttribute(nW, 1));
-    const nums = new InstancedMesh(
-      nGeo,
-      material({
-        uniforms: { ...U, uMap: u<Texture>(numAtlas.texture) },
-        vertexShader: NUM_VERT,
-        fragmentShader: NUM_FRAG,
-        blending: AdditiveBlending,
-        transparent: true,
-        depthWrite: false,
-      }),
-      nCount,
-    );
-    nums.frustumCulled = false;
+    const numMat = bin.shader({ uniforms: { ...uniforms, uMap: { value: numAtlas.texture } }, vertexShader: NUM_VERT, fragmentShader: NUM_FRAG, ...ADDITIVE });
+    const nums = bin.track(new InstancedMesh(nGeo, numMat, nCount));
 
     // Red hazard candles.
-    const hGeo = bin.add(candleGeometry(1.7));
+    const hGeo = candleGeometry(1.7);
     hGeo.setAttribute('aState', new InstancedBufferAttribute(new Float32Array(MAX_H * 2), 2).setUsage(DynamicDrawUsage));
-    hazMesh = new InstancedMesh(
-      hGeo,
-      material({ uniforms: U, vertexShader: HAZ_VERT, fragmentShader: HAZ_FRAG, transparent: true, depthWrite: false }),
-      MAX_H,
-    );
-    hazMesh.renderOrder = 2;
+    const hazMat = bin.shader({ uniforms, vertexShader: HAZ_VERT, fragmentShader: HAZ_FRAG, transparent: true, depthWrite: false });
+    hazMesh = bin.track(new InstancedMesh(hGeo, hazMat, MAX_H), 2);
 
     // Green boost lanes and their stack tags.
-    const lGeo = bin.add(new BoxGeometry(1, 1, 1));
+    const lGeo = new BoxGeometry(1, 1, 1);
     lGeo.setAttribute('aLit', new InstancedBufferAttribute(new Float32Array(MAX_L), 1).setUsage(DynamicDrawUsage));
-    laneMesh = new InstancedMesh(
-      lGeo,
-      material({ uniforms: U, vertexShader: LANE_VERT, fragmentShader: LANE_FRAG }),
-      MAX_L,
-    );
+    laneMesh = bin.track(new InstancedMesh(lGeo, bin.shader({ uniforms, vertexShader: LANE_VERT, fragmentShader: LANE_FRAG }), MAX_L));
     pills = bin.add(new LabelPills(stack.map((text) => ({ text })), c.renderer, c.palette, 3));
-    markers = bin.add(new Markers(MAX_H + MAX_L, c.palette, { near: meta.fog.near, far: meta.fog.far * 0.85 }, calm));
+    markers = bin.add(new Markers(MAX_H + MAX_L, c.palette, calm, meta.fog, 0.85));
     sparks = bin.add(new Sparks(low ? 120 : 280, c.renderer.getPixelRatio(), 0.6));
 
     for (const m of [hazMesh, laneMesh]) {
       for (let i = 0; i < m.count; i++) m.setMatrixAt(i, HIDDEN);
       m.instanceMatrix.setUsage(DynamicDrawUsage);
-      m.frustumCulled = false;
     }
     c.root.add(sky, walls, ticker, nums, laneMesh, hazMesh, sparks.points, markers.mesh, pills.mesh);
     waves = buildWaves(r);
@@ -797,17 +750,13 @@ const stage: Stage = {
     const move = c.speed * dt;
     travel += move;
     syncFog(U, c.scene, meta.fog);
-    (U.uTime as { value: number }).value = t;
-    (U.uTravel as { value: number }).value = travel;
-    (U.uIntro as { value: number }).value = smoothstep(0, 0.9, t);
+    U.uTime.value = t;
+    U.uTravel.value = travel;
+    U.uIntro.value = smooth(0, 0.9, t);
     // The ticker head races out to its station, then the chart keeps drawing there.
     const hk = Math.min(1, t / 2.2);
-    (U.uHead as { value: number }).value = 8 + (HEAD_Z - 8) * (1 - Math.pow(1 - hk, 3));
-
-    if (factsDone < facts.length && p >= (factsDone === 0 ? 0.3 : 0.7)) {
-      c.emit({ type: 'fact', text: facts[factsDone] });
-      factsDone++;
-    }
+    U.uHead.value = 8 + (HEAD_Z - 8) * (1 - Math.pow(1 - hk, 3));
+    facts.update(c, p);
 
     while (nextWave < waves.length && t >= waves[nextWave].t) spawnWave(waves[nextWave++]);
 
@@ -832,12 +781,9 @@ const stage: Stage = {
       const y1 = hY1[i];
       if (hHit[i] === 0 && z > -3 && z < 3) {
         // AABB vs sphere.
-        const cx = Math.max(hX[i] - hW[i], Math.min(pp.x, hX[i] + hW[i]));
-        const cy = Math.max(y0, Math.min(pp.y, y1));
-        const cz = Math.max(z - HAZ_DEPTH * 0.5, Math.min(pp.z, z + HAZ_DEPTH * 0.5));
-        const dx = pp.x - cx;
-        const dy = pp.y - cy;
-        const dz = pp.z - cz;
+        const dx = pp.x - clamp(pp.x, hX[i] - hW[i], hX[i] + hW[i]);
+        const dy = pp.y - clamp(pp.y, y0, y1);
+        const dz = pp.z - clamp(pp.z, z - HAZ_DEPTH * 0.5, z + HAZ_DEPTH * 0.5);
         if (dx * dx + dy * dy + dz * dz < pr * pr) {
           hHit[i] = 1;
           c.emit({ type: 'hit', label: 'Red candle' });
@@ -850,16 +796,12 @@ const stage: Stage = {
         stateDirty = true;
       }
       // The body prints in from its middle while far away: a telegraph.
-      const grow = 0.08 + 0.92 * smoothstep(SPAWN_Z + 2, -52, z);
+      const grow = 0.08 + 0.92 * smooth(SPAWN_Z + 2, -52, z);
       const h = (y1 - y0) * grow;
-      _p.set(hX[i], (y0 + y1) * 0.5, z);
-      _s.set(hW[i] * 2, Math.max(h, 0.05), HAZ_DEPTH);
-      _q.identity();
-      _m.compose(_p, _q, _s);
-      hazMesh.setMatrixAt(i, _m);
+      hazMesh.setMatrixAt(i, _m.makeScale(hW[i] * 2, Math.max(h, 0.05), HAZ_DEPTH).setPosition(hX[i], (y0 + y1) * 0.5, z));
       // Shared bad signature on the face of the candle the player can reach.
       if (hHit[i] === 0 && z > -70) {
-        const my = Math.max(-BOUNDS.y, Math.min(BOUNDS.y, (y0 + y1) * 0.5));
+        const my = clamp((y0 + y1) * 0.5, -BOUNDS.y, BOUNDS.y);
         markers.hazard(hX[i], my, z + HAZ_DEPTH * 0.5 + 0.05, hW[i] * 0.95, grow, i);
       }
     }
@@ -892,21 +834,16 @@ const stage: Stage = {
         }
         lRide[l] = -1;
       }
-      const target = riding ? 1 : 0;
       const cur = lit.getX(l);
-      lit.setX(l, cur + (target - cur) * Math.min(1, dt * 10));
-      const grow = smoothstep(SPAWN_Z + 2, -60, back);
+      lit.setX(l, cur + (riding - cur) * Math.min(1, dt * 10));
+      const grow = smooth(SPAWN_Z + 2, -60, back);
       const top = laneBottom + (LANE_TOP - laneBottom) * grow;
-      _p.set(lX[l], (top + laneBottom) * 0.5, z);
-      _s.set(COL_W * 0.78, top - laneBottom, LANE_LEN);
-      _q.identity();
-      _m.compose(_p, _q, _s);
-      laneMesh.setMatrixAt(l, _m);
+      laneMesh.setMatrixAt(l, _m.makeScale(COL_W * 0.78, top - laneBottom, LANE_LEN).setPosition(lX[l], (top + laneBottom) * 0.5, z));
       // Shared good signature: a gate ring at the mouth of the lane, label above it.
-      const front = z + LANE_LEN * 0.5;
+      const front = Math.min(z + LANE_LEN * 0.5, -0.5);
       if (lRide[l] >= 0) {
-        markers.gate(lX[l], LANE_TOP + 0.75, Math.min(front, -0.5), 0.72, GOOD, grow, l);
-        pills.add(lLabel[l], lX[l], LANE_TOP + 1.75, Math.min(front, -0.5), 0.36, grow);
+        markers.gate(lX[l], LANE_TOP + 0.75, front, 0.72, GOOD, grow, l);
+        pills.add(lLabel[l], lX[l], LANE_TOP + 1.75, front, 0.36, grow);
       }
     }
     lit.needsUpdate = true;
@@ -917,7 +854,6 @@ const stage: Stage = {
     hazMesh.instanceMatrix.needsUpdate = true;
     laneMesh.instanceMatrix.needsUpdate = true;
   },
-
 
   autopilot(out) {
     if (!ctx) return false;
@@ -933,7 +869,7 @@ const stage: Stage = {
   },
 
   exit() {
-    if (ctx) for (const o of [...ctx.root.children]) o.removeFromParent();
+    ctx?.root.clear();
     bin.dispose();
     hazMesh = laneMesh = null;
     sparks = null;

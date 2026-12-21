@@ -1,11 +1,11 @@
 // Content model for the whole site. Every section renders from these types,
 // so replacing src/data/profile.ts is all it takes to update the CV.
+import type { IconName } from '../ui/icons';
 
 export interface Link {
   label: string;
   href: string;
-  /** Icon key rendered by src/ui/icons.ts. */
-  icon?: 'github' | 'linkedin' | 'mail' | 'web' | 'pdf' | 'phone';
+  icon?: IconName;
 }
 
 export interface Identity {

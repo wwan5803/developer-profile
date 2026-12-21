@@ -1,9 +1,9 @@
 import '../styles/sections/philosophy.css';
 import type { Profile } from '../data/types';
-import { $, $$, esc } from '../ui/dom';
+import { $, $$, esc, pad2 } from '../ui/dom';
+import { wireTabs } from '../ui/tabs';
 import { whenVisible } from '../perf/visibility';
-
-const pad = (n: number) => String(n).padStart(2, '0');
+import { head, sectionNo } from './shared';
 
 /** Steps of the delivery loop, shared by people and AI agents. */
 const LOOP = [
@@ -49,18 +49,12 @@ function loopSvg(): string {
     </svg>`;
 }
 
-export function mount(root: HTMLElement, profile: Profile): () => void {
-  const principles = profile.principles ?? [];
-  const leadership = profile.leadership ?? [];
-  const education = profile.education ?? [];
-  const total = pad(principles.length);
-
+export function mount(root: HTMLElement, { principles, leadership, education }: Profile): void {
   const principlesMarkup = principles
-    .map(
-      (p, i) => `
+    .map((p, i) => `
       <li class="philosophy__principle" data-reveal>
         <div class="philosophy__rail" aria-hidden="true">
-          <span class="philosophy__num">${pad(i + 1)}</span><span class="philosophy__of">/ ${total}</span>
+          <span class="philosophy__num">${pad2(i + 1)}</span><span class="philosophy__of">/ ${pad2(principles.length)}</span>
         </div>
         <div class="philosophy__body">
           <h3 class="philosophy__title" data-scramble>${esc(p.title)}</h3>
@@ -70,51 +64,36 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
             <p class="philosophy__note-text">${esc(p.inPractice)}</p>
           </aside>
         </div>
-      </li>`,
-    )
+      </li>`)
     .join('');
 
   const tabs = leadership
-    .map(
-      (l, i) => `
+    .map((l, i) => `
       <button type="button" role="tab" class="lead__tab" id="lead-tab-${i}" aria-controls="lead-panel-${i}"
         aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">
-        <span class="lead__tab-num" aria-hidden="true">${pad(i + 1)}</span>
+        <span class="lead__tab-num" aria-hidden="true">${pad2(i + 1)}</span>
         <span class="lead__tab-label">${esc(l.title)}</span>
-      </button>`,
-    )
+      </button>`)
     .join('');
 
   const panels = leadership
-    .map(
-      (l, i) => `
+    .map((l, i) => `
       <div role="tabpanel" class="lead__panel${i === 0 ? ' is-active' : ''}" id="lead-panel-${i}" aria-labelledby="lead-tab-${i}" tabindex="0">
-        <p class="lead__panel-kicker" aria-hidden="true">${pad(i + 1)} / ${pad(leadership.length)}</p>
+        <p class="lead__panel-kicker" aria-hidden="true">${pad2(i + 1)} / ${pad2(leadership.length)}</p>
         <h4 class="lead__panel-title">${esc(l.title)}</h4>
         <p class="lead__panel-body">${esc(l.body)}</p>
-      </div>`,
-    )
+      </div>`)
     .join('');
 
   root.innerHTML = `
     <div class="section__inner">
-      <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>06</span> Philosophy</p>
-        <h2 class="section__title" id="philosophy-title">How I think about engineering</h2>
-        <p class="section__lede">A few principles I keep coming back to, and what they look like on an ordinary Tuesday.</p>
-      </header>
+      ${head('philosophy', 'How I think about engineering', 'A few principles I keep coming back to, and what they look like on an ordinary Tuesday.')}
 
-      ${
-        principles.length
-          ? `<ol class="philosophy__principles" role="list">${principlesMarkup}</ol>`
-          : ''
-      }
+      <ol class="philosophy__principles" role="list">${principlesMarkup}</ol>
 
-      ${
-        leadership.length
-          ? `<section class="lead" aria-labelledby="lead-title">
+      <section class="lead" aria-labelledby="lead-title">
         <div class="lead__head" data-reveal>
-          <p class="eyebrow"><span>06.2</span> Leadership</p>
+          <p class="eyebrow"><span>${sectionNo('philosophy')}.2</span> Leadership</p>
           <h3 class="lead__title" id="lead-title" data-scramble>How I lead teams</h3>
         </div>
         <div class="lead__grid">
@@ -130,83 +109,27 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
             </figcaption>
           </figure>
         </div>
-      </section>`
-          : ''
-      }
+      </section>
 
-      ${
-        education.length
-          ? `<section class="foundations" aria-labelledby="foundations-title" data-reveal>
+      <section class="foundations" aria-labelledby="foundations-title" data-reveal>
         <h3 class="foundations__title" id="foundations-title">Foundations</h3>
         <ul class="foundations__list" role="list" data-reveal="stagger">
           ${education
-            .map(
-              (e) => `
+            .map((e) => `
             <li class="foundations__item">
               <span class="foundations__degree">${esc(e.degree)}</span>
               <span class="foundations__school">${esc(e.school)}</span>
               <span class="foundations__period">${esc(e.period)}</span>
-            </li>`,
-            )
+            </li>`)
             .join('')}
         </ul>
-      </section>`
-          : ''
-      }
+      </section>
     </div>`;
 
-  const cleanups: (() => void)[] = [];
+  const panelEls = $$('.lead__panel', root);
+  wireTabs($$('.lead__tab', root), (i) => panelEls.forEach((p, j) => p.classList.toggle('is-active', i === j)));
 
-  // ---- Leadership tabs (roving tabindex, arrow keys, Home/End) ----
-  const tabEls = $$<HTMLButtonElement>('.lead__tab', root);
-  const panelEls = $$<HTMLElement>('.lead__panel', root);
-  if (tabEls.length) {
-    const select = (i: number, focus: boolean) => {
-      tabEls.forEach((t, j) => {
-        const on = j === i;
-        t.setAttribute('aria-selected', String(on));
-        t.tabIndex = on ? 0 : -1;
-        panelEls[j].classList.toggle('is-active', on);
-      });
-      if (focus) tabEls[i].focus();
-    };
-    const tablist = $<HTMLElement>('.lead__tabs', root)!;
-    const onClick = (e: Event) => {
-      const t = (e.target as HTMLElement).closest<HTMLButtonElement>('.lead__tab');
-      if (t) select(tabEls.indexOf(t), false);
-    };
-    const onKey = (e: KeyboardEvent) => {
-      const cur = tabEls.indexOf(document.activeElement as HTMLButtonElement);
-      if (cur < 0) return;
-      const n = tabEls.length;
-      let next = -1;
-      if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (cur + 1) % n;
-      else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (cur - 1 + n) % n;
-      else if (e.key === 'Home') next = 0;
-      else if (e.key === 'End') next = n - 1;
-      if (next < 0) return;
-      e.preventDefault();
-      select(next, true);
-    };
-    tablist.addEventListener('click', onClick);
-    tablist.addEventListener('keydown', onKey);
-    cleanups.push(() => {
-      tablist.removeEventListener('click', onClick);
-      tablist.removeEventListener('keydown', onKey);
-    });
-  }
-
-  // ---- Loop pulse only runs while the diagram is on screen ----
-  const fig = $<HTMLElement>('.lead__loop', root);
-  if (fig) {
-    cleanups.push(
-      whenVisible(
-        fig,
-        () => fig.classList.add('is-live'),
-        () => fig.classList.remove('is-live'),
-      ),
-    );
-  }
-
-  return () => cleanups.forEach((fn) => fn());
+  // The loop's pulse only runs while the diagram is on screen.
+  const fig = $('.lead__loop', root)!;
+  whenVisible(fig, () => fig.classList.add('is-live'), () => fig.classList.remove('is-live'));
 }

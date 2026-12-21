@@ -1,17 +1,8 @@
 import type { Profile } from '../data/types';
 import { availability } from './availability';
-import { esc, $$ } from './dom';
+import { SECTIONS } from '../data/sections';
+import { esc, pad2, $$ } from './dom';
 import './hud-play.css';
-
-const NAV = [
-  ['impact', 'Impact'],
-  ['career', 'Career'],
-  ['build', 'Build'],
-  ['work', 'Work'],
-  ['stack', 'Stack'],
-  ['philosophy', 'Philosophy'],
-  ['contact', 'Contact'],
-] as const;
 
 /** Fixed top bar: monogram, section nav with live "active node" indicator, and a status light. */
 export function mountHud(root: HTMLElement, p: Profile) {
@@ -21,8 +12,8 @@ export function mountHud(root: HTMLElement, p: Profile) {
       <span class="hud__glyph">${esc(initials)}</span>
     </a>
     <nav class="hud__nav" aria-label="Sections">
-      <ol>${NAV.map(([id, label], i) => `
-        <li><a href="#${id}" data-nav="${id}"><span class="hud__idx">0${i + 1}</span>${esc(label)}</a></li>`).join('')}
+      <ol>${SECTIONS.map(({ id, nav }, i) => `
+        <li><a href="#${id}" data-nav="${id}"><span class="hud__idx">${pad2(i + 1)}</span>${esc(nav)}</a></li>`).join('')}
       </ol>
     </nav>
     <div class="hud__end">
@@ -47,7 +38,7 @@ export function mountHud(root: HTMLElement, p: Profile) {
     { rootMargin: '-45% 0px -50% 0px' },
   );
   // The hero is observed too, so scrolling back to the top clears the indicator.
-  for (const id of ['top', ...NAV.map(([n]) => n)]) {
+  for (const id of ['top', ...SECTIONS.map((s) => s.id)]) {
     const s = document.getElementById(id);
     if (s) io.observe(s);
   }

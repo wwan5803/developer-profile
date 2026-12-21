@@ -24,16 +24,6 @@
   position: relative;
 }
 
-.timeline .visually-hidden:not(:focus):not(:active) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
 /* ==========================================================================
    Base: vertical line
    ========================================================================== */
@@ -42,9 +32,7 @@
   position: relative;
   display: grid;
   gap: var(--space-s);
-  margin: 0;
   padding: 0 0 0 calc(var(--rail-x) + var(--space-m));
-  list-style: none;
 }
 
 /* The line itself: bright at "now" (top), fading into the past. */
@@ -137,7 +125,6 @@
   flex-wrap: wrap;
   align-items: baseline;
   gap: 0 0.6em;
-  margin: 0;
   font-family: var(--font-display);
   font-size: var(--step-1);
   font-weight: 500;
@@ -253,7 +240,6 @@
 
 .timeline__loc,
 .timeline__label {
-  margin: 0;
   font-family: var(--font-mono);
   font-size: var(--step--2);
   letter-spacing: var(--tracking-mono);
@@ -267,7 +253,6 @@
 }
 
 .timeline__desc {
-  margin: 0;
   max-width: var(--measure);
   color: var(--ink);
 }
@@ -275,9 +260,6 @@
 .timeline__highlights {
   display: grid;
   gap: var(--space-2xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
   color: var(--ink-dim);
   font-size: var(--step--1);
 }
@@ -303,9 +285,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-3xs);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .timeline__cases {
@@ -329,10 +308,6 @@
 /* ==========================================================================
    Live: pinned horizontal transmission line (screen only)
    ========================================================================== */
-.timeline__rail[hidden] {
-  display: none;
-}
-
 @media screen {
   /* Tall track: scrolling through it scrubs the current along the line. */
   .timeline--live {
@@ -479,9 +454,6 @@
   .timeline__years {
     position: absolute;
     inset: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
     pointer-events: none;
   }
 
@@ -658,9 +630,6 @@
   .timeline__stations {
     position: absolute;
     inset: 0;
-    margin: 0;
-    padding: 0;
-    list-style: none;
   }
 
   .timeline__station {
@@ -675,13 +644,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: 0.4rem;
-    padding: 0;
-    font: inherit;
-    color: inherit;
     text-align: left;
-    background: none;
-    border: 0;
-    cursor: pointer;
     transform: translate(-0.55rem, -0.55rem);
   }
 
@@ -715,7 +678,10 @@
     text-underline-offset: 0.25em;
   }
 
+  /* Energised stations fill with their era colour. A pseudo-layer carries
+     the fill and glow so only opacity changes. */
   .timeline__dot {
+    position: relative;
     flex: none;
     width: 1.1rem;
     height: 1.1rem;
@@ -726,12 +692,6 @@
     transition:
       transform var(--dur-base) var(--ease-spring),
       opacity var(--dur-base) var(--ease-out-expo);
-  }
-
-  /* Energised stations fill with their era colour. A pseudo-layer carries
-     the fill and glow so only opacity changes. */
-  .timeline__dot {
-    position: relative;
   }
 
   .timeline__dot::after {

@@ -8,11 +8,8 @@ import { initScramble } from './scramble';
 import { initAnchors } from './anchors';
 import { finePointer } from './util';
 
-export { scrambleText } from './scramble';
-
 /** Wires up every motion behaviour. Call once, after all sections have mounted. */
-export function initMotion(opts: { reduced: boolean }): void {
-  const { reduced } = opts;
+export function initMotion({ reduced }: { reduced: boolean }): void {
   // Counters and scramble register before reveal so above-the-fold elements catch their first reveal.
   initCounters(reduced);
   initScramble(reduced);

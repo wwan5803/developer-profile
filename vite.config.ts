@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { renderCv } from './src/cv/render.ts';
 import { profile } from './src/data/profile.ts';
+import { sectionsHtml } from './src/data/sections.ts';
 
 const page = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
@@ -28,17 +29,24 @@ function siteUrl(): Plugin {
   };
 }
 
-/** Writes the plain CV into /cv/ from profile.ts, so the page reads in full without JavaScript. */
-function prerenderCv(): Plugin {
-  const slot = '<!--cv-->';
+/**
+ * Fills the pages' slots from TypeScript: the section elements in index.html,
+ * and the whole plain CV in cv/index.html, so it reads in full without JavaScript.
+ */
+function prerender(): Plugin {
+  const slots: Record<string, [string, () => string]> = {
+    '/index.html': ['<!--sections-->', sectionsHtml],
+    '/cv/index.html': ['<!--cv-->', () => renderCv(profile, SITE_URL)],
+  };
   return {
-    name: 'prerender-cv',
+    name: 'prerender',
     transformIndexHtml: {
       order: 'pre',
       handler(html, ctx) {
-        if (ctx.path !== '/cv/index.html') return html;
-        if (!html.includes(slot)) throw new Error(`cv/index.html has no ${slot} to fill`);
-        return html.replace(slot, () => renderCv(profile, SITE_URL));
+        const [slot, render] = slots[ctx.path] ?? [];
+        if (!slot) return html;
+        if (!html.includes(slot)) throw new Error(`${ctx.path} has no ${slot} to fill`);
+        return html.replace(slot, render!);
       },
     },
   };
@@ -61,7 +69,7 @@ function chunkGraph(): Plugin {
 
 export default defineConfig({
   base: './',
-  plugins: [siteUrl(), prerenderCv(), chunkGraph()],
+  plugins: [siteUrl(), prerender(), chunkGraph()],
   build: {
     // three.js is a lazily loaded 130 KB gzip chunk, so its raw size is expected.
     chunkSizeWarningLimit: 600,

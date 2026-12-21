@@ -4,9 +4,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
   gap: clamp(0.75rem, 1.5vw, 1.25rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 .metrics__tile {
@@ -70,9 +67,8 @@
 
 .metrics__value {
   position: relative;
-  margin: 0;
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-4, clamp(2rem, 4vw, 3rem));
+  font-family: var(--font-display);
+  font-size: var(--step-4);
   font-weight: 700;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -84,8 +80,8 @@
 .metrics__label {
   margin: 0.5rem 0 0;
   text-align: center;
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-  font-size: var(--step--1, 0.8rem);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-dim);
@@ -93,9 +89,8 @@
 
 /* Context: dimmed at rest so the tile never reads as empty; full on hover/focus. */
 .metrics__context {
-  margin: 0;
   text-align: center;
-  font-size: var(--step--1, 0.9rem);
+  font-size: var(--step--1);
   line-height: 1.5;
   color: var(--ink);
   opacity: 0.55;
@@ -116,7 +111,7 @@
   position: absolute;
   top: 0.75rem;
   right: 0.75rem;
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   letter-spacing: 0.1em;
   color: var(--heat);
@@ -128,28 +123,16 @@
   position: absolute;
   top: 0.75rem;
   left: 0.9rem;
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.65rem;
   letter-spacing: 0.1em;
   color: var(--ink-dim);
   opacity: 0.6;
 }
 
-.visually-hidden:not(:focus):not(:active) {
-  position: absolute !important;
-  width: 1px; height: 1px;
-  margin: -1px; padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .metrics__tile, .metrics__tile::after, .metrics__tick.is-lit, .metrics__context { transition: none; }
 }
-:root[data-reduced-motion] .metrics__tick.is-lit,
-:root[data-reduced-motion] .metrics__context { transition: none; }
 
 @media print {
   .metrics__context { opacity: 1; transform: none; }

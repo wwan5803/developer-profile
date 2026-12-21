@@ -3,7 +3,7 @@
 .contact__display {
   margin: clamp(1.5rem, 4vw, 3rem) 0;
   max-width: 18ch;
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--font-display);
   font-size: clamp(2.75rem, 1.5rem + 5.5vw, 7rem);
   font-weight: 700;
   line-height: 0.98;
@@ -26,14 +26,13 @@
   gap: 0.75rem;
   max-width: 100%;
   padding: 0.75rem 1.25rem;
-  font: inherit;
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-3, clamp(1.4rem, 3.2vw, 2.4rem));
+  font-family: var(--font-display);
+  font-size: var(--step-3);
   font-weight: 500;
   color: var(--ink);
   background: var(--surface);
   border: 1px solid var(--line);
-  border-radius: var(--radius, 1rem);
+  border-radius: 1rem;
   cursor: copy;
   transition: transform 0.25s ease;
 }
@@ -58,7 +57,7 @@
 
 .contact__copy-tag {
   flex: none;
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.7rem;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -72,7 +71,7 @@
 
 .contact__copy-hint {
   margin: 0.75rem 0 0;
-  font-size: var(--step--1, 0.875rem);
+  font-size: var(--step--1);
   color: var(--ink-dim);
 }
 .contact__copy-hint a { color: var(--flow); }
@@ -80,8 +79,8 @@
 .contact__status {
   min-height: 1.5em;
   margin: 0.25rem 0 0;
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-  font-size: var(--step--1, 0.8rem);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
   color: var(--volt);
 }
 
@@ -89,9 +88,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 .contact__link {
   display: inline-flex;
@@ -110,20 +106,20 @@
   margin-top: clamp(3rem, 8vw, 6rem);
   padding-top: 1.5rem;
   border-top: 1px solid var(--line);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-  font-size: var(--step--1, 0.8rem);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
   color: var(--ink-dim);
 }
-.contact__footer p { margin: 0; }
+.contact__footer p { }
 
-.contact__game { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; font-size: var(--step-0, 1rem); }
+.contact__game { margin: clamp(1.5rem, 4vw, 2.5rem) 0 0; font-size: var(--step-0); }
 .contact__game a {
   display: inline-flex;
   align-items: baseline;
   gap: 0.5em;
   color: var(--volt);
   text-decoration: none;
-  border-bottom: 1px solid var(--volt-dim, rgba(198, 255, 61, 0.55));
+  border-bottom: 1px solid var(--volt-dim);
   padding-bottom: 0.15em;
   transition: border-color 0.2s ease;
 }
@@ -133,16 +129,6 @@
 .contact__game a:focus-visible { outline: 2px solid var(--volt); outline-offset: 4px; }
 .contact__top { color: var(--ink); text-decoration: none; }
 .contact__top:hover, .contact__top:focus-visible { color: var(--volt); }
-
-.visually-hidden:not(:focus):not(:active) {
-  position: absolute !important;
-  width: 1px; height: 1px;
-  margin: -1px; padding: 0;
-  overflow: hidden;
-  clip: rect(0 0 0 0);
-  white-space: nowrap;
-  border: 0;
-}
 
 @media (max-width: 30rem) {
   .contact__copy { gap: 0.5rem; padding: 0.65rem 0.9rem; }

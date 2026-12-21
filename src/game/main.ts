@@ -15,6 +15,7 @@ import { Hud } from './ui/hud';
 import { readBest, renderResults } from './ui/results';
 import { ROSTER_ROLE_IDS, shortCompany, startYear } from './ui/roster';
 import { Toast } from './ui/toast';
+import { fmt, replay, store } from './ui/util';
 
 const q = <T extends HTMLElement = HTMLElement>(sel: string) => document.querySelector<T>(sel)!;
 const params = new URLSearchParams(location.search);
@@ -34,11 +35,7 @@ function readComfort(): boolean {
   const p = params.get('comfort');
   if (p === '0' || p === 'off' || p === 'false') return false;
   if (p === '1' || p === 'on' || p === 'true') return true;
-  try {
-    return localStorage.getItem(COMFORT_KEY) !== '0';
-  } catch {
-    return true;
-  }
+  return store.get(COMFORT_KEY) !== '0';
 }
 let comfort = readComfort();
 root.toggleAttribute('data-comfort', comfort || reduced);
@@ -47,9 +44,6 @@ const canvas = q<HTMLCanvasElement>('[data-canvas]');
 const titleEl = q('[data-screen="title"]');
 const resultsEl = q('[data-screen="results"]');
 const launchBtn = q<HTMLButtonElement>('[data-launch]');
-const autoBtn = q<HTMLButtonElement>('[data-autopilot]');
-const comfortBtn = q<HTMLButtonElement>('[data-comfort-toggle]');
-const soundBtns = [q<HTMLButtonElement>('[data-sound]'), q<HTMLButtonElement>('[data-sound-hud]')];
 const pauseMenu = q('[data-pause-menu]');
 const live = q('[data-live]');
 const vignette = q('[data-vignette]');
@@ -65,7 +59,6 @@ let screen: 'title' | 'run' | 'results' = 'title';
 let game: Game | null = null;
 let stages: Stage[] = [];
 let autopilot = reduced;
-let soundOn = false;
 let pauseOpen = false;
 let wantLaunch = false;
 
@@ -84,48 +77,47 @@ if (reduced) {
   hint.textContent = 'Drag anywhere to steer. You can’t crash, so just fly.';
 }
 
-function setPressed(btn: HTMLButtonElement, on: boolean) {
-  btn.setAttribute('aria-pressed', String(on));
-}
-setPressed(autoBtn, autopilot);
-
 function showBest() {
   const best = readBest();
   const el = q('[data-best]');
   if (best) {
     el.hidden = false;
-    el.textContent = `Your best: ${new Intl.NumberFormat('en-AU').format(best.score)} pts · ${best.uptime.toFixed(1)}% uptime`;
+    el.textContent = `Your best: ${fmt.format(best.score)} pts · ${best.uptime.toFixed(1)}% uptime`;
   }
 }
 showBest();
 
-autoBtn.addEventListener('click', () => {
-  autopilot = !autopilot;
-  setPressed(autoBtn, autopilot);
-  game?.setAutopilot(autopilot);
-});
-
-setPressed(comfortBtn, comfort);
-comfortBtn.addEventListener('click', () => {
-  comfort = !comfort;
-  setPressed(comfortBtn, comfort);
-  root.toggleAttribute('data-comfort', comfort || reduced);
-  try {
-    localStorage.setItem(COMFORT_KEY, comfort ? '1' : '0');
-  } catch {
-    /* private mode: the choice lasts for this visit */
-  }
-  game?.setComfort(comfort);
-});
-
-function setSound(on: boolean) {
-  soundOn = on;
-  for (const b of soundBtns) setPressed(b, on);
-  soundBtns[1].setAttribute('aria-label', on ? 'Mute sound (M)' : 'Turn sound on (M)');
-  game?.sfx.setMuted(!on);
+/** Wires aria-pressed buttons to one on/off setting. A click flips it and calls `apply`. */
+function toggle(sel: string, on: boolean, apply: (on: boolean) => void) {
+  const btns = Array.from(document.querySelectorAll<HTMLButtonElement>(sel));
+  const press = () => btns.forEach((b) => b.setAttribute('aria-pressed', String(on)));
+  const set = (v: boolean) => {
+    on = v;
+    press();
+    apply(v);
+  };
+  for (const b of btns) b.addEventListener('click', () => set(!on));
+  press();
+  return { set, get: () => on };
 }
-for (const b of soundBtns) b.addEventListener('click', () => setSound(!soundOn));
-setSound(false);
+
+toggle('[data-autopilot]', autopilot, (on) => {
+  autopilot = on;
+  game?.setAutopilot(on);
+});
+
+toggle('[data-comfort-toggle]', comfort, (on) => {
+  comfort = on;
+  root.toggleAttribute('data-comfort', on || reduced);
+  store.set(COMFORT_KEY, on ? '1' : '0');
+  game?.setComfort(on);
+});
+
+const sound = toggle('[data-sound], [data-sound-hud]', false, (on) => {
+  q('[data-sound-hud]').setAttribute('aria-label', on ? 'Mute sound (M)' : 'Turn sound on (M)');
+  game?.sfx.setMuted(!on);
+});
+sound.set(false);
 
 launchBtn.addEventListener('click', () => void launch());
 
@@ -174,9 +166,7 @@ const ui: UiHooks = {
     card.reset();
     toast.hide();
     hud.finish();
-    flash.classList.remove('is-on');
-    void flash.offsetWidth;
-    flash.classList.add('is-on');
+    replay(flash, 'is-on');
     announce('Grid online.');
   },
   results(s) {
@@ -211,7 +201,7 @@ async function boot() {
     hud.build(stages);
     game = new Game({ canvas, quality, reduced, comfort, fast: FAST, stages, roles: profile.roles, ui });
     game.setAutopilot(autopilot);
-    game.sfx.setMuted(!soundOn);
+    game.sfx.setMuted(!sound.get());
     if (DEBUG) {
       mountDebug(q('[data-debug]'), game);
       (window as unknown as { __overdrive?: Game }).__overdrive = game;
@@ -284,15 +274,11 @@ q('[data-skip-all]').addEventListener('click', () => game?.skipToResults());
 // Keep focus inside the pause dialog.
 pauseMenu.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab') return;
-  const items = Array.from(pauseMenu.querySelectorAll<HTMLElement>('button, a'));
-  const first = items[0];
-  const last = items[items.length - 1];
-  if (e.shiftKey && document.activeElement === first) {
+  const items = pauseMenu.querySelectorAll<HTMLElement>('button, a');
+  const edge = items[e.shiftKey ? 0 : items.length - 1];
+  if (document.activeElement === edge) {
     e.preventDefault();
-    last.focus();
-  } else if (!e.shiftKey && document.activeElement === last) {
-    e.preventDefault();
-    first.focus();
+    items[e.shiftKey ? items.length - 1 : 0].focus();
   }
 });
 
@@ -327,7 +313,7 @@ window.addEventListener('keydown', (e) => {
     e.preventDefault();
     openPause();
   } else if (k === 'm' || k === 'M') {
-    setSound(!soundOn);
+    sound.set(!sound.get());
   }
 });
 

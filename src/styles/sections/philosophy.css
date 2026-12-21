@@ -3,17 +3,14 @@
 /* ---- Principles: a numbered essay with margin notes ---- */
 
 .philosophy__principles {
-  margin: var(--space-6, 2.5rem) 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: none;
+  margin: 2.5rem 0 0;
 }
 
 .philosophy__principle {
   display: grid;
   grid-template-columns: minmax(6rem, 11rem) minmax(0, 1fr);
-  gap: var(--space-6, 2.5rem);
-  padding-block: var(--space-7, 4.5rem);
+  gap: 2.5rem;
+  padding-block: 4.5rem;
   border-top: 1px solid var(--line);
 }
 
@@ -25,7 +22,7 @@
    01, 02, 03... in the left column, like footnoted chapters. */
 .philosophy__rail {
   position: sticky;
-  top: calc(var(--hud-h, 5rem) + var(--space-4, 1rem));
+  top: calc(var(--hud-h) + 1rem);
   align-self: start;
   display: flex;
   align-items: baseline;
@@ -34,8 +31,8 @@
 
 .philosophy__num {
   color: var(--volt);
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-6, clamp(3.5rem, 8vw, 6.5rem));
+  font-family: var(--font-display);
+  font-size: var(--step-6);
   font-weight: 500;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
@@ -43,16 +40,16 @@
 }
 
 .philosophy__of {
-  color: var(--ink-faint, var(--ink-dim));
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
-  font-size: var(--step--1, 0.8rem);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
+  font-size: var(--step--1);
 }
 
 .philosophy__body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem);
-  column-gap: var(--space-7, 4rem);
-  row-gap: var(--space-4, 1rem);
+  column-gap: 4rem;
+  row-gap: 1rem;
   align-items: start;
   min-width: 0;
 }
@@ -60,10 +57,9 @@
 .philosophy__title {
   grid-column: 1 / -1;
   max-width: 22ch;
-  margin: 0;
   color: var(--ink);
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-4, clamp(2rem, 4vw, 3.25rem));
+  font-family: var(--font-display);
+  font-size: var(--step-4);
   font-weight: 500;
   letter-spacing: -0.02em;
   line-height: 1.05;
@@ -72,17 +68,15 @@
 
 .philosophy__statement {
   max-width: 44ch;
-  margin: 0;
   color: var(--ink-dim);
-  font-size: var(--step-1, 1.2rem);
+  font-size: var(--step-1);
   line-height: 1.55;
 }
 
 /* Margin note: a hairline runs from the statement column to the note. */
 .philosophy__note {
   position: relative;
-  margin: 0;
-  padding-left: var(--space-4, 1rem);
+  padding-left: 1rem;
   border-left: 1px solid var(--line-strong);
 }
 
@@ -91,7 +85,7 @@
   position: absolute;
   top: 0.55rem;
   right: 100%;
-  width: var(--space-6, 3rem);
+  width: 3rem;
   height: 1px;
   background: var(--line-strong);
   transform-origin: right center;
@@ -112,16 +106,15 @@
   display: block;
   margin-bottom: 0.35rem;
   color: var(--flow);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
   letter-spacing: 0.12em;
   text-transform: uppercase;
 }
 
 .philosophy__note-text {
-  margin: 0;
   color: var(--ink);
-  font-size: var(--step--1, 0.9rem);
+  font-size: var(--step--1);
   line-height: 1.6;
 }
 
@@ -138,8 +131,8 @@
 @media (max-width: 699px) {
   .philosophy__principle {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3, 0.75rem);
-    padding-block: var(--space-6, 2.5rem);
+    gap: 0.75rem;
+    padding-block: 2.5rem;
   }
 
   .philosophy__rail {
@@ -147,21 +140,21 @@
   }
 
   .philosophy__num {
-    font-size: var(--step-4, 2.5rem);
+    font-size: var(--step-4);
   }
 }
 
 /* ---- Leadership ---- */
 
 .lead {
-  margin-top: var(--space-8, 6rem);
+  margin-top: 6rem;
 }
 
 .lead__title {
-  margin: 0 0 var(--space-5, 2rem);
+  margin: 0 0 2rem;
   color: var(--ink);
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-3, clamp(1.6rem, 3vw, 2.4rem));
+  font-family: var(--font-display);
+  font-size: var(--step-3);
   font-weight: 500;
   letter-spacing: -0.02em;
 }
@@ -169,7 +162,7 @@
 .lead__grid {
   display: grid;
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: var(--space-5, 2rem);
+  gap: 2rem;
   align-items: start;
 }
 
@@ -186,13 +179,9 @@
   gap: 0.75rem;
   width: 100%;
   padding: 0.8rem 1rem;
-  border: 0;
   border-radius: 0;
-  background: transparent;
   color: var(--ink-dim);
-  font: inherit;
   text-align: left;
-  cursor: pointer;
 }
 
 .lead__tab::before {
@@ -211,7 +200,7 @@
   background: var(--volt);
   transform: scaleY(0);
   transform-origin: top;
-  transition: transform 0.45s var(--ease-out-expo, ease-out);
+  transition: transform 0.45s var(--ease-out-expo);
 }
 
 .lead__tab[aria-selected='true'] {
@@ -233,8 +222,8 @@
 }
 
 .lead__tab-num {
-  color: var(--ink-faint, var(--ink-dim));
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
 }
 
@@ -260,8 +249,8 @@
   visibility: hidden;
   transform: translateY(8px);
   transition:
-    opacity 0.45s var(--ease-out-expo, ease-out),
-    transform 0.45s var(--ease-out-expo, ease-out),
+    opacity 0.45s var(--ease-out-expo),
+    transform 0.45s var(--ease-out-expo),
     visibility 0s linear 0.45s;
 }
 
@@ -280,22 +269,21 @@
 .lead__panel-kicker {
   margin: 0 0 0.5rem;
   color: var(--volt);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
 }
 
 .lead__panel-title {
-  margin: 0 0 var(--space-3, 0.75rem);
+  margin: 0 0 0.75rem;
   color: var(--ink);
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
-  font-size: var(--step-2, 1.5rem);
+  font-family: var(--font-display);
+  font-size: var(--step-2);
   font-weight: 500;
   line-height: 1.15;
 }
 
 .lead__panel-body {
-  margin: 0;
   color: var(--ink-dim);
   line-height: 1.65;
 }
@@ -304,7 +292,6 @@
 
 .lead__loop {
   min-width: 0;
-  margin: 0;
 }
 
 .loop__svg {
@@ -333,13 +320,13 @@
   stroke-width: 1.5;
   transform-box: fill-box;
   transform-origin: center;
-  animation: loop-node 6s var(--ease-out-expo, ease-out) infinite paused;
+  animation: loop-node 6s var(--ease-out-expo) infinite paused;
   animation-delay: calc(var(--i) * 1.2s);
 }
 
 .loop__label {
   fill: var(--ink-dim);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 12px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -347,7 +334,7 @@
 
 .loop__core {
   fill: var(--ink);
-  font-family: var(--font-display, 'Space Grotesk', system-ui, sans-serif);
+  font-family: var(--font-display);
   font-size: 15px;
   font-weight: 500;
 }
@@ -393,14 +380,14 @@
 }
 
 .loop__caption {
-  margin-top: var(--space-3, 0.75rem);
+  margin-top: 0.75rem;
 }
 
 .loop__caption-title {
   display: block;
-  margin-bottom: var(--space-2, 0.5rem);
+  margin-bottom: 0.5rem;
   color: var(--ink);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -409,11 +396,8 @@
 .loop__steps {
   display: grid;
   gap: 0.35rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   color: var(--ink-dim);
-  font-size: var(--step--1, 0.85rem);
+  font-size: var(--step--1);
   line-height: 1.5;
 }
 
@@ -431,7 +415,7 @@
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: minmax(0, 18rem) minmax(0, 1fr);
-    gap: var(--space-5, 2rem);
+    gap: 2rem;
     align-items: center;
   }
 }
@@ -443,7 +427,7 @@
   }
 
   .lead__loop {
-    gap: var(--space-3, 0.75rem);
+    gap: 0.75rem;
   }
 
   .loop__svg {
@@ -456,17 +440,16 @@
 .foundations {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--space-5, 2rem);
+  gap: 2rem;
   align-items: baseline;
-  margin-top: var(--space-8, 6rem);
-  padding-top: var(--space-4, 1rem);
+  margin-top: 6rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--line);
 }
 
 .foundations__title {
-  margin: 0;
   color: var(--ink-dim);
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  font-family: var(--font-mono);
   font-size: 0.75rem;
   font-weight: 500;
   letter-spacing: 0.12em;
@@ -476,10 +459,7 @@
 .foundations__list {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3, 0.75rem) var(--space-6, 2.5rem);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  gap: 0.75rem 2.5rem;
 }
 
 .foundations__item {
@@ -495,19 +475,19 @@
 
 .foundations__school {
   color: var(--ink-dim);
-  font-size: var(--step--1, 0.9rem);
+  font-size: var(--step--1);
 }
 
 .foundations__period {
-  color: var(--ink-faint, var(--ink-dim));
-  font-family: var(--font-mono, 'JetBrains Mono', ui-monospace, monospace);
+  color: var(--ink-faint);
+  font-family: var(--font-mono);
   font-size: 0.72rem;
 }
 
 @media (max-width: 699px) {
   .foundations {
     grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3, 0.75rem);
+    gap: 0.75rem;
   }
 }
 
@@ -523,11 +503,6 @@
   .lead__tab::after {
     transition: none;
   }
-}
-
-:root[data-reduced-motion] .loop__pulse,
-:root[data-reduced-motion] .loop__node {
-  animation: none;
 }
 
 @media print {

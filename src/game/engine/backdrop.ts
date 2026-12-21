@@ -18,13 +18,8 @@ import {
   PointsMaterial,
   ShaderMaterial,
 } from 'three';
-import type { Quality } from '../contract';
+import { GLSL_OUT, type Quality } from '../contract';
 import { PALETTE } from './palette';
-
-const OUT = /* glsl */ `
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-`;
 
 const STREAKS: Record<Quality, number> = { high: 280, medium: 190, low: 110 };
 const STARS: Record<Quality, number> = { high: 900, medium: 650, low: 380 };
@@ -102,7 +97,7 @@ export class Backdrop {
         varying float vA;
         void main() {
           gl_FragColor = vec4(vC * vA * uOpacity, 1.0);
-          ${OUT}
+          ${GLSL_OUT}
         }`,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -150,7 +145,7 @@ export class Backdrop {
           vec3 col = mix(uB * 0.8, uA, clamp(wave * 1.4 + spine, 0.0, 1.0));
           float a = line * fade * (0.1 + wave * 0.75 + spine) + far * fade * 0.015;
           gl_FragColor = vec4(col * a * uOpacity, 1.0);
-          ${OUT}
+          ${GLSL_OUT}
         }`,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -185,7 +180,7 @@ export class Backdrop {
           vec3 col = mix(uB, uA, core) * (band * (0.4 + core * 0.9) + line * core);
           col *= 0.92 + 0.08 * sin(uTime * 1.3);
           gl_FragColor = vec4(col * uOpacity, 1.0);
-          ${OUT}
+          ${GLSL_OUT}
         }`,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -287,13 +282,5 @@ export class Backdrop {
     this.stars.visible = this.starLevel > 0.01;
     // The far starfield never turns in comfort mode: it is the stable backdrop.
     this.stars.rotation.z = calm ? 0 : time * 0.004;
-  }
-
-  dispose() {
-    for (const o of [this.streaks, this.grid, this.glow, this.stars]) {
-      o.geometry.dispose();
-      (o.material as ShaderMaterial).dispose();
-    }
-    this.group.removeFromParent();
   }
 }

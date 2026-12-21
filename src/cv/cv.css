@@ -89,7 +89,6 @@ li::marker { color: var(--dim); }
 .cv-role__summary { margin: 0.8mm 0 0; font-style: italic; color: var(--dim); }
 .cv-role__stack, .cv-note { margin: 1mm 0 0; font-size: 8.8pt; color: var(--dim); }
 .cv-role__stack span, .cv-skills span { font-weight: 600; color: var(--ink); }
-.cv-work li { break-inside: avoid; }
 .cv-skills, .cv-edu { padding: 0; list-style: none; }
 
 /* Screen only: an A4 page is narrower than 760px, and stacking there wastes space. */

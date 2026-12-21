@@ -66,10 +66,4 @@ export class Fx {
   clear() {
     for (const b of this.pool) b.mesh.visible = false;
   }
-
-  dispose() {
-    this.geo.dispose();
-    for (const b of this.pool) b.mat.dispose();
-    this.group.removeFromParent();
-  }
 }

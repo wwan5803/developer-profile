@@ -43,5 +43,3 @@ export function mountHeroCopy(root: HTMLElement, p: Profile): void {
 
   root.append(copy, scroll);
 }
-
-export const mount = mountHeroCopy;

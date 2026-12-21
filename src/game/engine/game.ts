@@ -1,10 +1,11 @@
 // Overdrive engine: owns the scene, camera, player and the run sequencer
 // (title → [transition → play] × 6 → finale → results), and implements
 // StageContext.emit. Stages only see the contract.
-import { Color, Fog, Group, HemisphereLight, PerspectiveCamera, Scene, Vector3 } from 'three';
+import { Color, Fog, Group, HemisphereLight, MathUtils, PerspectiveCamera, Scene, Vector3 } from 'three';
 import type { Role } from '../../data/types';
 import { addFrame } from '../../perf/loop';
 import { BOUNDS, type GameEvent, type Quality, type Stage, type StageContext } from '../contract';
+import { roleFor, stackOf } from '../ui/roster';
 import { Backdrop } from './backdrop';
 import { disposeTree } from './dispose';
 import { Fx } from './fx';
@@ -36,12 +37,9 @@ const TITLE_FOG = { color: PALETTE.bg, near: 60, far: 420 };
 /** Cruise speeds in world units per second. Comfort mode never ramps between worlds. */
 const SPEED = { story: 17, comfort: 21, normal: 26, ramp: 0.4 };
 
+const { clamp, damp, lerp, smoothstep } = MathUtils;
+const clamp01 = (x: number) => clamp(x, 0, 1);
 const easeInOut = (x: number) => (x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2);
-const clamp01 = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
-const smooth = (a: number, b: number, x: number) => {
-  const t = clamp01((x - a) / (b - a));
-  return t * t * (3 - 2 * t);
-};
 
 export class Game {
   state: GameState = 'title';
@@ -71,17 +69,16 @@ export class Game {
 
   private stages: Stage[];
   private roles: Role[];
-  /** Every stack item in the profile: a gate labelled with one counts as a skill. */
-  private stack = new Set<string>();
+  private stack: Set<string>;
   private ui: UiHooks;
   private fast: boolean;
-  private stop: () => void;
 
   // Sequencer.
   private idx = -1;
   private active: Stage | null = null;
   private activeRoot: Group | null = null;
   private activeFailed = false;
+  /** The finished world, still running while the fog closes over it. */
   private outgoing: Stage | null = null;
   private outgoingRoot: Group | null = null;
   private stageT = 0;
@@ -143,7 +140,7 @@ export class Game {
     this.fast = o.fast;
     this.stages = o.stages;
     this.roles = o.roles;
-    for (const r of o.roles) for (const k of r.stack) this.stack.add(k);
+    this.stack = stackOf(o.roles);
     this.ui = o.ui;
     if (o.fast) this.finaleLen = 1.6;
 
@@ -157,7 +154,6 @@ export class Game {
     this.backdrop = new Backdrop(o.quality);
     this.player = new Player(o.quality);
     this.input = new Input(o.canvas);
-    this.input.setSize(this.view.width, this.view.height);
     this.scene.add(this.backdrop.group, this.player.group, this.fx.group);
     this.applyComfort();
     this.onResize(this.view.width, this.view.height);
@@ -165,11 +161,7 @@ export class Game {
     this.camera.position.set(0, 1.1, this.baseDist);
     this.look.set(0, 0, -14);
 
-    this.stop = addFrame((_t, dt) => this.frame(dt));
-  }
-
-  get renderer() {
-    return this.view.renderer;
+    addFrame((_t, dt) => this.frame(dt));
   }
 
   // ---- Public controls ------------------------------------------------------
@@ -199,8 +191,7 @@ export class Game {
   skipToResults() {
     if (this.state === 'transition' || this.state === 'play') {
       this.skipped = true;
-      this.retireOutgoing();
-      this.retireActive();
+      this.retireAll();
       this.beginFinale(true);
     } else if (this.state === 'finale') {
       this.phaseT = this.finaleLen;
@@ -256,18 +247,6 @@ export class Game {
     };
   }
 
-  dispose() {
-    this.stop();
-    this.retireOutgoing();
-    this.retireActive();
-    this.backdrop.dispose();
-    this.player.dispose();
-    this.fx.dispose();
-    this.input.dispose();
-    this.sfx.dispose();
-    this.view.dispose();
-  }
-
   // ---- Layout -----------------------------------------------------------------
 
   private onResize(w: number, h: number) {
@@ -302,8 +281,7 @@ export class Game {
   // ---- Sequencer --------------------------------------------------------------
 
   private resetRun() {
-    this.retireOutgoing();
-    this.retireActive();
+    this.retireAll();
     this.score = 0;
     this.uptime = 100;
     this.skills.clear();
@@ -315,10 +293,6 @@ export class Game {
     this.pull = 0;
     this.fx.clear();
     this.ui.stats(0, 100, 0, 1);
-  }
-
-  private roleFor(stage: Stage, i: number): Role {
-    return this.roles.find((r) => r.id === stage.meta.roleId) ?? this.roles[i] ?? this.roles[0];
   }
 
   private beginTransition(i: number) {
@@ -338,7 +312,7 @@ export class Game {
     this.bloomTo = next.meta.bloom ?? 1;
     if (!this.calm) this.fovKick = Math.max(this.fovKick, 2);
     this.sfx.whoosh(this.transLen());
-    this.ui.stageCard(i, this.stages.length, next, this.roleFor(next, i));
+    this.ui.stageCard(i, this.stages.length, next, roleFor(this.roles, next, i));
     this.ui.progress(i, 0);
   }
 
@@ -400,20 +374,19 @@ export class Game {
   }
 
   private retireOutgoing() {
-    if (!this.outgoing) return;
-    this.safeExit(this.outgoing, this.outgoingRoot);
-    this.outgoing = null;
-    this.outgoingRoot = null;
+    this.exitStage(this.outgoing, this.outgoingRoot);
+    this.outgoing = this.outgoingRoot = null;
   }
 
-  private retireActive() {
-    if (!this.active) return;
-    this.safeExit(this.active, this.activeRoot);
-    this.active = null;
-    this.activeRoot = null;
+  private retireAll() {
+    this.retireOutgoing();
+    this.exitStage(this.active, this.activeRoot);
+    this.active = this.activeRoot = null;
   }
 
-  private safeExit(stage: Stage, root: Group | null) {
+  /** Runs a stage's exit() and disposes its root group, which also covers anything exit() missed. */
+  private exitStage(stage: Stage | null, root: Group | null) {
+    if (!stage) return;
     try {
       stage.exit();
     } catch (err) {
@@ -473,7 +446,7 @@ export class Game {
       reduced: this.reduced,
       comfort: this.calm,
       palette: PALETTE,
-      role: this.roleFor(stage, i),
+      role: roleFor(this.roles, stage, i),
       player: { pos: this.player.pos, radius: PLAYER_RADIUS },
       get speed() {
         return game.speed;
@@ -494,60 +467,56 @@ export class Game {
     return 1 + Math.min(3, Math.floor(this.combo / 6));
   }
 
+  /** Scores a gain: bumps the combo and returns the points earned at the current multiplier. */
+  private gain(base: number) {
+    this.combo++;
+    const pts = Math.round(base * this.mult());
+    this.score += pts;
+    return pts;
+  }
+
   private emit(e: GameEvent) {
     if (this.state === 'results' || this.state === 'title') return;
-    switch (e.type) {
-      case 'collect': {
-        this.combo++;
-        const pts = Math.round((e.points ?? 100) * this.mult());
-        this.score += pts;
-        this.collects++;
-        if (e.label) this.skills.add(e.label);
-        this.player.flash(0.6);
-        this.sfx.blip(1 + Math.min(this.combo, 12) * 0.04);
-        const p = this.screen(this.sxy);
-        this.ui.collect(e.label, p.x, p.y, pts);
-        this.ui.stats(this.score, this.uptime, this.skills.size, this.mult());
-        break;
-      }
-      case 'gate': {
-        this.combo++;
-        const pts = Math.round((e.points ?? 250) * this.mult());
-        this.score += pts;
-        this.gates++;
-        if (e.label && this.stack.has(e.label)) this.skills.add(e.label);
-        // In comfort mode the ring stays put instead of drifting past the camera.
-        this.fx.burst(this.player.pos.x, this.player.pos.y, this.player.pos.z, PALETTE.volt, this.calm ? 1.6 : 3, 0.8, !this.calm);
-        this.player.flash(1);
-        if (!this.calm) this.fovKick = Math.max(this.fovKick, 1.5);
-        this.sfx.chime();
-        const p = this.screen(this.sxy);
-        this.ui.gate(e.label, p.x, p.y, pts);
-        this.ui.stats(this.score, this.uptime, this.skills.size, this.mult());
-        break;
-      }
-      case 'hit': {
-        if (this.time - this.lastHit < HIT_COOLDOWN) return;
-        this.lastHit = this.time;
-        this.hits++;
-        this.combo = 0;
-        this.uptime = Math.max(UPTIME_FLOOR, this.uptime - HIT_COST);
-        // Comfort mode never shakes the camera; the HUD tints the screen edges instead.
-        if (!this.calm) this.shake = 1;
-        this.sfx.thud();
-        this.fx.burst(this.player.pos.x, this.player.pos.y, this.player.pos.z, PALETTE.heat, this.calm ? 1.2 : 1.8, 0.6, !this.calm);
-        const p = this.screen(this.sxy);
-        this.ui.hit(e.label, p.x, p.y);
-        this.ui.stats(this.score, this.uptime, this.skills.size, this.mult());
-        break;
-      }
-      case 'fact':
-        // The outgoing stage still updates early in a transition; its late facts belong to it, not the next world.
-        if (this.state !== 'play') return;
-        this.pendingFact = e.text;
-        this.flushFact();
-        break;
+    if (e.type === 'fact') {
+      // The outgoing stage still updates early in a transition; its late facts belong to it, not the next world.
+      if (this.state !== 'play') return;
+      this.pendingFact = e.text;
+      this.flushFact();
+      return;
     }
+    const { x, y, z } = this.player.pos;
+    const calm = this.calm;
+    const p = this.screen(this.sxy);
+    if (e.type === 'collect') {
+      const pts = this.gain(e.points ?? 100);
+      this.collects++;
+      if (e.label) this.skills.add(e.label);
+      this.player.flash(0.6);
+      this.sfx.blip(1 + Math.min(this.combo, 12) * 0.04);
+      this.ui.collect(e.label, p.x, p.y, pts);
+    } else if (e.type === 'gate') {
+      const pts = this.gain(e.points ?? 250);
+      this.gates++;
+      if (e.label && this.stack.has(e.label)) this.skills.add(e.label);
+      // In comfort mode the ring stays put instead of drifting past the camera.
+      this.fx.burst(x, y, z, PALETTE.volt, calm ? 1.6 : 3, 0.8, !calm);
+      this.player.flash(1);
+      if (!calm) this.fovKick = Math.max(this.fovKick, 1.5);
+      this.sfx.chime();
+      this.ui.gate(e.label, p.x, p.y, pts);
+    } else {
+      if (this.time - this.lastHit < HIT_COOLDOWN) return;
+      this.lastHit = this.time;
+      this.hits++;
+      this.combo = 0;
+      this.uptime = Math.max(UPTIME_FLOOR, this.uptime - HIT_COST);
+      // Comfort mode never shakes the camera; the HUD tints the screen edges instead.
+      if (!calm) this.shake = 1;
+      this.sfx.thud();
+      this.fx.burst(x, y, z, PALETTE.heat, calm ? 1.2 : 1.8, 0.6, !calm);
+      this.ui.hit(e.label, p.x, p.y);
+    }
+    this.ui.stats(this.score, this.uptime, this.skills.size, this.mult());
   }
 
   /** Facts never overlap the title card and show at most once every 3 s. */
@@ -606,11 +575,11 @@ export class Game {
         // Fog: close over the old world, swap, then open on the new one.
         const cu = easeInOut(clamp01(u / 0.6));
         this.fog.color.copy(this.fogFrom).lerp(this.fogTo, cu);
-        this.bloomNow = this.bloomFrom + (this.bloomTo - this.bloomFrom) * cu;
+        this.bloomNow = lerp(this.bloomFrom, this.bloomTo, cu);
         if (this.phaseT < swapAt) {
           const k = easeInOut(this.phaseT / swapAt);
           this.fog.near = 0;
-          this.fog.far = this.fogFromFar + (2 - this.fogFromFar) * k;
+          this.fog.far = lerp(this.fogFromFar, 2, k);
           if (this.outgoing) {
             this.outT += dt;
             this.stepStage(this.outgoing, this.outT, dt, 1, true);
@@ -619,7 +588,7 @@ export class Game {
           if (!this.swapped) this.swapIn();
           const k = easeInOut(clamp01((this.phaseT - swapAt) / (T - swapAt)));
           this.fog.near = this.fogToNear * k;
-          this.fog.far = 2 + (this.fogToFar - 2) * k;
+          this.fog.far = lerp(2, this.fogToFar, k);
           // Hold the new world at t = 0 so its shaders follow the opening fog.
           if (this.active && !this.activeFailed) this.stepStage(this.active, 0, 0, 0, false);
         }
@@ -655,11 +624,11 @@ export class Game {
         grid = Math.min(1, grid + dt * 1.4);
         this.pull = easeInOut(clamp01(u * 1.25));
         this.fog.color.copy(this.fogFrom).lerp(this.bgColor.setHex(PALETTE.bg), clamp01(u * 2));
-        this.bloomNow = this.bloomFrom + (1 - this.bloomFrom) * clamp01(u * 2);
+        this.bloomNow = lerp(this.bloomFrom, 1, clamp01(u * 2));
         this.fog.near = TITLE_FOG.near * u;
-        this.fog.far = this.fogFromFar + (TITLE_FOG.far - this.fogFromFar) * u;
+        this.fog.far = lerp(this.fogFromFar, TITLE_FOG.far, u);
         // A slow swell and fade (no strobe): in over 0.4 s, out by ~2.2 s.
-        const swell = smooth(0, 0.4, this.phaseT) * (1 - smooth(0.6, 2.2, this.phaseT));
+        const swell = smoothstep(this.phaseT, 0, 0.4) * (1 - smoothstep(this.phaseT, 0.6, 2.2));
         this.view.setBloomBoost(1 + (this.reduced ? 0.1 : calm ? 0.2 : 0.45) * swell);
         if (this.phaseT >= this.finaleLen) {
           this.view.setBloomBoost(1);
@@ -676,7 +645,7 @@ export class Game {
     this.scene.background = this.fog.color;
     this.view.setBloomLevel(this.bloomNow);
 
-    this.speed += (targetSpeed - this.speed) * (1 - Math.exp(-dt * 2.6));
+    this.speed = damp(this.speed, targetSpeed, 2.6, dt);
     this.backdrop.gridLevel = grid;
     this.backdrop.streakLevel += (streaks - this.backdrop.streakLevel) * Math.min(1, dt * 4);
     this.backdrop.starLevel += (stars - this.backdrop.starLevel) * Math.min(1, dt * 2);
@@ -690,29 +659,24 @@ export class Game {
       // Manual steering is low-passed too: pointer and drag input arrive in
       // steps, and two chained filters keep the player's motion free of jerk.
       this.input.update(dt);
-      const k = 1 - Math.exp(-dt * (calm ? 9 : 12));
-      this.apX += (this.input.tx - this.apX) * k;
-      this.apY += (this.input.ty - this.apY) * k;
-      tx = this.apX;
-      ty = this.apY;
+      const k = calm ? 9 : 12;
+      tx = this.apX = damp(this.apX, this.input.tx, k, dt);
+      ty = this.apY = damp(this.apY, this.input.ty, k, dt);
       ease = calm ? 6 : 7;
     } else if (flying) {
       // Story mode / autopilot: the stage names a target (the next pickup or
       // gate, clear of hazards); otherwise a smooth Lissajous sweep. The target
       // is low-passed so a hand-over between goals never snaps.
       if (this.stageAutopilot(this.apOut)) {
-        tx = Math.max(-BOUNDS.x, Math.min(BOUNDS.x, this.apOut.x));
-        ty = Math.max(-BOUNDS.y, Math.min(BOUNDS.y, this.apOut.y));
+        tx = clamp(this.apOut.x, -BOUNDS.x, BOUNDS.x);
+        ty = clamp(this.apOut.y, -BOUNDS.y, BOUNDS.y);
       } else {
         const t = this.time * (this.reduced ? 0.8 : 1);
         tx = BOUNDS.x * 0.72 * Math.sin(t * 0.55);
         ty = BOUNDS.y * 0.6 * Math.sin(t * 0.83 + 0.6);
       }
-      const k = 1 - Math.exp(-dt * 9);
-      this.apX += (tx - this.apX) * k;
-      this.apY += (ty - this.apY) * k;
-      tx = this.apX;
-      ty = this.apY;
+      tx = this.apX = damp(this.apX, tx, 9, dt);
+      ty = this.apY = damp(this.apY, ty, 9, dt);
       ease = 6.5;
     } else if (this.state === 'finale' || this.state === 'results') {
       tx = 0;
@@ -788,8 +752,8 @@ export class Game {
       this.look.lerp(this.lookTarget, k);
       cam.lookAt(this.look);
       // A hint of bank, heavily smoothed and capped at ~2 degrees.
-      const want = flying ? Math.max(-0.035, Math.min(0.035, -this.player.vel.x * 0.004)) : 0;
-      this.roll += (want - this.roll) * (1 - Math.exp(-dt * 2.5));
+      const want = flying ? clamp(-this.player.vel.x * 0.004, -0.035, 0.035) : 0;
+      this.roll = damp(this.roll, want, 2.5, dt);
       cam.rotateZ(this.roll);
     }
 

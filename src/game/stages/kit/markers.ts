@@ -15,16 +15,12 @@
 // Both are allocation free per frame.
 import {
   AdditiveBlending,
-  CanvasTexture,
   Color,
-  DynamicDrawUsage,
-  InstancedBufferAttribute,
-  InstancedBufferGeometry,
-  LinearFilter,
+  type InstancedBufferAttribute,
+  type InstancedBufferGeometry,
   Mesh,
   NormalBlending,
   PlaneGeometry,
-  SRGBColorSpace,
   ShaderMaterial,
   Vector2,
   Vector3,
@@ -32,14 +28,15 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { OVERLAY_LAYER, type Palette } from '../../contract';
+import { GLSL_OUT, instanced, labelAtlas, pixelScale, smooth, type FogSpec, type LabelAtlas } from './core';
 
 /** Distance at which a good marker's reticle starts to brighten. */
-export const APPROACH = 8;
+const APPROACH = 8;
 
 /** Colour slots shared by markers: 0 volt, 1 flow (both good), 2 heat (bad). */
 export const GOOD = 0;
 export const GOOD_ALT = 1;
-export const BAD = 2;
+const BAD = 2;
 
 /**
  * The shared bob for good things, in world units. Hazards do not bob, so a
@@ -82,11 +79,6 @@ float hazardPulse(float t) { return 0.85 + 0.15 * sin(t * 3.0); }
 `;
 
 // ─── Markers ────────────────────────────────────────────────────────────────
-
-export interface FogSpec {
-  near: number;
-  far: number;
-}
 
 const KIND_PICKUP = 0;
 const KIND_GATE = 1;
@@ -188,8 +180,7 @@ void main() {
   a *= vA;
   if (a < 0.002) discard;
   gl_FragColor = vec4(col * a, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  ${GLSL_OUT}
 }`;
 
 /**
@@ -203,40 +194,34 @@ export class Markers {
   private readonly p: Float32Array;
   private readonly k: Float32Array;
   private readonly e: Float32Array;
-  private readonly aP: InstancedBufferAttribute;
-  private readonly aK: InstancedBufferAttribute;
-  private readonly aE: InstancedBufferAttribute;
+  private readonly attrs: InstancedBufferAttribute[];
   private n = 0;
   private px = 0;
   private py = 0;
   private pz = 0;
 
+  /** Markers fade out with the stage fog, reaching zero at `farK` of its far distance. */
   constructor(
     private readonly max: number,
     palette: Palette,
-    fog: FogSpec,
     calm: boolean,
+    fog: FogSpec,
+    farK = 0.9,
   ) {
     this.p = new Float32Array(max * 4);
     this.k = new Float32Array(max * 4);
     this.e = new Float32Array(max * 4);
-    const base = new PlaneGeometry(1, 1);
-    this.geo = new InstancedBufferGeometry();
-    this.geo.index = base.index;
-    this.geo.setAttribute('position', base.getAttribute('position'));
-    this.aP = new InstancedBufferAttribute(this.p, 4).setUsage(DynamicDrawUsage);
-    this.aK = new InstancedBufferAttribute(this.k, 4).setUsage(DynamicDrawUsage);
-    this.aE = new InstancedBufferAttribute(this.e, 4).setUsage(DynamicDrawUsage);
-    this.geo.setAttribute('aP', this.aP);
-    this.geo.setAttribute('aK', this.aK);
-    this.geo.setAttribute('aE', this.aE);
-    this.geo.instanceCount = 0;
-    base.dispose();
+    this.geo = instanced(new PlaneGeometry(1, 1), 0, {
+      aP: { data: this.p, size: 4, dynamic: true },
+      aK: { data: this.k, size: 4, dynamic: true },
+      aE: { data: this.e, size: 4, dynamic: true },
+    });
+    this.attrs = ['aP', 'aK', 'aE'].map((a) => this.geo.getAttribute(a) as InstancedBufferAttribute);
     this.mat = new ShaderMaterial({
       uniforms: {
         uTime: { value: 0 },
         uCalm: { value: calm ? 1 : 0 },
-        uFog: { value: new Vector2(fog.near, fog.far) },
+        uFog: { value: new Vector2(fog.near, fog.far * farK) },
         uCol: { value: [new Color(palette.volt), new Color(palette.flow), new Color(palette.heat)] },
       },
       vertexShader: MARK_VERT,
@@ -306,7 +291,7 @@ export class Markers {
     this.mat.uniforms.uTime.value = time;
     this.geo.instanceCount = this.n;
     if (this.n === 0) return;
-    this.aP.needsUpdate = this.aK.needsUpdate = this.aE.needsUpdate = true;
+    for (let i = 0; i < this.attrs.length; i++) this.attrs[i].needsUpdate = true;
   }
 
   dispose(): void {
@@ -326,7 +311,12 @@ export interface PillSpec {
 /** Glyph size in the atlas (rendered at 2x so text stays crisp up close). */
 const PX = 64;
 const CELL_H = 112;
-const ATLAS_W = 2048;
+/** Candidate labels per frame. */
+const SLOTS = 32;
+/** Minimum on-screen pill height in CSS pixels. */
+const MIN_PX = 32;
+/** Fade window in world z: in over [farIn, farFull], out over [nearOut, nearGone]. */
+const FADE = { farIn: -64, farFull: -50, nearOut: -6, nearGone: -2.5 };
 
 const PILL_VERT = /* glsl */ `
 attribute vec4 aP; // x, y, z, alpha
@@ -350,7 +340,6 @@ void main() {
 
 const PILL_FRAG = /* glsl */ `
 uniform sampler2D uMap;
-uniform float uGain;
 varying vec2 vUv;
 varying float vA;
 void main() {
@@ -358,13 +347,41 @@ void main() {
   float a = t.a * vA;
   if (a < 0.004) discard;
   // Premultiplied, normal blending.
-  gl_FragColor = vec4(t.rgb * uGain * vA, a);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+  gl_FragColor = vec4(t.rgb * vA, a);
+  ${GLSL_OUT}
 }`;
 
 const _v = new Vector3();
-const _size = new Vector2();
+const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
+/** Renders each pill once: dark body, coloured hairline, light text. */
+function pillAtlas(specs: readonly PillSpec[], palette: Palette): LabelAtlas {
+  const padX = PX * 0.62;
+  return labelAtlas(
+    specs.map((s) => s.text),
+    {
+      width: 2048,
+      cellH: CELL_H,
+      px: PX,
+      font: `600 ${PX}px "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif`,
+      gap: 4,
+      rowGap: 4,
+      cellW: (tw) => tw + padX * 2,
+      premultiply: true,
+      draw(g, text, x, y, w, i) {
+        g.beginPath();
+        g.roundRect(x + 4, y + 4, w - 8, CELL_H - 8, (CELL_H - 8) / 2);
+        g.fillStyle = 'rgba(5, 7, 13, 0.92)';
+        g.fill();
+        g.lineWidth = 3;
+        g.strokeStyle = hexCss(specs[i].tone === 'bad' ? palette.heat : palette.volt);
+        g.stroke();
+        g.fillStyle = hexCss(palette.ink);
+        g.fillText(text, x + w / 2, y + CELL_H / 2 + PX * 0.04, w - padX);
+      },
+    },
+  );
+}
 
 /**
  * Billboarded, legible labels: light text on a dark pill with a volt (good) or
@@ -374,75 +391,51 @@ const _size = new Vector2();
  */
 export class LabelPills {
   readonly mesh: Mesh;
-  private readonly tex: CanvasTexture;
-  private readonly rects: Float32Array;
-  private readonly aspects: Float32Array;
+  private readonly atlas: LabelAtlas;
   private readonly geo: InstancedBufferGeometry;
   private readonly mat: ShaderMaterial;
   private readonly aP: InstancedBufferAttribute;
   private readonly aR: InstancedBufferAttribute;
   private readonly aS: InstancedBufferAttribute;
   // Candidates for this frame.
-  private readonly cIdx: Int16Array;
-  private readonly cX: Float32Array;
-  private readonly cY: Float32Array;
-  private readonly cZ: Float32Array;
-  private readonly cH: Float32Array;
-  private readonly cA: Float32Array;
-  private readonly order: Int16Array;
+  private readonly cIdx = new Int16Array(SLOTS);
+  private readonly cX = new Float32Array(SLOTS);
+  private readonly cY = new Float32Array(SLOTS);
+  private readonly cZ = new Float32Array(SLOTS);
+  private readonly cH = new Float32Array(SLOTS);
+  private readonly cA = new Float32Array(SLOTS);
+  private readonly order = new Int16Array(SLOTS);
   // Accepted screen boxes (NDC) for overlap tests.
   private readonly bx0: Float32Array;
   private readonly bx1: Float32Array;
   private readonly by0: Float32Array;
   private readonly by1: Float32Array;
   private n = 0;
-  /** Fade window in world z: in over [farIn, farFull], out over [nearOut, nearGone]. */
-  fade = { farIn: -64, farFull: -50, nearOut: -6, nearGone: -2.5 };
 
   constructor(
     specs: readonly PillSpec[],
     private readonly renderer: WebGLRenderer,
     palette: Palette,
     private readonly maxVisible = 4,
-    private readonly slots = 32,
-    /** Minimum on-screen pill height in CSS pixels. */
-    minPx = 32,
   ) {
-    const n = specs.length;
-    this.rects = new Float32Array(n * 4);
-    this.aspects = new Float32Array(n);
-    this.tex = pillAtlas(specs, palette, this.rects, this.aspects);
-    this.cIdx = new Int16Array(slots);
-    this.cX = new Float32Array(slots);
-    this.cY = new Float32Array(slots);
-    this.cZ = new Float32Array(slots);
-    this.cH = new Float32Array(slots);
-    this.cA = new Float32Array(slots);
-    this.order = new Int16Array(slots);
+    this.atlas = pillAtlas(specs, palette);
     this.bx0 = new Float32Array(maxVisible);
     this.bx1 = new Float32Array(maxVisible);
     this.by0 = new Float32Array(maxVisible);
     this.by1 = new Float32Array(maxVisible);
-
-    const base = new PlaneGeometry(1, 1);
-    this.geo = new InstancedBufferGeometry();
-    this.geo.index = base.index;
-    this.geo.setAttribute('position', base.getAttribute('position'));
-    this.geo.setAttribute('uv', base.getAttribute('uv'));
-    this.aP = new InstancedBufferAttribute(new Float32Array(maxVisible * 4), 4).setUsage(DynamicDrawUsage);
-    this.aR = new InstancedBufferAttribute(new Float32Array(maxVisible * 4), 4).setUsage(DynamicDrawUsage);
-    this.aS = new InstancedBufferAttribute(new Float32Array(maxVisible * 2), 2).setUsage(DynamicDrawUsage);
-    this.geo.setAttribute('aP', this.aP);
-    this.geo.setAttribute('aR', this.aR);
-    this.geo.setAttribute('aS', this.aS);
-    this.geo.instanceCount = 0;
-    base.dispose();
+    this.geo = instanced(new PlaneGeometry(1, 1), 0, {
+      aP: { data: new Float32Array(maxVisible * 4), size: 4, dynamic: true },
+      aR: { data: new Float32Array(maxVisible * 4), size: 4, dynamic: true },
+      aS: { data: new Float32Array(maxVisible * 2), size: 2, dynamic: true },
+    });
+    this.aP = this.geo.getAttribute('aP') as InstancedBufferAttribute;
+    this.aR = this.geo.getAttribute('aR') as InstancedBufferAttribute;
+    this.aS = this.geo.getAttribute('aS') as InstancedBufferAttribute;
     this.mat = new ShaderMaterial({
       uniforms: {
-        uMap: { value: this.tex },
+        uMap: { value: this.atlas.texture },
         uScale: { value: 600 },
-        uMinPx: { value: minPx * renderer.getPixelRatio() },
-        uGain: { value: 1 },
+        uMinPx: { value: MIN_PX * renderer.getPixelRatio() },
       },
       vertexShader: PILL_VERT,
       fragmentShader: PILL_FRAG,
@@ -468,9 +461,8 @@ export class LabelPills {
    * sits there. `h` is its world height when close; `alpha` scales its fade.
    */
   add(index: number, x: number, y: number, z: number, h = 0.36, alpha = 1): void {
-    if (this.n >= this.slots || index < 0) return;
-    const f = this.fade;
-    const k = smooth(f.farIn, f.farFull, z) * (1 - smooth(f.nearOut, f.nearGone, z)) * alpha;
+    if (this.n >= SLOTS || index < 0) return;
+    const k = smooth(FADE.farIn, FADE.farFull, z) * (1 - smooth(FADE.nearOut, FADE.nearGone, z)) * alpha;
     if (k <= 0.01) return;
     const i = this.n++;
     this.cIdx[i] = index;
@@ -492,12 +484,12 @@ export class LabelPills {
       }
       this.order[j] = i;
     }
-    this.renderer.getDrawingBufferSize(_size);
-    const scale = _size.y / (2 * Math.tan((camera.fov * Math.PI) / 360));
+    const scale = pixelScale(this.renderer, camera);
     const minPx = this.mat.uniforms.uMinPx.value as number;
     this.mat.uniforms.uScale.value = scale;
     const sy = camera.projectionMatrix.elements[5];
     const sx = camera.projectionMatrix.elements[0];
+    const { rects, aspects } = this.atlas;
     const P = this.aP.array as Float32Array;
     const R = this.aR.array as Float32Array;
     const S = this.aS.array as Float32Array;
@@ -509,7 +501,7 @@ export class LabelPills {
       if (depth < 0.5) continue;
       const li = this.cIdx[i];
       const h = Math.max(this.cH[i], (minPx * depth) / scale);
-      const w = h * this.aspects[li];
+      const w = h * aspects[li];
       // Screen box in NDC, with a little padding.
       const cx = (_v.x * sx) / depth;
       const y0 = (_v.y * sy) / depth;
@@ -531,11 +523,8 @@ export class LabelPills {
       P[m * 4 + 1] = this.cY[i];
       P[m * 4 + 2] = this.cZ[i];
       P[m * 4 + 3] = this.cA[i];
-      R[m * 4] = this.rects[li * 4];
-      R[m * 4 + 1] = this.rects[li * 4 + 1];
-      R[m * 4 + 2] = this.rects[li * 4 + 2];
-      R[m * 4 + 3] = this.rects[li * 4 + 3];
-      S[m * 2] = this.aspects[li];
+      for (let k = 0; k < 4; k++) R[m * 4 + k] = rects[li * 4 + k];
+      S[m * 2] = aspects[li];
       S[m * 2 + 1] = this.cH[i];
       m++;
     }
@@ -546,89 +535,6 @@ export class LabelPills {
   dispose(): void {
     this.geo.dispose();
     this.mat.dispose();
-    this.tex.dispose();
+    this.atlas.texture.dispose();
   }
-}
-
-function smooth(a: number, b: number, x: number): number {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-}
-
-const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-
-/** Renders each pill once: dark body, coloured hairline, light text. */
-function pillAtlas(specs: readonly PillSpec[], palette: Palette, rects: Float32Array, aspects: Float32Array): CanvasTexture {
-  const font = `600 ${PX}px "Space Grotesk", Inter, system-ui, -apple-system, "Segoe UI", sans-serif`;
-  const measure = document.createElement('canvas').getContext('2d');
-  const padX = PX * 0.62;
-  const widths: number[] = [];
-  for (const s of specs) {
-    let w = PX * s.text.length * 0.58;
-    if (measure) {
-      measure.font = font;
-      w = measure.measureText(s.text).width;
-    }
-    widths.push(Math.min(ATLAS_W - 4, Math.ceil(w + padX * 2)));
-  }
-  const pos: number[] = [];
-  let x = 0;
-  let y = 0;
-  for (const w of widths) {
-    if (x + w > ATLAS_W) {
-      x = 0;
-      y += CELL_H + 4;
-    }
-    pos.push(x, y);
-    x += w + 4;
-  }
-  let H = 1;
-  while (H < y + CELL_H) H *= 2;
-  const canvas = document.createElement('canvas');
-  canvas.width = ATLAS_W;
-  canvas.height = H;
-  const g = canvas.getContext('2d');
-  specs.forEach((s, i) => {
-    const cx = pos[i * 2];
-    const cy = pos[i * 2 + 1];
-    const w = widths[i];
-    if (g) {
-      const inset = 4;
-      const bx = cx + inset;
-      const by = cy + inset;
-      const bw = w - inset * 2;
-      const bh = CELL_H - inset * 2;
-      const r = bh / 2;
-      g.beginPath();
-      g.moveTo(bx + r, by);
-      g.arcTo(bx + bw, by, bx + bw, by + bh, r);
-      g.arcTo(bx + bw, by + bh, bx, by + bh, r);
-      g.arcTo(bx, by + bh, bx, by, r);
-      g.arcTo(bx, by, bx + bw, by, r);
-      g.closePath();
-      g.fillStyle = 'rgba(5, 7, 13, 0.92)';
-      g.fill();
-      g.lineWidth = 3;
-      g.strokeStyle = hexCss(s.tone === 'bad' ? palette.heat : palette.volt);
-      g.stroke();
-      g.font = font;
-      g.textAlign = 'center';
-      g.textBaseline = 'middle';
-      g.fillStyle = hexCss(palette.ink);
-      g.fillText(s.text, cx + w / 2, cy + CELL_H / 2 + PX * 0.04, w - padX);
-    }
-    rects[i * 4] = cx / ATLAS_W;
-    rects[i * 4 + 1] = 1 - (cy + CELL_H) / H;
-    rects[i * 4 + 2] = (cx + w) / ATLAS_W;
-    rects[i * 4 + 3] = 1 - cy / H;
-    aspects[i] = w / CELL_H;
-  });
-  const t = new CanvasTexture(canvas);
-  t.colorSpace = SRGBColorSpace;
-  t.minFilter = LinearFilter;
-  t.magFilter = LinearFilter;
-  t.generateMipmaps = false;
-  t.anisotropy = 4;
-  t.premultiplyAlpha = true;
-  return t;
 }

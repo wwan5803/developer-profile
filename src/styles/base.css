@@ -1,7 +1,7 @@
 /* ==========================================================================
    Live Grid: base layer
-   Reset, document chrome, HUD, progress bar, boot screen, hero layout,
-   reveal states and print.
+   Reset, document chrome, HUD, progress bar, boot screen, reveal states
+   and print. Hero styles live in sections/hero.css.
    ========================================================================== */
 
 /* ---- Reset --------------------------------------------------------------- */
@@ -158,14 +158,6 @@ hr {
   border-radius: var(--radius-xs);
 }
 
-/* Safari fallback where :focus-visible is missing. */
-@supports not selector(:focus-visible) {
-  :focus {
-    outline: 2px solid var(--volt);
-    outline-offset: 3px;
-  }
-}
-
 html {
   scrollbar-width: thin;
   scrollbar-color: var(--surface-3) transparent;
@@ -236,7 +228,6 @@ body::before {
     calc(var(--grid-cell) * 4) calc(var(--grid-cell) * 4);
   background-position: center top;
   opacity: 0.55;
-  -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
   mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
 }
 
@@ -581,226 +572,6 @@ html.is-ready .boot {
 }
 .noscript a { color: var(--flow); text-decoration: underline; }
 
-/* ---- Hero ---------------------------------------------------------------- */
-.section.section--hero {
-  position: relative;
-  display: grid;
-  align-items: end;
-  min-height: 100vh;
-  min-height: 100svh;
-  padding-top: calc(var(--hud-h) + var(--space-xl));
-  padding-bottom: calc(var(--space-2xl) + var(--space-l));
-  overflow: hidden;
-  isolation: isolate;
-}
-
-.hero__canvas {
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-base);
-  width: 100%;
-  height: 100%;
-  touch-action: pan-y;
-}
-
-/* Vignette: keeps the copy legible over the live field. */
-.section--hero::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: var(--z-raised);
-  pointer-events: none;
-  background:
-    linear-gradient(to top, var(--bg) 0%, rgb(var(--bg-rgb) / 0.75) 22%, transparent 55%),
-    linear-gradient(to right, rgb(var(--bg-rgb) / 0.82) 0%, rgb(var(--bg-rgb) / 0.35) 45%, transparent 75%),
-    radial-gradient(140% 100% at 70% 40%, transparent 45%, rgb(var(--bg-rgb) / 0.7) 100%);
-}
-
-/* No WebGL: a still frame of the grid. */
-.hero--static .hero__canvas {
-  display: none;
-}
-
-.hero--static {
-  background:
-    radial-gradient(60% 55% at 72% 38%, rgb(var(--volt-rgb) / 0.14), transparent 70%),
-    radial-gradient(45% 45% at 88% 70%, rgb(var(--flow-rgb) / 0.12), transparent 70%),
-    radial-gradient(30% 30% at 55% 20%, rgb(var(--flow-rgb) / 0.08), transparent 70%),
-    linear-gradient(to right, var(--line) 1px, transparent 1px) 0 0 / calc(var(--grid-cell) * 2) calc(var(--grid-cell) * 2),
-    linear-gradient(to bottom, var(--line) 1px, transparent 1px) 0 0 / calc(var(--grid-cell) * 2) calc(var(--grid-cell) * 2),
-    var(--bg);
-}
-
-.hero__copy {
-  position: relative;
-  z-index: var(--z-content);
-  width: 100%;
-  max-width: var(--max-w);
-  margin-inline: auto;
-  display: grid;
-  gap: var(--space-m);
-  justify-items: start;
-}
-
-.hero__kicker {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.9em;
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  font-weight: 500;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-}
-
-.hero__kicker::before {
-  content: '';
-  flex: none;
-  width: 1.75rem;
-  height: 1px;
-  background: var(--volt);
-  box-shadow: 0 0 8px rgb(var(--volt-rgb) / 0.6);
-}
-
-.hero__name {
-  font-family: var(--font-display);
-  /* Also bound by height, so the CTAs stay above the fold on short laptop screens. */
-  font-size: clamp(3.5rem, min(11vw, 15svh), 10rem);
-  font-weight: 500;
-  line-height: var(--leading-tight);
-  letter-spacing: var(--tracking-display);
-  color: var(--ink);
-  margin-left: -0.05em; /* optical alignment of the cap stem */
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-
-.hero__name em,
-.hero__name .is-accent {
-  font-style: normal;
-  color: var(--volt);
-}
-
-.hero__title {
-  font-family: var(--font-display);
-  font-size: var(--step-2);
-  font-weight: 400;
-  line-height: var(--leading-snug);
-  letter-spacing: -0.015em;
-  color: var(--ink);
-}
-
-.hero__tagline {
-  font-family: var(--font-display);
-  font-size: var(--step-3);
-  font-weight: 400;
-  line-height: 1.1;
-  letter-spacing: var(--tracking-title);
-  color: var(--ink);
-  max-width: 22ch;
-}
-
-.hero__summary {
-  font-size: var(--step-0);
-  line-height: 1.6;
-  color: var(--ink-dim);
-  max-width: 60ch;
-}
-
-.hero__meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2xs) var(--space-m);
-  padding-top: var(--space-s);
-  border-top: var(--hairline);
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  letter-spacing: var(--tracking-mono);
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  list-style: none;
-}
-
-.hero__meta > * {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.6em;
-}
-
-.hero__meta dt,
-.hero__meta .hero__meta-label {
-  color: var(--ink-faint);
-}
-
-.hero__meta dd {
-  color: var(--ink);
-}
-
-.hero__cta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-xs);
-  margin-top: var(--space-2xs);
-}
-
-.hero__scroll {
-  position: absolute;
-  z-index: var(--z-content);
-  left: 50%;
-  bottom: var(--space-m);
-  display: grid;
-  justify-items: center;
-  gap: var(--space-2xs);
-  transform: translateX(-50%);
-  font-family: var(--font-mono);
-  font-size: var(--step--2);
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: var(--ink-dim);
-  text-decoration: none;
-}
-
-.hero__scroll::after {
-  content: '';
-  width: 1px;
-  height: 2.75rem;
-  background: linear-gradient(to bottom, var(--volt), transparent);
-  transform-origin: 50% 0;
-  animation: scroll-cue 2.2s var(--ease-in-out) infinite;
-}
-
-@keyframes scroll-cue {
-  0% {
-    transform: scaleY(0);
-    opacity: 1;
-  }
-  55% {
-    transform: scaleY(1);
-    opacity: 1;
-  }
-  100% {
-    transform: scaleY(1);
-    opacity: 0;
-  }
-}
-
-/* Narrow: the long summary would push the CTAs off the first screen, so they
-   move up under the tagline. Only the CTAs are focusable, so tab order holds. */
-@media (max-width: 759.98px) {
-  .hero__summary,
-  .hero__meta {
-    order: 1;
-  }
-}
-
-@media (max-height: 560px), (max-width: 420px) {
-  .hero__scroll {
-    display: none;
-  }
-}
-
 /* ---- Reveal states ------------------------------------------------------- */
 /* Content is visible by default. Only when the motion layer adds html.motion
    do elements start hidden and wait for .is-in. */
@@ -835,20 +606,9 @@ html.motion [data-reveal='stagger'].is-in > * {
     transition: none !important;
   }
 
-  .hud__status i::after,
-  .hero__scroll::after {
+  .hud__status i::after {
     animation: none;
   }
-
-  .hero__scroll::after {
-    transform: none;
-  }
-}
-
-html[data-reduced-motion] [data-reveal],
-html[data-reduced-motion] [data-reveal='stagger'] > * {
-  opacity: 1 !important;
-  transform: none !important;
 }
 
 /* ---- Print: a clean paper CV --------------------------------------------- */

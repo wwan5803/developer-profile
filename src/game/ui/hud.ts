@@ -2,13 +2,11 @@
 import type { Role } from '../../data/types';
 import type { Stage } from '../contract';
 import { shortCompany } from './roster';
-
-const fmt = new Intl.NumberFormat('en-AU');
+import { fmt, replay } from './util';
 
 export class Hud {
   private chip: HTMLElement;
   private uptime: HTMLElement;
-  private uptimeBox: HTMLElement;
   private score: HTMLElement;
   private skills: HTMLElement;
   private combo: HTMLElement;
@@ -19,7 +17,6 @@ export class Hud {
   constructor(private el: HTMLElement, private ctrl: HTMLElement) {
     this.chip = el.querySelector('[data-stage-chip-text]')!;
     this.uptime = el.querySelector('[data-uptime]')!;
-    this.uptimeBox = this.uptime.parentElement!;
     this.score = el.querySelector('[data-score]')!;
     this.skills = el.querySelector('[data-skills]')!;
     this.combo = el.querySelector('[data-combo]')!;
@@ -44,8 +41,7 @@ export class Hud {
     this.segs.forEach((s, j) => {
       s.classList.toggle('is-done', j < i);
       s.classList.toggle('is-now', j === i);
-      if (j < i) s.style.setProperty('--p', '1');
-      else if (j > i) s.style.setProperty('--p', '0');
+      if (j !== i) s.style.setProperty('--p', j < i ? '1' : '0');
     });
   }
 
@@ -59,11 +55,10 @@ export class Hud {
     if (uptime !== L.uptime) {
       this.uptime.textContent = `${uptime.toFixed(1)}%`;
       if (uptime < L.uptime) {
-        this.uptimeBox.classList.remove('is-hit');
-        void this.uptimeBox.offsetWidth;
-        this.uptimeBox.classList.add('is-hit');
+        const box = this.uptime.parentElement!;
+        replay(box, 'is-hit');
         window.clearTimeout(this.hitTimer);
-        this.hitTimer = window.setTimeout(() => this.uptimeBox.classList.remove('is-hit'), 700);
+        this.hitTimer = window.setTimeout(() => box.classList.remove('is-hit'), 700);
       }
     }
     if (skills !== L.skills) this.skills.textContent = String(skills);
@@ -71,10 +66,7 @@ export class Hud {
       this.combo.hidden = mult <= 1;
       this.combo.textContent = `×${mult}`;
     }
-    L.score = score;
-    L.uptime = uptime;
-    L.skills = skills;
-    L.mult = mult;
+    this.last = { score, uptime, skills, mult };
   }
 
   finish() {

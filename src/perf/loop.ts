@@ -37,3 +37,15 @@ export function addFrame(cb: FrameCb): () => void {
   start();
   return () => { callbacks.delete(cb); };
 }
+
+/** Returns a function that runs `cb` on the next frame, once, however often it is called before then. */
+export function onNextFrame(cb: () => void): () => void {
+  let off: (() => void) | null = null;
+  return () => {
+    off ??= addFrame(() => {
+      off!();
+      off = null;
+      cb();
+    });
+  };
+}

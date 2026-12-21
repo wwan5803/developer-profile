@@ -3,8 +3,9 @@ import type { Profile } from '../data/types';
 import { availability } from '../ui/availability';
 import { esc } from '../ui/dom';
 import { icon, iconFor } from '../ui/icons';
+import { head } from './shared';
 
-export function mount(root: HTMLElement, p: Profile): () => void {
+export function mount(root: HTMLElement, p: Profile): void {
   const { email, links, name, availableFrom } = p.identity;
   const available = availability(availableFrom).replace(/^A/, 'a');
   const year = new Date().getFullYear();
@@ -21,8 +22,7 @@ export function mount(root: HTMLElement, p: Profile): () => void {
     })
     .join('');
 
-  const emailBlock = email
-    ? `
+  const emailBlock = `
       <div class="contact__email" data-reveal>
         <button type="button" class="contact__copy" data-copy-email="${esc(email)}"
           aria-describedby="contact-copy-hint">
@@ -34,16 +34,11 @@ export function mount(root: HTMLElement, p: Profile): () => void {
           Click to copy the address, or <a href="mailto:${esc(email)}">open it in your mail app</a>.
         </p>
         <p class="contact__status" role="status" aria-live="polite" data-copy-status></p>
-      </div>`
-    : '';
+      </div>`;
 
   root.innerHTML = `
     <div class="section__inner">
-      <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>07</span> Contact</p>
-        <h2 class="section__title" id="contact-title">Open a channel</h2>
-        <p class="section__lede">Hiring for a senior or lead role, or untangling a gnarly integration? I'm ${esc(available)}, and I'd like to hear about it.</p>
-      </header>
+      ${head('contact', 'Open a channel', `Hiring for a senior or lead role, or untangling a gnarly integration? I'm ${esc(available)}, and I'd like to hear about it.`)}
 
       <p class="contact__display" data-reveal>Let's build something that <em>stays up.</em></p>
 
@@ -64,32 +59,25 @@ export function mount(root: HTMLElement, p: Profile): () => void {
       </footer>
     </div>`;
 
-  const status = root.querySelector<HTMLElement>('[data-copy-status]');
+  const status = root.querySelector<HTMLElement>('[data-copy-status]')!;
   let timer = 0;
 
-  const onClick = async (e: MouseEvent) => {
-    const target = e.target as Element;
-    const btn = target.closest<HTMLButtonElement>('[data-copy-email]');
+  root.addEventListener('click', async (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-copy-email]');
     if (!btn) return;
     const address = btn.dataset.copyEmail!;
     try {
       if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
       await navigator.clipboard.writeText(address);
       btn.classList.add('is-copied');
-      if (status) status.textContent = `Copied ${address} to the clipboard`;
-      window.clearTimeout(timer);
+      status.textContent = `Copied ${address} to the clipboard`;
+      clearTimeout(timer);
       timer = window.setTimeout(() => {
         btn.classList.remove('is-copied');
-        if (status) status.textContent = '';
+        status.textContent = '';
       }, 2600);
     } catch {
-      window.location.href = `mailto:${address}`;
+      location.href = `mailto:${address}`;
     }
-  };
-
-  root.addEventListener('click', onClick);
-  return () => {
-    root.removeEventListener('click', onClick);
-    window.clearTimeout(timer);
-  };
+  });
 }

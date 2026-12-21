@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { renderCv } from '../src/cv/render.ts';
 import { profile } from '../src/data/profile.ts';
+import { SECTIONS } from '../src/data/sections.ts';
 import type { Profile } from '../src/data/types.ts';
 import { AMBER, CONDUCTOR, CRASH_FREE_METRIC, HIGHLIGHTS } from '../src/game/stages/_lookups.ts';
 import { availability } from '../src/ui/availability.ts';
@@ -17,7 +18,10 @@ const mapText = (fn: (key: string, text: string) => string): Profile =>
   JSON.parse(JSON.stringify(profile), (key, value) => (typeof value === 'string' ? fn(key, value) : value));
 
 test('every case study id and in-page link points to something that exists', () => {
-  const sectionIds = [...source('index.html').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]);
+  const sectionIds = [
+    ...[...source('index.html').matchAll(/<section[^>]*\sid="([^"]+)"/g)].map((m) => m[1]),
+    ...SECTIONS.map((s) => s.id),
+  ];
   const targets = [...sectionIds, ...caseIds.map((id) => `case-${id}`)].map((id) => `#${id}`);
   const hrefs: string[] = [];
   mapText((key, text) => {

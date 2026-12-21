@@ -1,8 +1,11 @@
 import '../styles/sections/timeline.css';
 import type { CaseStudy, Profile, Role } from '../data/types';
-import { esc, fmtMonth } from '../ui/dom';
+import { $, $$, esc, fmtMonth, pad2 } from '../ui/dom';
+import { keyTarget } from '../ui/tabs';
 import { addFrame } from '../perf/loop';
 import { whenVisible } from '../perf/visibility';
+import { clamp } from '../motion/util';
+import { head } from './shared';
 
 /*
  * Career timeline: a "transmission line" through time.
@@ -59,9 +62,7 @@ const nowMonths = (): number => {
   const d = new Date();
   return d.getFullYear() * 12 + d.getMonth();
 };
-const ymOf = (abs: number): string =>
-  `${Math.floor(abs / 12)}-${String((abs % 12) + 1).padStart(2, '0')}`;
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+const ymOf = (abs: number): string => `${Math.floor(abs / 12)}-${pad2((abs % 12) + 1)}`;
 const slug = (s: string) => s.replace(/[^a-z0-9_-]+/gi, '-');
 
 function dur(months: number): string {
@@ -95,7 +96,6 @@ function eraOf(r: Role, idx: number, n: number, sinceFirst: number): Era {
 function buildItems(roles: Role[]): Item[] {
   const now = nowMonths();
   const chrono = roles
-    .filter((r) => /^\d{4}(-\d{1,2})?$/.test(r.start))
     .map((role) => {
       const s = toMonths(role.start);
       const e = Math.max(s, role.end ? toMonths(role.end) : now);
@@ -208,10 +208,7 @@ function railMarkup(items: Item[], t0: number, t1: number): string {
     years += `<li style="--x:${fx(y * 12).toFixed(4)}"><span>${y}</span></li>`;
   }
   const durs = items
-    .map(
-      (it) =>
-        `<span class="timeline__seglabel${it.lane ? ' is-lane' : ''}" data-era="${it.era}" data-idx="${it.idx}" style="--x:${fx((it.s + it.e + 1) / 2).toFixed(4)};--y:${LANE_Y[it.lane]}">${dur(it.months)}</span>`,
-    )
+    .map((it) => `<span class="timeline__seglabel${it.lane ? ' is-lane' : ''}" data-era="${it.era}" data-idx="${it.idx}" style="--x:${fx((it.s + it.e + 1) / 2).toFixed(4)};--y:${LANE_Y[it.lane]}">${dur(it.months)}</span>`)
     .join('');
   const stations = items
     .map((it) => {
@@ -266,30 +263,24 @@ function railMarkup(items: Item[], t0: number, t1: number): string {
     </div>`;
 }
 
-export function mount(root: HTMLElement, profile: Profile): () => void {
+export function mount(root: HTMLElement, profile: Profile): void {
   const items = buildItems(profile.roles);
-  const chronoByDom = new Map(items.map((it) => [it.role.id, it]));
+  const byId = new Map(items.map((it) => [it.role.id, it]));
   const cases = new Map(profile.caseStudies.map((c) => [c.id, c]));
   // Data is newest-first; keep that order for the list but trust the dates.
-  const listOrder = profile.roles
-    .map((r) => chronoByDom.get(r.id))
-    .filter((it): it is Item => !!it);
+  const listOrder = profile.roles.map((r) => byId.get(r.id)!);
 
-  const t0 = items.length ? Math.floor(items[0].s / 12) * 12 : nowMonths();
+  const t0 = Math.floor(items[0].s / 12) * 12;
   const t1 = Math.max(nowMonths() + 1, ...items.map((it) => it.e + 1));
-  const totalYears = items.length ? Math.max(1, Math.round((t1 - items[0].s) / 12)) : 0;
+  const totalYears = Math.max(1, Math.round((t1 - items[0].s) / 12));
 
   root.classList.add('timeline-section');
   root.innerHTML = `
     <div class="section__inner">
-      <header class="section__head" data-reveal>
-        <p class="eyebrow"><span>02</span> Career</p>
-        <h2 class="section__title" id="career-title">${totalYears ? `${totalYears} years on the line` : 'Career'}</h2>
-        <p class="section__lede">${items.length} roles, one continuous line: from first agency builds to leading the integrations that put home batteries and solar on the grid.</p>
-      </header>
+      ${head('timeline', `${totalYears} years on the line`, `${items.length} roles, one continuous line: from first agency builds to leading the integrations that put home batteries and solar on the grid.`)}
       <div class="timeline" style="--n:${items.length}">
         <div class="timeline__stage">
-          ${items.length ? railMarkup(items, t0, t1) : ''}
+          ${railMarkup(items, t0, t1)}
           <ol class="timeline__list">
             ${listOrder.map((it, i) => itemMarkup(it, i === 0, cases)).join('')}
           </ol>
@@ -297,62 +288,47 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       </div>
     </div>`;
 
-  const timeline = root.querySelector<HTMLElement>('.timeline')!;
-  const rail = root.querySelector<HTMLElement>('.timeline__rail');
-  const listItems = Array.from(root.querySelectorAll<HTMLLIElement>('.timeline__item'));
-  const allDetails = Array.from(root.querySelectorAll<HTMLDetailsElement>('.timeline__details'));
-  const cleanups: (() => void)[] = [];
+  const timeline = $<HTMLElement>('.timeline', root)!;
+  const rail = $<HTMLElement>('.timeline__rail', root)!;
+  const listItems = $$<HTMLLIElement>('.timeline__item', root);
+  const allDetails = $$<HTMLDetailsElement>('.timeline__details', root);
 
   // Printing always shows every role in full.
   let printState: boolean[] = [];
-  const beforePrint = () => {
+  addEventListener('beforeprint', () => {
     printState = allDetails.map((d) => d.open);
     allDetails.forEach((d) => (d.open = true));
-  };
-  const afterPrint = () => allDetails.forEach((d, i) => (d.open = printState[i] ?? d.open));
-  addEventListener('beforeprint', beforePrint);
-  addEventListener('afterprint', afterPrint);
-  cleanups.push(() => {
-    removeEventListener('beforeprint', beforePrint);
-    removeEventListener('afterprint', afterPrint);
   });
+  addEventListener('afterprint', () => allDetails.forEach((d, i) => (d.open = printState[i] ?? d.open)));
 
-  if (!rail || !items.length) return () => cleanups.forEach((f) => f());
-
-  const viewport = rail.querySelector<HTMLElement>('.timeline__viewport')!;
-  const track = rail.querySelector<HTMLElement>('.timeline__track')!;
-  const charge = rail.querySelector<HTMLElement>('.timeline__charge')!;
-  const chargeInner = rail.querySelector<HTMLElement>('.timeline__charge-inner')!;
-  const current = rail.querySelector<HTMLElement>('.timeline__current')!;
-  const clock = rail.querySelector<HTMLElement>('[data-tl-clock]')!;
-  const count = rail.querySelector<HTMLElement>('[data-tl-count]')!;
-  const stops = Array.from(rail.querySelectorAll<HTMLButtonElement>('.timeline__stop'));
+  const viewport = $<HTMLElement>('.timeline__viewport', rail)!;
+  const track = $<HTMLElement>('.timeline__track', rail)!;
+  const charge = $<HTMLElement>('.timeline__charge', rail)!;
+  const chargeInner = $<HTMLElement>('.timeline__charge-inner', rail)!;
+  const current = $<HTMLElement>('.timeline__current', rail)!;
+  const clock = $<HTMLElement>('[data-tl-clock]', rail)!;
+  const count = $<HTMLElement>('[data-tl-count]', rail)!;
+  const stops = $$<HTMLButtonElement>('.timeline__stop', rail);
   const stations = stops.map((b) => b.parentElement as HTMLElement);
-  const segLabels = Array.from(rail.querySelectorAll<HTMLElement>('.timeline__seglabel'));
+  const segLabels = $$<HTMLElement>('.timeline__seglabel', rail);
   const panels = items.map((it) => listItems.find((li) => li.id === it.dom)!);
-  const summaries = Array.from(root.querySelectorAll<HTMLElement>('.timeline__summary'));
+  const summaries = $$<HTMLElement>('.timeline__summary', root);
 
   const span = t1 - t0;
   const fx = (abs: number) => (abs - t0) / span;
 
-  let live = false;
+  let live = false, inView = false;
   let active = -1;
-  let trackW = 0;
-  let viewW = 0;
+  let trackW = 0, viewW = 0;
   // Section geometry, cached outside the scroll path so scrolling never reads layout.
-  let secTop = 0;
-  let range = 1;
-  let scrollPos = 0;
+  let secTop = 0, range = 1, scrollPos = 0;
   /** The current's scroll-driven animation, whose progress is the scrub position. */
   let scrub: Animation | null = null;
-  let drawnP = -1;
-  let drawnMonth = -1;
-  let lockIdx = -1;
-  let lockP = 0;
-  let lockUntil = 0;
+  let drawnP = -1, drawnMonth = -1;
+  // After a jump, the picked station stays active while the smooth scroll gets there.
+  let lockIdx = -1, lockP = 0, lockUntil = 0;
   let queued: (() => void) | null = null;
   let stopVisible: (() => void) | null = null;
-  let inView = false;
 
   const setActive = (i: number) => {
     if (i === active) return;
@@ -368,7 +344,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
       panels[k].classList.toggle('is-active', on);
       segLabels[k].classList.toggle('is-active', on);
     }
-    count.textContent = `${String(i + 1).padStart(2, '0')}/${String(items.length).padStart(2, '0')}`;
+    count.textContent = `${pad2(i + 1)}/${pad2(items.length)}`;
     timeline.dataset.era = items[i].era;
   };
 
@@ -471,34 +447,23 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     scrollTo({ top: secTop + prog * range + 1, behavior: 'smooth' });
   };
 
-  const onClick = (e: Event) => {
+  rail.addEventListener('click', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.timeline__stop');
     if (b) jumpTo(Number(b.dataset.idx), false);
-  };
-  const onKey = (e: KeyboardEvent) => {
+  });
+  rail.addEventListener('keydown', (e) => {
     const b = (e.target as Element).closest<HTMLButtonElement>('.timeline__stop');
     if (!b) return;
     const i = Number(b.dataset.idx);
-    const last = items.length - 1;
-    const next =
-      e.key === 'ArrowRight' || e.key === 'ArrowDown' ? Math.min(last, i + 1)
-      : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? Math.max(0, i - 1)
-      : e.key === 'Home' ? 0
-      : e.key === 'End' ? last
-      : -1;
+    const next = keyTarget(e.key, i, items.length, false);
     if (next < 0) return;
     e.preventDefault();
     if (next !== i) jumpTo(next, true);
-  };
+  });
   // Focus can make the clipped viewport scroll itself; the transform owns position.
-  const onViewportScroll = () => { viewport.scrollLeft = 0; };
+  viewport.addEventListener('scroll', () => { viewport.scrollLeft = 0; });
   // While pinned, summaries are panel headers, not toggles.
-  const onSummaryClick = (e: Event) => { if (live) e.preventDefault(); };
-
-  rail.addEventListener('click', onClick);
-  rail.addEventListener('keydown', onKey);
-  viewport.addEventListener('scroll', onViewportScroll);
-  summaries.forEach((s) => s.addEventListener('click', onSummaryClick));
+  summaries.forEach((s) => s.addEventListener('click', (e) => { if (live) e.preventDefault(); }));
 
   // The fallback reads the scroll position here, before any frame callback
   // writes styles. The scroll-driven path does not need it at all.
@@ -506,8 +471,7 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
     if (!scrub) scrollPos = scrollY;
     schedule();
   };
-  const remeasure = () => { if (live) { measure(); schedule(); } };
-  const ro = new ResizeObserver(remeasure);
+  const ro = new ResizeObserver(() => { if (live) { measure(); schedule(); } });
   ro.observe(viewport);
   // Content above the section can move it without resizing it.
   ro.observe(document.body);
@@ -551,16 +515,4 @@ export function mount(root: HTMLElement, profile: Profile): () => void {
   mqLive.addEventListener('change', update);
   mqReduced.addEventListener('change', update);
   update();
-
-  cleanups.push(() => {
-    setLive(false);
-    ro.disconnect();
-    mqLive.removeEventListener('change', update);
-    mqReduced.removeEventListener('change', update);
-    rail.removeEventListener('click', onClick);
-    rail.removeEventListener('keydown', onKey);
-    viewport.removeEventListener('scroll', onViewportScroll);
-    summaries.forEach((s) => s.removeEventListener('click', onSummaryClick));
-  });
-  return () => cleanups.forEach((f) => f());
 }

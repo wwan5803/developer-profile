@@ -1,6 +1,19 @@
 // Synthesised sound: whoosh, collect blip, gate chime and hit thud. No files.
 // Muted by default; the AudioContext is only created after a user gesture.
 
+interface Tone {
+  type: OscillatorType;
+  /** Start time in context seconds. */
+  at: number;
+  freq: number;
+  /** Optional exponential glide: [target frequency, seconds after `at`]. */
+  glide?: [number, number];
+  peak: number;
+  attack: number;
+  release: number;
+  stop: number;
+}
+
 export class Sfx {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
@@ -36,6 +49,26 @@ export class Sfx {
     return this.muted || !this.ctx || !this.master ? null : this.ctx;
   }
 
+  /** A gain that swells from silence to `peak` at `at + attack`, then dies away by `at + release`. */
+  private envelope(c: AudioContext, at: number, peak: number, attack: number, release: number) {
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, at);
+    g.gain.exponentialRampToValueAtTime(peak, at + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, at + release);
+    return g;
+  }
+
+  /** One enveloped oscillator note into the master bus. */
+  private tone(c: AudioContext, n: Tone) {
+    const o = c.createOscillator();
+    o.type = n.type;
+    o.frequency.setValueAtTime(n.freq, n.at);
+    if (n.glide) o.frequency.exponentialRampToValueAtTime(n.glide[0], n.at + n.glide[1]);
+    o.connect(this.envelope(c, n.at, n.peak, n.attack, n.release)).connect(this.master!);
+    o.start(n.at);
+    o.stop(n.at + n.stop);
+  }
+
   whoosh(dur = 1.4) {
     const c = this.ready();
     if (!c || !this.noise) return;
@@ -49,11 +82,7 @@ export class Sfx {
     f.frequency.setValueAtTime(220, t);
     f.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.55);
     f.frequency.exponentialRampToValueAtTime(400, t + dur);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.5, t + dur * 0.45);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    src.connect(f).connect(g).connect(this.master!);
+    src.connect(f).connect(this.envelope(c, t, 0.5, dur * 0.45, dur)).connect(this.master!);
     src.start(t);
     src.stop(t + dur + 0.05);
   }
@@ -64,35 +93,15 @@ export class Sfx {
     const t = c.currentTime;
     if (t - this.lastBlip < 0.04) return;
     this.lastBlip = t;
-    const o = c.createOscillator();
-    o.type = 'triangle';
-    o.frequency.setValueAtTime(660 * pitch, t);
-    o.frequency.exponentialRampToValueAtTime(1320 * pitch, t + 0.08);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.28, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
-    o.connect(g).connect(this.master!);
-    o.start(t);
-    o.stop(t + 0.2);
+    this.tone(c, { type: 'triangle', at: t, freq: 660 * pitch, glide: [1320 * pitch, 0.08], peak: 0.28, attack: 0.01, release: 0.18, stop: 0.2 });
   }
 
   chime() {
     const c = this.ready();
     if (!c) return;
     const t = c.currentTime;
-    for (const [i, f] of [523.25, 783.99, 1046.5].entries()) {
-      const o = c.createOscillator();
-      o.type = 'sine';
-      o.frequency.value = f;
-      const g = c.createGain();
-      const s = t + i * 0.05;
-      g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(0.18, s + 0.01);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + 0.5);
-      o.connect(g).connect(this.master!);
-      o.start(s);
-      o.stop(s + 0.55);
+    for (const [i, freq] of [523.25, 783.99, 1046.5].entries()) {
+      this.tone(c, { type: 'sine', at: t + i * 0.05, freq, peak: 0.18, attack: 0.01, release: 0.5, stop: 0.55 });
     }
   }
 
@@ -100,17 +109,7 @@ export class Sfx {
     const c = this.ready();
     if (!c || !this.noise) return;
     const t = c.currentTime;
-    const o = c.createOscillator();
-    o.type = 'sine';
-    o.frequency.setValueAtTime(140, t);
-    o.frequency.exponentialRampToValueAtTime(42, t + 0.25);
-    const g = c.createGain();
-    g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(0.7, t + 0.01);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.35);
-    o.connect(g).connect(this.master!);
-    o.start(t);
-    o.stop(t + 0.4);
+    this.tone(c, { type: 'sine', at: t, freq: 140, glide: [42, 0.25], peak: 0.7, attack: 0.01, release: 0.35, stop: 0.4 });
     const n = c.createBufferSource();
     n.buffer = this.noise;
     const f = c.createBiquadFilter();
@@ -129,23 +128,9 @@ export class Sfx {
     const c = this.ready();
     if (!c) return;
     const t = c.currentTime;
-    for (const [i, f] of [261.63, 329.63, 392, 523.25, 659.25].entries()) {
-      const o = c.createOscillator();
-      o.type = i % 2 ? 'sine' : 'triangle';
-      o.frequency.value = f;
-      const g = c.createGain();
-      const s = t + i * 0.07;
-      g.gain.setValueAtTime(0.0001, s);
-      g.gain.exponentialRampToValueAtTime(0.14, s + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.0001, s + 2.2);
-      o.connect(g).connect(this.master!);
-      o.start(s);
-      o.stop(s + 2.3);
+    for (const [i, freq] of [261.63, 329.63, 392, 523.25, 659.25].entries()) {
+      const type = i % 2 ? 'sine' : 'triangle';
+      this.tone(c, { type, at: t + i * 0.07, freq, peak: 0.14, attack: 0.05, release: 2.2, stop: 2.3 });
     }
-  }
-
-  dispose() {
-    void this.ctx?.close();
-    this.ctx = null;
   }
 }

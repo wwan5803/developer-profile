@@ -9,6 +9,7 @@ import {
   DoubleSide,
   Group,
   IcosahedronGeometry,
+  MathUtils,
   Mesh,
   MeshBasicMaterial,
   PointLight,
@@ -20,13 +21,8 @@ import {
   Vector3,
   type Camera,
 } from 'three';
-import type { Quality } from '../contract';
+import { GLSL_OUT, type Quality } from '../contract';
 import { PALETTE } from './palette';
-
-const OUT = /* glsl */ `
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
-`;
 
 const TRAIL = 44;
 const SPARKS: Record<Quality, number> = { high: 140, medium: 100, low: 60 };
@@ -48,16 +44,13 @@ export class Player {
   private ring2: Mesh;
   private halo: Sprite;
   private haloMat: SpriteMaterial;
-  private haloTex: CanvasTexture;
 
-  private trail: Mesh;
   private trailGeo: BufferGeometry;
   private trailPos: Float32Array;
   private trailCol: Float32Array;
   private hx = new Float32Array(TRAIL);
   private hy = new Float32Array(TRAIL);
 
-  private sparks: Points;
   private sparkGeo: BufferGeometry;
   private sparkMat: ShaderMaterial;
   private sp: Float32Array;
@@ -78,6 +71,7 @@ export class Player {
   private tmpS = new Vector3();
   private cA = new Color(PALETTE.volt);
   private cB = new Color(PALETTE.flow);
+  private tmpC = new Color();
 
   constructor(quality: Quality) {
     // Core: fresnel shell that is white-hot in the middle and volt at the rim.
@@ -114,7 +108,7 @@ export class Player {
           float center = pow(max(0.0, 1.0 - f), 2.5);
           vec3 c = uHot * center * (0.9 + uPulse) + uColor * (rim * 1.6 + 0.35 + vWob * 5.0);
           gl_FragColor = vec4(c, 1.0);
-          ${OUT}
+          ${GLSL_OUT}
         }`,
     });
     this.core = new Mesh(new IcosahedronGeometry(PLAYER_RADIUS * 0.82, quality === 'low' ? 2 : 3), this.coreMat);
@@ -145,9 +139,8 @@ export class Player {
     grad.addColorStop(1, 'rgba(255,255,255,0)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 128, 128);
-    this.haloTex = new CanvasTexture(cv);
     this.haloMat = new SpriteMaterial({
-      map: this.haloTex,
+      map: new CanvasTexture(cv),
       color: PALETTE.volt,
       blending: AdditiveBlending,
       depthWrite: false,
@@ -172,7 +165,7 @@ export class Player {
     this.trailGeo.setIndex(idx);
     this.trailGeo.setAttribute('position', new BufferAttribute(this.trailPos, 3));
     this.trailGeo.setAttribute('color', new BufferAttribute(this.trailCol, 4));
-    this.trail = new Mesh(
+    const trail = new Mesh(
       this.trailGeo,
       new MeshBasicMaterial({
         vertexColors: true,
@@ -183,7 +176,7 @@ export class Player {
         fog: false,
       }),
     );
-    this.trail.frustumCulled = false;
+    trail.frustumCulled = false;
 
     // Exhaust sparks.
     const n = (this.nSparks = SPARKS[quality]);
@@ -217,18 +210,18 @@ export class Player {
           vec2 c = gl_PointCoord - 0.5;
           float d = 1.0 - smoothstep(0.0, 0.5, length(c));
           gl_FragColor = vec4(mix(uB, uA, vL) * d * vL * 1.6, 1.0);
-          ${OUT}
+          ${GLSL_OUT}
         }`,
       blending: AdditiveBlending,
       depthWrite: false,
       transparent: true,
     });
-    this.sparks = new Points(this.sparkGeo, this.sparkMat);
-    this.sparks.frustumCulled = false;
+    const sparks = new Points(this.sparkGeo, this.sparkMat);
+    sparks.frustumCulled = false;
 
     this.light = new PointLight(PALETTE.volt, 18, 14, 1.6);
 
-    this.group.add(this.body, this.trail, this.sparks, this.light);
+    this.group.add(this.body, trail, sparks, this.light);
   }
 
   /** Viewport height in pixels, to size the sparks. */
@@ -258,11 +251,10 @@ export class Player {
 
   update(dt: number, time: number, tx: number, ty: number, speed: number, ease: number, camera: Camera) {
     // Exponential ease towards the target. Velocity drives bank and roll.
-    const k = 1 - Math.exp(-dt * ease);
     const px = this.pos.x;
     const py = this.pos.y;
-    this.pos.x += (tx - px) * k;
-    this.pos.y += (ty - py) * k;
+    this.pos.x = MathUtils.damp(px, tx, ease, dt);
+    this.pos.y = MathUtils.damp(py, ty, ease, dt);
     const ivt = dt > 0 ? 1 / dt : 0;
     this.vel.x += ((this.pos.x - px) * ivt - this.vel.x) * Math.min(1, dt * 12);
     this.vel.y += ((this.pos.y - py) * ivt - this.vel.y) * Math.min(1, dt * 12);
@@ -270,8 +262,8 @@ export class Player {
     this.light.position.copy(this.pos);
 
     const bm = this.bankMax;
-    const bank = Math.max(-bm, Math.min(bm, -this.vel.x * 0.07));
-    const pitch = Math.max(-bm * 0.6, Math.min(bm * 0.6, this.vel.y * 0.05));
+    const bank = MathUtils.clamp(-this.vel.x * 0.07, -bm, bm);
+    const pitch = MathUtils.clamp(this.vel.y * 0.05, -bm * 0.6, bm * 0.6);
     this.body.rotation.z += (bank - this.body.rotation.z) * Math.min(1, dt * 6);
     this.body.rotation.x += (pitch - this.body.rotation.x) * Math.min(1, dt * 6);
     this.core.rotation.y = time * 1.7;
@@ -323,13 +315,11 @@ export class Player {
       p[o + 4] = a.y - side.y * w;
       p[o + 5] = a.z - side.z * w;
       const alpha = Math.pow(1 - u, 1.8) * 0.6;
-      const r = this.cA.r + (this.cB.r - this.cA.r) * u;
-      const g = this.cA.g + (this.cB.g - this.cA.g) * u;
-      const bl = this.cA.b + (this.cB.b - this.cA.b) * u;
+      const col = this.tmpC.lerpColors(this.cA, this.cB, u);
       const q = i * 8;
-      c[q] = c[q + 4] = r;
-      c[q + 1] = c[q + 5] = g;
-      c[q + 2] = c[q + 6] = bl;
+      c[q] = c[q + 4] = col.r;
+      c[q + 1] = c[q + 5] = col.g;
+      c[q + 2] = c[q + 6] = col.b;
       c[q + 3] = c[q + 7] = alpha;
     }
     (this.trailGeo.attributes.position as BufferAttribute).needsUpdate = true;
@@ -363,17 +353,5 @@ export class Player {
     }
     (this.sparkGeo.attributes.position as BufferAttribute).needsUpdate = true;
     (this.sparkGeo.attributes.aLife as BufferAttribute).needsUpdate = true;
-  }
-
-  dispose() {
-    this.group.traverse((o) => {
-      const m = o as Mesh;
-      m.geometry?.dispose();
-      const mat = m.material as MeshBasicMaterial | undefined;
-      mat?.dispose();
-    });
-    this.haloTex.dispose();
-    this.light.dispose();
-    this.group.removeFromParent();
   }
 }

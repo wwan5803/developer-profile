@@ -3,7 +3,7 @@
 // the planner scores a grid of candidate positions: close to the goal, clear of
 // every hazard that arrives soon, and not far from the player. Allocation free.
 import type { Vector3 } from 'three';
-import { BOUNDS } from '../contract';
+import { BOUNDS } from '../../contract';
 
 const MAX_HAZ = 160;
 const GX = 11;
@@ -49,11 +49,6 @@ export class Pilot {
     this.pr = player.radius;
     this.speed = Math.max(1, speed);
     this.lead = this.speed * lag;
-  }
-
-  /** Seconds until something at depth z reaches the player. */
-  eta(z: number) {
-    return -z / this.speed;
   }
 
   /**
@@ -134,17 +129,6 @@ export class Pilot {
     this.lastX = this.bx;
     this.lastY = this.by;
     out.set(this.bx, this.by, 0);
-    return true;
-  }
-
-  /**
-   * Read-only view of the goal chosen this frame (after the stage's
-   * autopilot() ran): writes it into `out` and returns true, or returns false
-   * when the stage listed no goal. No allocations.
-   */
-  currentGoal(out: Vector3): boolean {
-    if (!this.has) return false;
-    out.set(this.gx, this.gy, this.gz);
     return true;
   }
 
