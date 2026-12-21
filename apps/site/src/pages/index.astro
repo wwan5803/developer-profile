@@ -1,25 +1,24 @@
 ---
-// The interactive CV. Migrated sections render here at build time; the legacy
-// ones still render into their shells in the browser (scripts/legacy-sections.ts).
-import Contact from '../components/contact/Contact.astro';
+// The interactive CV. Every section renders here at build time, in the order
+// SECTIONS gives, which also numbers them and builds the header nav.
 import Hero from '../components/Hero.astro';
-import Metrics from '../components/metrics/Metrics.astro';
-import Philosophy from '../components/philosophy/Philosophy.astro';
-import Timeline from '../components/timeline/Timeline.astro';
-import Skills from '../components/skills/Skills.astro';
 import Build from '../components/build/Build.astro';
 import Cases from '../components/cases/Cases.astro';
-import { SECTIONS } from '../data/sections';
+import Contact from '../components/contact/Contact.astro';
+import Metrics from '../components/metrics/Metrics.astro';
+import Philosophy from '../components/philosophy/Philosophy.astro';
+import Skills from '../components/skills/Skills.astro';
+import Timeline from '../components/timeline/Timeline.astro';
+import { SECTIONS, type SectionKey } from '../data/sections';
 import Layout from '../layouts/Layout.astro';
 
-// Sections that render at build time; the rest are shells the legacy modules fill.
-const built: Record<string, typeof Metrics | undefined> = {
+const components: Record<SectionKey, typeof Metrics> = {
   metrics: Metrics,
   timeline: Timeline,
-  philosophy: Philosophy,
-  skills: Skills,
   build: Build,
   cases: Cases,
+  skills: Skills,
+  philosophy: Philosophy,
   contact: Contact,
 };
 ---
@@ -27,9 +26,9 @@ const built: Record<string, typeof Metrics | undefined> = {
 <Layout>
   <Hero />
   {
-    SECTIONS.map(({ id, key }) => {
-      const Section = built[key];
-      return Section ? <Section /> : <section class="section" id={id} data-section={key} aria-labelledby={`${id}-title`} />;
+    SECTIONS.map(({ key }) => {
+      const Section = components[key];
+      return <Section />;
     })
   }
 </Layout>

@@ -3,17 +3,18 @@
    Tailwind utilities on the design tokens, a small reset, and the plain CSS
    that utilities would make unreadable: pseudo-element art, keyframes,
    scroll-driven animations and print. Components style themselves with
-   utilities; sections.css and the legacy section stylesheets stay unlayered,
-   so they win over utilities on the same element.
+   utilities. The shared section primitives sit in the components layer, so a
+   utility on the same element wins; each section's own stylesheet is
+   unlayered and wins over both.
    ========================================================================== */
 
-@layer theme, base, utilities;
+@layer theme, base, components, utilities;
 @import 'tailwindcss/theme' layer(theme);
 @import 'tailwindcss/utilities' layer(utilities) source(none);
 @source '../**/*.{astro,tsx}';
 @import '@profile/shared/tokens.css';
 @import '@profile/shared/theme.css';
-@import './sections.css'; /* shared section primitives; each legacy section imports its own CSS */
+@import './sections.css' layer(components); /* shared section primitives */
 @import './hero.css';
 
 /* The site's breakpoints. max-sm: is below 760px, sm:max-md: is 760–919px,
