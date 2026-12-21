@@ -8,13 +8,10 @@ type Section = { mount(root: HTMLElement, p: Profile): void };
 
 // Each section loads on its own, so one that fails leaves the others working.
 const legacy: Record<string, () => Promise<Section>> = {
-  metrics: () => import('../sections/metrics'),
   timeline: () => import('../sections/timeline'),
   build: () => import('../sections/build'),
   cases: () => import('../sections/cases'),
   skills: () => import('../sections/skills'),
-  philosophy: () => import('../sections/philosophy'),
-  contact: () => import('../sections/contact'),
 };
 
 /** Renders every legacy section now, so anchors, find-in-page and printing all work. */

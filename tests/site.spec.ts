@@ -93,16 +93,42 @@ test('each timeline station is named by its visible text', async ({ page }) => {
   }
 });
 
-test('a section that fails to load shows a message, and the rest still work', async ({ page, problems }) => {
-  await page.route('**/_astro/timeline.*.js', (route) => route.abort());
+test('when a section script fails to load, its server-rendered content still shows, and the rest still work', async ({ page, context, problems }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.route('**/_astro/Philosophy.astro_*.js', (route) => route.abort());
   await open(page, '/');
-  await expect(page.locator('#career')).toContainText('This section failed to load');
-  await expect(page.locator('#career').getByRole('link', { name: 'plain CV' })).toBeVisible();
-  for (const id of SECTIONS.filter((s) => s !== 'career')) {
+  const philosophy = page.locator('#philosophy');
+  await philosophy.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  await expect(philosophy.locator('h2#philosophy-title')).toBeVisible();
+  await expect(philosophy.getByRole('tab', { selected: true })).toHaveText(new RegExp(profile.leadership[0].title));
+  await expect(page.getByRole('tabpanel', { name: profile.leadership[0].title })).toBeVisible();
+  await philosophy.getByRole('tab').nth(1).click(); // The tabs stay on the first one without their script.
+  await expect(philosophy.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'false');
+  for (const id of SECTIONS) {
     await expect(page.locator(`h2#${id}-title`)).not.toHaveText('This section failed to load');
   }
-  expect(problems.join('\n')).toContain('Section "timeline" failed to load');
+  // Another section's script still runs.
+  await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(`Copied ${profile.identity.email} to the clipboard`);
+  expect(problems.join('\n')).toContain('Failed to load resource');
   problems.length = 0;
+});
+
+test('the leadership tabs follow the arrow keys, and the email copies', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, '/');
+  const tabs = page.getByRole('tablist', { name: 'Leadership practices' }).getByRole('tab');
+  await tabs.first().click();
+  await page.keyboard.press('ArrowDown');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: profile.leadership[1].title })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+
+  await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(`Copied ${profile.identity.email} to the clipboard`);
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(profile.identity.email);
 });
 
 test('a case study link opens its dialog, and Escape closes it', async ({ page }) => {

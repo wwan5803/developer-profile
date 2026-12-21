@@ -1,16 +1,23 @@
 ---
-// The interactive CV. Each section's <section> shell is here; the legacy
-// sections still render into theirs in the browser (scripts/legacy-sections.ts).
+// The interactive CV. Migrated sections render here at build time; the legacy
+// ones still render into their shells in the browser (scripts/legacy-sections.ts).
+import Contact from '../components/contact/Contact.astro';
 import Hero from '../components/Hero.astro';
+import Metrics from '../components/metrics/Metrics.astro';
+import Philosophy from '../components/philosophy/Philosophy.astro';
 import { SECTIONS } from '../data/sections';
 import Layout from '../layouts/Layout.astro';
+
+// Sections that render at build time; the rest are shells the legacy modules fill.
+const built: Record<string, typeof Metrics | undefined> = { metrics: Metrics, philosophy: Philosophy, contact: Contact };
 ---
 
 <Layout>
   <Hero />
   {
-    SECTIONS.map(({ id, key }) => (
-      <section class:list={['section', key === 'contact' && 'section--contact']} id={id} data-section={key} aria-labelledby={`${id}-title`} />
-    ))
+    SECTIONS.map(({ id, key }) => {
+      const Section = built[key];
+      return Section ? <Section /> : <section class="section" id={id} data-section={key} aria-labelledby={`${id}-title`} />;
+    })
   }
 </Layout>
