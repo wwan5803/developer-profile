@@ -167,6 +167,30 @@ test('the build walkthrough plays a ticket, and Next ticket moves to the next on
   await expect(build.getByRole('log')).toContainText('#157');
 });
 
+test('a dossier switches decision records by keyboard, and its diagram pins and traces', async ({ page }) => {
+  await open(page, '/#case-conductor-v2');
+  const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const tabs = dialog.getByRole('tab');
+  await tabs.first().click();
+  await page.keyboard.press('End');
+  await expect(tabs.last()).toBeFocused();
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', (await tabs.last().getAttribute('id'))!);
+
+  const node = dialog.getByRole('button', { name: /^Conductor UI/ });
+  // The diagram hydrates at idle, so a click may land before it is listening.
+  await expect(async () => {
+    await node.click();
+    await expect(node).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+  }).toPass();
+  // The first Escape clears the pin, and the dialog stays open.
+  await page.keyboard.press('Escape');
+  await expect(node).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Trace the flow' }).click();
+  await expect(dialog.getByText(/^Step 1 of \d+:/)).toBeAttached();
+});
+
 for (const width of [320, 768, 1280]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
