@@ -68,10 +68,11 @@
   --container-wide: var(--max-w-wide);
   --container-measure: var(--measure);
 
+  /* sm/md/lg, because rounded-s and rounded-l are Tailwind's side utilities. */
   --radius-xs: var(--radius-xs);
-  --radius-s: var(--radius-s);
-  --radius-m: var(--radius-m);
-  --radius-l: var(--radius-l);
+  --radius-sm: var(--radius-s);
+  --radius-md: var(--radius-m);
+  --radius-lg: var(--radius-l);
   --radius-pill: var(--radius-pill);
 
   --shadow-volt: var(--volt-glow);

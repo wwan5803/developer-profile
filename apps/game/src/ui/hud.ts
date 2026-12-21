@@ -26,7 +26,8 @@ export class Hud {
     const bar = this.el.querySelector<HTMLElement>('[data-progress]')!;
     // Segment widths follow each world's real duration.
     bar.style.gridTemplateColumns = stages.map((s) => `${s.meta.duration}fr`).join(' ');
-    bar.innerHTML = stages.map(() => '<li><span></span></li>').join('');
+    const seg = `<li class="relative overflow-hidden bg-[rgb(140_170_255/0.14)]"><span class="absolute inset-0 origin-left bg-(image:--charge) [transform:scaleX(var(--p,0))]"></span></li>`;
+    bar.innerHTML = stages.map(() => seg).join('');
     this.segs = Array.from(bar.querySelectorAll<HTMLElement>('li'));
   }
 

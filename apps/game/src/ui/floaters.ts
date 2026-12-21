@@ -9,6 +9,15 @@ const LIFE = { collect: 900, gate: 1100, hit: 900 } as const;
 
 type Kind = keyof typeof LIFE;
 
+// Volt for a pickup; data-kind recolours gates (flow) and hits (heat).
+const PILL = [
+  'group absolute top-0 left-0 inline-flex items-baseline gap-2 px-3 pt-[0.3rem] pb-[0.32rem] opacity-0 whitespace-nowrap will-change-[transform,opacity]',
+  'font-display text-[max(18px,var(--step-1))] phone:text-[16px] leading-[1.2] font-bold tracking-[-0.005em] tabular-nums',
+  'text-volt bg-bg/80 border border-volt/40 rounded-pill',
+  'data-[kind=gate]:text-flow data-[kind=gate]:border-flow/45 data-[kind=gate]:uppercase data-[kind=gate]:tracking-[0.03em]',
+  'data-[kind=hit]:text-heat data-[kind=hit]:border-heat/50',
+].join(' ');
+
 interface Slot {
   el: HTMLElement;
   label: HTMLElement;
@@ -26,9 +35,11 @@ export class Floaters {
   constructor(root: HTMLElement, private reduced: boolean) {
     for (let i = 0; i < MAX; i++) {
       const el = document.createElement('span');
-      el.className = 'od-float';
+      el.className = PILL;
       const label = document.createElement('b');
+      label.className = 'font-bold';
       const sub = document.createElement('small');
+      sub.className = 'font-mono text-[0.72em] font-medium tracking-[0.04em] text-ink group-data-[kind=hit]:text-[#ffb08f]';
       el.append(label, sub);
       root.appendChild(el);
       this.slots.push({ el, label, sub, anim: null, born: 0, x: 0, y: 0, w: 0 });

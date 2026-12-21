@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" class="od">
+<html lang="en" class="od h-full bg-bg scheme-dark overscroll-none [-webkit-text-size-adjust:100%]">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -15,107 +15,122 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Space+Grotesk:wght@500;700&display=swap" />
   </head>
-  <body>
-    <canvas class="od-canvas" data-canvas aria-hidden="true"></canvas>
-    <div class="od-vignette" data-vignette aria-hidden="true"></div>
+  <body class="fixed inset-0 overflow-hidden overscroll-none bg-bg font-body text-step-0 leading-body text-ink antialiased select-none [-webkit-tap-highlight-color:transparent]">
+    <canvas class="od-canvas fixed inset-0 block size-full touch-none" data-canvas aria-hidden="true"></canvas>
+    <div class="od-vignette pointer-events-none fixed inset-0 z-5 opacity-0" data-vignette aria-hidden="true"></div>
     <!-- A fixed frame and horizon ticks: a still reference against the moving world. -->
-    <div class="od-frame" aria-hidden="true"><i></i><i></i><i></i><i></i><b></b><b></b></div>
-    <div class="od-flash" data-flash aria-hidden="true"><span>Grid online</span></div>
-    <div class="od-floaters" data-floaters aria-hidden="true"></div>
+    <div class="od-frame pointer-events-none fixed z-4" aria-hidden="true">
+      <i class="absolute top-0 left-0 size-[22px] border-t-[1.5px] border-l-[1.5px] border-ink/22"></i>
+      <i class="absolute top-0 right-0 size-[22px] border-t-[1.5px] border-r-[1.5px] border-ink/22"></i>
+      <i class="absolute right-0 bottom-0 size-[22px] border-r-[1.5px] border-b-[1.5px] border-ink/22"></i>
+      <i class="absolute bottom-0 left-0 size-[22px] border-b-[1.5px] border-l-[1.5px] border-ink/22"></i>
+      <b class="fixed top-[calc(var(--horizon,0.45)*100%)] left-0 h-[1.5px] w-[26px] bg-ink/26"></b>
+      <b class="fixed top-[calc(var(--horizon,0.45)*100%)] right-0 h-[1.5px] w-[26px] bg-ink/26"></b>
+    </div>
+    <div class="od-flash pointer-events-none fixed inset-0 z-6 grid place-items-center opacity-0" data-flash aria-hidden="true">
+      <!-- A dark plate: this lands on the brightest frames of the run. -->
+      <span class="-mr-[0.32em] rounded-m border border-volt/35 bg-bg/82 py-[0.35em] pr-[0.4em] pl-[0.75em] font-display text-[clamp(1.6rem,0.9rem+3.2vw,3.4rem)] font-bold tracking-[0.32em] text-volt uppercase text-shadow-[0_0_18px_rgb(var(--volt-rgb)/0.35)]">Grid online</span>
+    </div>
+    <div class="pointer-events-none fixed inset-0 z-8 overflow-hidden" data-floaters aria-hidden="true"></div>
 
     <!-- Title: static markup so it paints before any script runs. -->
-    <main class="od-title" data-screen="title" aria-labelledby="od-title-h">
-      <div class="od-title__inner">
-        <p class="od-eyebrow"><span class="od-eyebrow__dot" aria-hidden="true"></span>Wesley Wang · Career run · 6 worlds</p>
-        <h1 class="od-title__h" id="od-title-h">
-          <span class="od-title__word" data-text="OVERDRIVE">OVERDRIVE</span>
+    <main class="od-title fixed inset-0 z-20 grid touch-none grid-rows-[1fr_auto] overflow-hidden phone:grid-rows-[1fr]" data-screen="title" aria-labelledby="od-title-h">
+      <div class="od-title__inner flex max-w-[62rem] flex-col items-start gap-s self-end pb-[clamp(1rem,4vh,3rem)] short-wide:gap-2 phone:gap-[0.8rem] phone:pb-2">
+        <p class="inline-flex items-center gap-[0.75em] font-mono text-step--2 tracking-[0.22em] text-ink-dim uppercase"><span class="od-dot" aria-hidden="true"></span>Wesley Wang · Career run · 6 worlds</p>
+        <h1 class="relative mt-[0.2em] -ml-[0.04em] font-display text-[clamp(3.6rem,1rem+12.5vw,13.5rem)] leading-[0.8] font-bold tracking-[-0.055em] short-wide:text-[clamp(3rem,15vh,7rem)] phone:text-[clamp(3.2rem,17.5vw,5.5rem)]" id="od-title-h">
+          <span class="od-title__word relative inline-block pr-[0.06em]" data-text="OVERDRIVE">OVERDRIVE</span>
         </h1>
-        <p class="od-title__sub">Fly through Wesley Wang’s career in 90&nbsp;seconds.</p>
+        <p class="mt-[0.4em] max-w-[30ch] font-display text-step-2 leading-snug font-medium tracking-[-0.015em] text-ink phone:text-step-1">Fly through Wesley Wang’s career in 90&nbsp;seconds.</p>
 
-        <div class="od-title__launch">
-          <button type="button" class="od-launch" data-launch>
-            <span class="od-launch__label">Launch</span>
+        <div class="mt-s flex flex-wrap items-center gap-x-m gap-y-xs phone:w-full">
+          <button type="button" class="od-launch phone:w-full phone:justify-between" data-launch>
+            <span>Launch</span>
             <span class="od-launch__arrow" aria-hidden="true">
               <svg viewBox="0 0 24 24" width="28" height="28"><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
           </button>
-          <p class="od-launch__key" aria-hidden="true"><kbd>Enter</kbd> or <kbd>Space</kbd></p>
+          <p class="font-mono text-step--1 tracking-mono text-ink-dim phone:hidden" aria-hidden="true"><kbd>Enter</kbd> or <kbd>Space</kbd></p>
         </div>
 
-        <p class="od-title__hint" data-controls-hint>Move your mouse to steer. Arrow keys and WASD work too. You can’t crash, so just fly.</p>
+        <p class="max-w-[46ch] text-step--1 text-ink-dim" data-controls-hint>Move your mouse to steer. Arrow keys and WASD work too. You can’t crash, so just fly.</p>
 
-        <div class="od-title__opts">
+        <div class="mt-1 flex flex-wrap items-center gap-x-5 gap-y-2">
           <button type="button" class="od-toggle" data-autopilot aria-pressed="false">
             <span class="od-toggle__track" aria-hidden="true"><span class="od-toggle__thumb"></span></span>
-            <span class="od-toggle__label" data-autopilot-label>Autopilot</span>
+            <span data-autopilot-label>Autopilot</span>
           </button>
           <button type="button" class="od-toggle" data-comfort-toggle aria-pressed="true" aria-describedby="od-comfort-d">
             <span class="od-toggle__track" aria-hidden="true"><span class="od-toggle__thumb"></span></span>
-            <span class="od-toggle__label">Comfort mode</span>
+            <span>Comfort mode</span>
           </button>
-          <span class="od-sr" id="od-comfort-d">Steadier camera, calmer speed and softer effects, for anyone prone to motion sickness.</span>
+          <span class="sr-only" id="od-comfort-d">Steadier camera, calmer speed and softer effects, for anyone prone to motion sickness.</span>
           <button type="button" class="od-toggle" data-sound aria-pressed="false">
             <span class="od-toggle__track" aria-hidden="true"><span class="od-toggle__thumb"></span></span>
-            <span class="od-toggle__label">Sound</span>
+            <span>Sound</span>
           </button>
-          <a class="od-link" href="../">
+          <a class="inline-flex min-h-11 items-center gap-[0.5em] font-mono text-step--2 tracking-[0.14em] text-ink-dim uppercase no-underline transition-colors duration-(--dur-fast) hover:text-ink" href="../">
             <span aria-hidden="true">←</span> Back to CV
           </a>
         </div>
       </div>
 
-      <ol class="od-route" data-route aria-label="The six worlds"></ol>
-      <p class="od-best" data-best hidden></p>
-      <p class="od-fallback" data-fallback hidden>
+      <ol class="od-route grid list-none grid-cols-6 border-t border-line short:hidden phone:hidden" data-route aria-label="The six worlds"></ol>
+      <p class="od-best absolute right-gutter font-mono text-step--2 tracking-[0.12em] text-ink-dim uppercase phone:right-auto phone:left-gutter" data-best hidden></p>
+      <p class="mt-s max-w-[50ch] rounded-m border border-heat/50 bg-heat/8 px-4 py-3 text-ink" data-fallback hidden>
         Your browser can’t start WebGL, so the flight is unavailable here.
-        <a href="../#career">Read the career timeline instead</a>.
+        <a class="text-flow" href="../#career">Read the career timeline instead</a>.
       </p>
     </main>
 
-    <!-- In-run HUD. -->
-    <header class="od-hud" data-hud hidden tabindex="-1" aria-label="Run status">
-      <div class="od-hud__left">
-        <p class="od-chip" data-stage-chip><span class="od-chip__dot" aria-hidden="true"></span><span data-stage-chip-text>—</span></p>
-        <p class="od-hud__skills"><span class="od-hud__k">Skills</span> <b data-skills>0</b></p>
+    <!-- In-run HUD. Dark plates, not just shadows, keep the numbers AA over bright worlds and bloom. -->
+    <header class="od-hud pointer-events-none fixed inset-x-0 top-0 z-10 flex items-start justify-between gap-4 px-gutter font-mono text-[max(0.75rem,var(--step--2))] font-medium tracking-[0.1em] uppercase focus:outline-none phone:px-[0.9rem]" data-hud hidden tabindex="-1" aria-label="Run status">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-[0.6rem] phone:flex-col phone:items-start phone:gap-[0.35rem]">
+        <p class="inline-flex rounded-pill border border-line-strong backdrop-blur-[10px] items-center gap-[0.6em] bg-bg/80 px-[0.85rem] py-[0.45rem] whitespace-nowrap text-ink" data-stage-chip><span class="size-1.5 rounded-full bg-volt shadow-[0_0_8px_var(--volt)]" aria-hidden="true"></span><span data-stage-chip-text>—</span></p>
+        <p class="inline-flex min-h-9 content-center items-center rounded-pill border border-line bg-bg/80 px-3 py-[0.3rem] leading-[1.5] whitespace-nowrap"><span class="mr-[0.35em] text-[#c3c9db]">Skills</span> <b class="font-medium tabular-nums" data-skills>0</b></p>
       </div>
-      <div class="od-hud__right">
-        <p class="od-stat"><span class="od-hud__k">Uptime</span> <b data-uptime>100.0%</b></p>
-        <p class="od-stat"><span class="od-hud__k">Score</span> <b data-score>0</b><i class="od-combo" data-combo hidden></i></p>
+      <div class="flex flex-wrap items-center justify-end gap-x-5 gap-y-[0.6rem] phone:flex-col phone:items-end phone:gap-[0.35rem]">
+        <p class="inline-flex min-h-9 content-center items-baseline rounded-pill border border-line bg-bg/80 px-3 py-[0.3rem] leading-[1.5] whitespace-nowrap"><span class="mr-[0.35em] text-[#c3c9db]">Uptime</span> <b class="font-display text-step-1 font-bold tracking-[-0.01em] tabular-nums phone:text-step-0" data-uptime>100.0%</b></p>
+        <p class="inline-flex min-h-9 content-center items-baseline rounded-pill border border-line bg-bg/80 px-3 py-[0.3rem] leading-[1.5] whitespace-nowrap"><span class="mr-[0.35em] text-[#c3c9db]">Score</span> <b class="font-display text-step-1 font-bold tracking-[-0.01em] tabular-nums phone:text-step-0" data-score>0</b><i class="ml-[0.5em] rounded-sm bg-volt px-[0.45em] py-[0.1em] font-medium text-volt-ink not-italic" data-combo hidden></i></p>
       </div>
-      <ol class="od-progress" data-progress aria-hidden="true"></ol>
+      <ol class="od-progress fixed inset-x-0 grid h-[3px] list-none gap-[3px]" data-progress aria-hidden="true"></ol>
     </header>
 
-    <nav class="od-ctrl" data-ctrl aria-label="Run controls" hidden>
+    <nav class="od-ctrl pointer-events-none fixed inset-x-0 bottom-0 z-10 flex items-center gap-2 px-gutter phone:gap-[0.4rem] phone:px-[0.9rem] [&>button]:pointer-events-auto" data-ctrl aria-label="Run controls" hidden>
       <button type="button" class="od-btn od-btn--icon" data-pause aria-label="Pause (P)">
         <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>
       </button>
-      <button type="button" class="od-btn od-btn--icon" data-sound-hud aria-pressed="false" aria-label="Sound">
-        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="od-snd-wave" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      <button type="button" class="od-btn od-btn--icon group" data-sound-hud aria-pressed="false" aria-label="Sound">
+        <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path class="group-aria-[pressed=false]:opacity-20" d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
       </button>
-      <span class="od-ctrl__sp"></span>
+      <span class="flex-1"></span>
       <button type="button" class="od-btn" data-skip><span>Skip</span> <span aria-hidden="true">▸▸</span> <kbd aria-hidden="true">N</kbd></button>
       <button type="button" class="od-btn" data-skip-all><span>Skip to results</span> <kbd aria-hidden="true">Esc</kbd></button>
     </nav>
 
-    <div class="od-card" data-card aria-hidden="true">
-      <p class="od-card__meta"><span data-card-idx></span><span data-card-year></span></p>
-      <p class="od-card__role"><span data-card-company></span><span class="od-card__sep" aria-hidden="true">/</span><span data-card-title></span></p>
-      <p class="od-card__verb" data-card-verb></p>
-      <p class="od-card__world" data-card-world></p>
-      <p class="od-card__ins" data-card-ins></p>
-      <ul class="od-legend" role="list">
-        <li class="od-legend__i od-legend__i--good">
-          <svg class="od-glyph" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
-            <g class="od-glyph__ticks" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.55">
+    <div class="od-card pointer-events-none fixed inset-0 z-9 flex flex-col items-center justify-center gap-[0.3rem] p-gutter text-center" data-card aria-hidden="true">
+      <p class="od-card__meta -mr-[0.32em] flex items-center gap-5 font-mono text-step--1 tracking-[0.32em] text-ink-dim">
+        <span class="rounded-pill border border-line-strong bg-bg/50 py-[0.2em] pr-[0.2em] pl-[0.55em] text-[0.85em] text-ink" data-card-idx></span><span class="text-volt" data-card-year></span>
+      </p>
+      <p class="od-card__role flex flex-wrap justify-center gap-x-[0.7rem] gap-y-[0.2rem] font-display text-step-1 font-medium text-ink"><span data-card-company></span><span class="text-ink-faint" aria-hidden="true">/</span><span data-card-title></span></p>
+      <!-- --verb-len shrinks long verbs so they never overflow on phones. -->
+      <p class="od-card__verb mt-[0.08em] mb-[0.04em] -ml-[0.05em] font-display text-[min(calc(150vw/var(--verb-len,6)),13rem,26vh)] leading-[0.86] font-bold tracking-[-0.055em] text-volt text-shadow-[0_0_40px_rgb(var(--volt-rgb)/0.45),0_0_120px_rgb(var(--volt-rgb)/0.2)]" data-card-verb></p>
+      <p class="od-card__world -mr-[0.3em] rounded-sm bg-bg/78 py-[0.3em] pr-[0.4em] pl-[0.7em] font-mono text-step--1 font-medium tracking-[0.3em] text-flow uppercase" data-card-world></p>
+      <!-- The one line players must read: large, on a near-opaque plate. -->
+      <p class="od-card__ins mt-2 max-w-[min(30ch,100%)] rounded-m border border-line-strong bg-bg/88 px-[1.1rem] pt-2 pb-[0.55rem] font-display text-step-2 leading-[1.25] font-bold text-balance text-ink" data-card-ins></p>
+      <!-- Legend: what to touch, what to avoid. -->
+      <ul class="mt-[0.6rem] flex list-none flex-wrap justify-center gap-[0.6rem]" role="list">
+        <li class="inline-flex items-center gap-[0.65rem] rounded-pill border border-volt/40 bg-bg/88 py-[0.4rem] pr-4 pl-2 text-left text-volt">
+          <svg class="size-9 flex-none" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+            <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.55">
               <path d="M4 11V4h7M29 4h7v7M36 29v7h-7M11 36H4v-7"/>
             </g>
-            <g class="od-glyph__spin"><circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="15 4.5"/></g>
+            <g class="origin-[20px_20px] animate-[od-spin_6s_linear_infinite]"><circle cx="20" cy="20" r="12" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="15 4.5"/></g>
             <path d="M20 12.5 27.5 20 20 27.5 12.5 20z" fill="currentColor"/>
           </svg>
-          <span><small>Collect / fly through</small><b data-legend-good>Volt targets</b></span>
+          <span class="flex flex-col leading-[1.2]"><small class="font-mono text-[max(0.72rem,var(--step--2))] font-medium tracking-[0.12em] uppercase">Collect / fly through</small><b class="font-display text-step-0 font-bold text-ink" data-legend-good>Volt targets</b></span>
         </li>
-        <li class="od-legend__i od-legend__i--bad" data-legend-bad-row>
-          <svg class="od-glyph" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+        <li class="inline-flex items-center gap-[0.65rem] rounded-pill border border-heat/45 bg-bg/88 py-[0.4rem] pr-4 pl-2 text-left text-heat" data-legend-bad-row>
+          <svg class="size-9 flex-none" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
             <defs><clipPath id="od-glyph-heat"><rect x="7" y="7" width="26" height="26" rx="5"/></clipPath></defs>
             <rect x="7" y="7" width="26" height="26" rx="5" fill="currentColor"/>
             <g clip-path="url(#od-glyph-heat)" fill="none" stroke="#05070d" stroke-width="3.2" stroke-linejoin="round" opacity="0.85">
@@ -123,20 +138,22 @@
             </g>
             <path d="M3 20h2M35 20h2" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.55"/>
           </svg>
-          <span><small>Avoid</small><b data-legend-bad>Heat hazards</b></span>
+          <span class="flex flex-col leading-[1.2]"><small class="font-mono text-[max(0.72rem,var(--step--2))] font-medium tracking-[0.12em] uppercase">Avoid</small><b class="font-display text-step-0 font-bold text-ink" data-legend-bad>Heat hazards</b></span>
         </li>
       </ul>
     </div>
 
-    <div class="od-toast" data-toast aria-hidden="true"><span class="od-toast__tag">Fact</span><span data-toast-text></span></div>
+    <div class="od-toast pointer-events-none fixed bottom-[calc(var(--hud-bottom)+3.6rem)] left-1/2 z-9 flex w-max max-w-[min(36rem,calc(100vw-2rem))] items-baseline gap-3 rounded-m border border-l-2 border-line-strong border-l-flow bg-bg/90 px-[1.1rem] py-3 text-[max(0.95rem,var(--step--1))] leading-[1.45] font-medium text-ink backdrop-blur-md" data-toast aria-hidden="true">
+      <span class="flex-none font-mono text-[max(0.75rem,var(--step--2))] font-medium tracking-[0.14em] text-flow uppercase">Fact</span><span data-toast-text></span>
+    </div>
 
-    <section class="od-results" data-screen="results" aria-labelledby="od-res-h" hidden tabindex="-1"></section>
+    <section class="od-results fixed inset-0 z-30 touch-pan-y overflow-y-auto overscroll-contain select-text focus:outline-none" data-screen="results" aria-labelledby="od-res-h" hidden tabindex="-1"></section>
 
-    <div class="od-pause" data-pause-menu role="dialog" aria-modal="true" aria-labelledby="od-pause-h" hidden>
-      <div class="od-pause__panel">
-        <h2 id="od-pause-h">Paused</h2>
-        <div class="od-pause__actions">
-          <button type="button" class="od-launch od-launch--sm" data-resume>Resume</button>
+    <div class="fixed inset-0 z-40 grid place-items-center bg-bg/60 p-gutter backdrop-blur-sm" data-pause-menu role="dialog" aria-modal="true" aria-labelledby="od-pause-h" hidden>
+      <div class="grid justify-items-center gap-6 text-center">
+        <h2 class="font-display text-step-5 leading-none tracking-display" id="od-pause-h">Paused</h2>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button type="button" class="od-launch od-launch--sm phone:w-full phone:justify-between" data-resume>Resume</button>
           <button type="button" class="od-btn" data-restart>Restart run</button>
           <button type="button" class="od-btn" data-pause-results>Skip to results</button>
           <a class="od-btn" href="../">Back to CV</a>
@@ -144,10 +161,10 @@
       </div>
     </div>
 
-    <div class="od-sr" aria-live="polite" data-live></div>
-    <pre class="od-debug" data-debug hidden aria-hidden="true"></pre>
+    <div class="sr-only" aria-live="polite" data-live></div>
+    <pre class="od-debug pointer-events-none fixed right-2 z-50 rounded-sm border border-line-strong bg-black/70 px-[0.6rem] py-[0.4rem] font-mono text-[10px] leading-[1.35] whitespace-pre text-volt opacity-85" data-debug hidden aria-hidden="true"></pre>
 
-    <noscript><p class="od-noscript">Overdrive needs JavaScript. <a href="../">Back to the CV</a>.</p></noscript>
+    <noscript><p class="fixed inset-x-4 bottom-4 z-100 text-ink">Overdrive needs JavaScript. <a href="../">Back to the CV</a>.</p></noscript>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

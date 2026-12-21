@@ -1,6 +1,5 @@
 // Overdrive shell: wires the static HTML screens to the engine. The title is
 // already painted by index.html; three.js and the stages load in parallel.
-import '@profile/shared/tokens.css';
 import './game.css';
 import { profile } from '@profile/shared/profile';
 import { getQuality, prefersReducedMotion } from '@profile/shared/quality';
@@ -65,8 +64,13 @@ let wantLaunch = false;
 // ---- Title ------------------------------------------------------------------
 
 const roles = ROSTER_ROLE_IDS.map((id) => profile.roles.find((r) => r.id === id)).filter((r) => !!r);
+const ROUTE_ITEM = 'relative flex flex-col gap-[0.15rem] pt-[0.85rem] pr-3 font-mono text-step--2 tracking-mono uppercase text-ink-faint';
 q('[data-route]').innerHTML = roles
-  .map((r, i) => `<li style="--i:${i}"><span class="od-route__y">${esc(startYear(r))}</span><span class="od-route__c">${esc(shortCompany(r.company))}</span></li>`)
+  .map(
+    (r, i) =>
+      `<li class="${ROUTE_ITEM}" style="--i:${i}"><span class="text-volt">${esc(startYear(r))}</span>` +
+      `<span class="truncate text-ink-dim">${esc(shortCompany(r.company))}</span></li>`,
+  )
   .join('');
 
 const hint = q('[data-controls-hint]');
