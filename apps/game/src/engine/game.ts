@@ -127,11 +127,6 @@ export class Game {
   private apX = 0;
   private apY = 0;
 
-  // Debug stats.
-  fps = 0;
-  private fpsFrames = 0;
-  private fpsT = 0;
-
   constructor(o: GameOptions) {
     this.quality = o.quality;
     this.reduced = o.reduced;
@@ -231,7 +226,6 @@ export class Game {
   debug() {
     const info = this.view.renderer.info;
     return {
-      fps: this.fps,
       ms: this.view.frameMs,
       calls: info.render.calls,
       tris: info.render.triangles,
@@ -544,13 +538,6 @@ export class Game {
     if (this.paused) return;
     this.time += dt;
     this.view.sample(dt);
-    this.fpsFrames++;
-    this.fpsT += dt;
-    if (this.fpsT >= 0.5) {
-      this.fps = Math.round(this.fpsFrames / this.fpsT);
-      this.fpsFrames = 0;
-      this.fpsT = 0;
-    }
 
     let warp = 0;
     const calm = this.calm;
