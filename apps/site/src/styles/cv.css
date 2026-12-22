@@ -1,0 +1,64 @@
+/* The plain CV at /cv/: a white A4 page on the site's dark background.
+   Components/Cv.tsx styles itself with utilities; this file holds the page
+   reset, the paper colours and the print rules. */
+
+@layer theme, base, utilities;
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities) source(none);
+@source '../components/Cv.tsx';
+@source '../pages/cv.astro';
+@import '@profile/shared/tokens.css';
+@import '@profile/shared/theme.css';
+
+/* The CV's own font stacks, which fall back to plain sans-serif. */
+@theme inline reference {
+  --font-display: 'Space Grotesk', 'Inter', sans-serif;
+  --font-sans: 'Inter', sans-serif;
+  --color-paper-ink: #12151c;
+  --color-paper-dim: #4a5163;
+  --color-paper-rule: #d5d9e2;
+  --color-paper-accent: #3d6b00;
+}
+
+/* Screen only: an A4 page is narrower than 760px, and stacking there wastes space. */
+@custom-variant narrow (@media screen and (max-width: 760px));
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  html {
+    background: var(--bg);
+    color-scheme: light;
+  }
+  body {
+    margin: 0;
+    font:
+      400 9.4pt/1.4 'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      Arial,
+      sans-serif;
+    color: --theme(--color-paper-ink);
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 13mm 14mm;
+}
+
+@media print {
+  html {
+    background: #fff;
+  }
+}

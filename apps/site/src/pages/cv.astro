@@ -1,0 +1,55 @@
+---
+// The plain, printable CV. It is static HTML: its only script runs the print
+// button and ?print, and brings the start-date wording up to date.
+import { profile } from '@profile/shared/profile';
+import { SITE_URL } from '@profile/shared/vite';
+import Head from '../components/Head.astro';
+import { Cv } from '../components/Cv';
+import '../styles/cv.css';
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <Head
+      title="Wesley Wang | CV"
+      description="Wesley Wang, Senior / Lead Software Engineer in Melbourne: a plain, printable CV."
+      ogDescription="Senior / Lead Software Engineer in Melbourne."
+      fonts="family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;700"
+      root="../"
+    />
+    <noscript>
+      <style is:inline>
+        [data-print] {
+          display: none;
+        }
+      </style>
+    </noscript>
+  </head>
+  <body>
+    <nav
+      class="sticky top-0 z-1 flex justify-between items-center gap-4 max-w-[210mm] mx-auto py-[0.9rem] font-sans text-[0.8rem] leading-none font-medium tracking-[0.04em] bg-bg narrow:px-4 print:hidden"
+      aria-label="CV actions"
+    >
+      <a class="text-ink-dim" href="../">
+        ← Interactive version
+      </a>
+      <button
+        type="button"
+        class="border-0 rounded-[0.4rem] px-[1.1rem] py-[0.65rem] [font:inherit] tracking-[0.06em] uppercase text-volt-ink bg-volt cursor-pointer"
+        data-print
+      >
+        Download PDF
+      </button>
+    </nav>
+    <main
+      class="max-w-[210mm] mx-auto mb-12 pt-[16mm] px-[16mm] pb-[18mm] bg-white shadow-[0_30px_80px_rgba(0,0,0,0.5)] narrow:px-[6mm] narrow:py-[8mm] print:max-w-none print:m-0 print:p-0 print:shadow-none"
+      data-cv
+    >
+      <Cv profile={profile} siteUrl={SITE_URL} />
+    </main>
+    <script>
+      import '../scripts/cv';
+    </script>
+  </body>
+</html>

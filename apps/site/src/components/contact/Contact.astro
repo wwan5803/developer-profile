@@ -1,0 +1,154 @@
+---
+// 07 Contact: the finale. Static, with a small script for the copy button.
+import { availability } from '@profile/shared/availability';
+import { profile } from '@profile/shared/profile';
+import { icon, iconFor } from '../../ui/icons';
+import { btn, cx } from '../primitives';
+import { SectionHead } from '../SectionHead';
+import '../../styles/sections/contact.css';
+
+const { email, links, name, availableFrom } = profile.identity;
+const link = cx(btn('ghost'), 'contact__link gap-[0.6rem] rounded-pill');
+const focus = 'focus-visible:outline-2 focus-visible:outline-volt focus-visible:outline-offset-4';
+---
+
+<section class="section section--contact" id="contact" data-section="contact" aria-labelledby="contact-title">
+  <div class="section__inner">
+    <SectionHead section="contact" title="Open a channel">
+      <Fragment slot="lede">
+        Hiring for a senior or lead role, or untangling a gnarly integration? I'm{' '}
+        <span data-contact-available={availableFrom}>{availability(availableFrom).replace(/^A/, 'a')}</span>, and I'd
+        like to hear about it.
+      </Fragment>
+    </SectionHead>
+
+    <p
+      class="my-[clamp(1.5rem,4vw,3rem)] max-w-[18ch] font-display text-[clamp(2.75rem,1.5rem+5.5vw,7rem)] font-bold leading-[0.98] tracking-[-0.035em] text-ink wrap-break-word"
+      data-reveal
+    >
+      Let's build something that{' '}
+      <em class="not-italic text-volt [text-shadow:0_0_2.5rem_color-mix(in_srgb,var(--volt)_35%,transparent)]">
+        stays up.
+      </em>
+    </p>
+
+    <div class="my-[clamp(1.5rem,4vw,2.5rem)]" data-reveal>
+      <button
+        type="button"
+        class:list={[
+          'contact__copy group relative inline-flex items-center gap-3 max-w-full px-5 py-3 [@media(max-width:30rem)]:gap-2 [@media(max-width:30rem)]:px-[0.9rem] [@media(max-width:30rem)]:py-[0.65rem]',
+          'font-display text-step-3 font-medium text-ink bg-surface border border-line rounded-[1rem] cursor-copy',
+          'transition-transform duration-250 ease-[ease] active:scale-98 motion-reduce:transition-none print:p-0! print:border-0 print:bg-transparent',
+          focus,
+        ]}
+        data-copy-email={email}
+        aria-describedby="contact-copy-hint"
+      >
+        <Fragment set:html={icon('mail', 'flex-none size-[1em] text-volt')} />
+        <span class="min-w-0 wrap-anywhere text-left">{email}</span>
+        <span
+          class="flex-none font-mono text-[0.7rem] tracking-[0.1em] uppercase text-ink-dim px-2 py-1 border border-line rounded-pill [@media(max-width:30rem)]:hidden print:hidden group-data-copied:text-volt group-data-copied:border-volt group-data-copied:before:content-['✓_']"
+          aria-hidden="true"
+        >
+          Copy
+        </span>
+      </button>
+      <p class="mt-3 text-step--1 text-ink-dim print:hidden" id="contact-copy-hint">
+        Click to copy the address, or{' '}
+        <a class="text-flow" href={`mailto:${email}`}>
+          open it in your mail app
+        </a>
+        .
+      </p>
+      <p
+        class="min-h-[1.5em] mt-1 font-mono text-step--1 text-volt print:hidden"
+        role="status"
+        aria-live="polite"
+        data-copy-status
+      ></p>
+    </div>
+
+    <ul class="contact__links flex flex-wrap gap-3" role="list" data-reveal="stagger">
+      {links.map((l) => {
+        const external = /^https?:/i.test(l.href);
+        return (
+          <li>
+            <a
+              class={link}
+              href={l.href}
+              data-magnetic
+              {...(external && { target: '_blank', rel: 'noopener noreferrer' })}
+            >
+              <Fragment set:html={icon(l.icon ?? iconFor(l.href))} />
+              <span>{l.label}</span>
+              {external && <span class="visually-hidden"> (opens in a new tab)</span>}
+            </a>
+          </li>
+        );
+      })}
+      <li>
+        <a class={link} href="./cv/?print" data-magnetic>
+          <Fragment set:html={icon('pdf')} />
+          <span>Download CV (PDF)</span>
+        </a>
+      </li>
+    </ul>
+
+    <p class="mt-[clamp(1.5rem,4vw,2.5rem)] text-step-0 print:hidden" data-reveal>
+      <a
+        class:list={[
+          'group inline-flex items-baseline gap-[0.5em] pb-[0.15em] text-volt no-underline border-b border-volt-dim transition-[border-color] duration-200 ease-[ease] hover:border-volt',
+          focus,
+        ]}
+        href="./game/"
+      >
+        Short on time? Fly through my career in 90 seconds{' '}
+        <span class="transition-transform duration-250 ease-[ease] group-hover:translate-x-1" aria-hidden="true">
+          →
+        </span>
+      </a>
+    </p>
+
+    <footer class="flex flex-wrap items-center justify-between gap-4 mt-[clamp(3rem,8vw,6rem)] pt-6 border-t border-line font-mono text-step--1 text-ink-dim">
+      <p>
+        © <span data-year>{new Date().getFullYear()}</span> {name} · Built with Vite, TypeScript &amp; Three.js ·
+        Designed as a live system
+      </p>
+      <a class="text-ink no-underline hover:text-volt focus-visible:text-volt print:hidden" href="#top">
+        Back to top <span aria-hidden="true">↑</span>
+      </a>
+    </footer>
+  </div>
+</section>
+
+<script>
+  import { availability } from '@profile/shared/availability';
+
+  // The page may have been built in an earlier year or before the start date.
+  for (const el of document.querySelectorAll<HTMLElement>('[data-contact-available]')) {
+    el.textContent = availability(el.dataset.contactAvailable!).replace(/^A/, 'a');
+  }
+  for (const el of document.querySelectorAll('[data-year]')) el.textContent = String(new Date().getFullYear());
+
+  // Copies the address, or opens the mail app where the clipboard is unavailable.
+  let timer = 0;
+  document.addEventListener('click', async (e) => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>('[data-copy-email]');
+    if (!btn) return;
+    const address = btn.dataset.copyEmail!;
+    const status = document.querySelector('[data-copy-status]')!;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('Clipboard unavailable');
+      await navigator.clipboard.writeText(address);
+      btn.dataset.copied = '';
+      status.textContent = `Copied ${address} to the clipboard`;
+      clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        delete btn.dataset.copied;
+        status.textContent = '';
+      }, 2600);
+    } catch {
+      location.href = `mailto:${address}`;
+    }
+  });
+</script>

@@ -1,0 +1,39 @@
+/* Contact: what utilities would make unreadable. */
+
+/* The copy button's glow on hover, focus and after a copy. */
+.contact__copy::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow:
+    inset 0 0 0 1px var(--volt),
+    0 0 2.5rem -0.75rem var(--volt);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+.contact__copy:hover::after,
+.contact__copy:focus-visible::after,
+.contact__copy[data-copied]::after {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .contact__copy::after {
+    transition: none;
+  }
+}
+
+@media print {
+  /* Print the profile URLs; the shared print rules hide .btn::after. */
+  .contact__links a[href^='http']::after {
+    display: inline !important;
+    position: static;
+    opacity: 1;
+    background: none !important;
+    border: 0;
+    text-transform: none;
+    letter-spacing: 0;
+  }
+}

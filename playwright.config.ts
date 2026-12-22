@@ -1,7 +1,10 @@
 import { defineConfig } from '@playwright/test';
+import { BASE_PATH } from '@profile/shared/vite';
 
 const PORT = 4317;
-const url = `http://127.0.0.1:${PORT}`;
+// vite.config.ts serves dist/ from the same path as the deployed site, so its asset URLs resolve.
+// Tests open pages relative to it, such as './cv/'.
+const url = `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
 export default defineConfig({
   testDir: './tests',

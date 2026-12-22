@@ -1,0 +1,269 @@
+/* Case studies: what utilities would make unreadable. The dialog's gradient,
+   open/close keyframes and scroll progress, and the diagram's SVG marks, whose
+   colours follow the state classes Diagram.tsx sets. */
+
+/* ---- Dialog -------------------------------------------------------------- */
+html.cases-locked {
+  overflow: hidden;
+}
+
+.cases__dialog {
+  background: radial-gradient(ellipse 80% 50% at 50% -10%, rgb(var(--volt-rgb) / 0.05), transparent 70%), var(--bg);
+}
+
+.cases__dialog::backdrop {
+  background: rgb(var(--bg-rgb) / 0.85);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cases__dialog[open] {
+    animation: cases-in var(--dur-slow) var(--ease-out-expo);
+  }
+  .cases__dialog.is-closing {
+    animation: cases-out 260ms var(--ease-in-out) forwards;
+  }
+}
+
+@keyframes cases-in {
+  from {
+    opacity: 0;
+    transform: translateY(2rem) scale(0.99);
+  }
+}
+
+@keyframes cases-out {
+  to {
+    opacity: 0;
+    transform: translateY(1rem) scale(0.995);
+  }
+}
+
+.cases__progress {
+  display: none;
+}
+
+@supports (animation-timeline: scroll()) {
+  .cases__progress {
+    display: block;
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: var(--charge);
+    transform-origin: 0 50%;
+    /* Longhands: the minifier folds a shorthand beside animation-timeline into one that drops the timeline. */
+    animation-name: cases-progress;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+
+@keyframes cases-progress {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+/* ---- Diagram ------------------------------------------------------------- */
+.diagram {
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, rgb(var(--flow-rgb) / 0.04), transparent 70%), var(--surface);
+}
+
+@keyframes diagram-blink {
+  to {
+    opacity: 0.25;
+  }
+}
+
+@keyframes diagram-nudge {
+  50% {
+    transform: translateX(4px);
+  }
+}
+
+.diagram__grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  fill: none;
+}
+
+/* Each node kind has its outline colour; a lit or focused node turns volt. */
+.diagram__node {
+  --stroke: var(--line-strong);
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+.diagram__node--service,
+.diagram__node--queue {
+  --stroke: rgb(var(--flow-rgb) / 0.6);
+}
+.diagram__node--agent {
+  --stroke: rgb(var(--volt-rgb) / 0.65);
+}
+.diagram__node--store {
+  --stroke: var(--ink-dim);
+}
+.diagram__node--client {
+  --stroke: var(--ink);
+}
+.diagram__node--external {
+  --stroke: var(--ink-faint);
+}
+.diagram__node.is-lit,
+.diagram__node:focus-visible {
+  --stroke: var(--volt);
+}
+
+.diagram__shape {
+  fill: var(--surface-2);
+  stroke: var(--stroke);
+  stroke-width: 1.5;
+  transition:
+    stroke var(--dur-fast) var(--ease-out-expo),
+    fill var(--dur-fast) var(--ease-out-expo);
+}
+.diagram__shape--dashed {
+  fill: rgb(var(--bg-rgb) / 0.6);
+  stroke-dasharray: 6 5;
+}
+.diagram__node.is-current .diagram__shape,
+.diagram__node:focus-visible .diagram__shape {
+  fill: color-mix(in srgb, var(--volt) 14%, var(--surface-2));
+  stroke-width: 2.5;
+}
+.diagram__node[aria-pressed='true'] .diagram__shape {
+  stroke-width: 2.5;
+}
+
+.diagram__detail {
+  fill: none;
+  stroke: var(--stroke);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  transition: stroke var(--dur-fast) var(--ease-out-expo);
+}
+.diagram__key :is(.diagram__shape, .diagram__detail) {
+  stroke-width: 1.2;
+}
+
+.diagram__label {
+  font-size: 17px;
+  font-weight: 500;
+  fill: var(--ink);
+}
+.diagram__sub {
+  font-size: 13px;
+  fill: var(--ink-dim);
+}
+
+/* Edges: the line, its arrowhead and label; flow edges are cyan, lit ones volt. */
+.diagram__edge {
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+.diagram__line {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: var(--len, 0) var(--len, 0);
+  stroke-dashoffset: 0;
+  transition: stroke var(--dur-fast) var(--ease-out-expo);
+}
+.diagram__arrow {
+  fill: var(--line-strong);
+  transition: fill var(--dur-fast) var(--ease-out-expo);
+}
+.diagram__edge-label {
+  font-size: 13px;
+  fill: var(--ink-dim);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 6px;
+  stroke-linejoin: round;
+  transition: fill var(--dur-fast) var(--ease-out-expo);
+}
+.diagram__edge--flow .diagram__line {
+  stroke: rgb(var(--flow-rgb) / 0.45);
+}
+.diagram__edge--flow .diagram__arrow {
+  fill: rgb(var(--flow-rgb) / 0.7);
+}
+.diagram__edge.is-lit .diagram__line {
+  stroke: rgb(var(--volt-rgb) / 0.7);
+}
+.diagram__edge.is-lit .diagram__arrow {
+  fill: var(--volt);
+}
+.diagram__edge.is-lit .diagram__edge-label {
+  fill: var(--ink);
+}
+.diagram__edge.is-current .diagram__line {
+  stroke: var(--volt);
+  stroke-width: 2.5;
+}
+
+/* Energy packets: a dash pattern sliding along the edge (no per-frame JS). */
+.diagram__flow {
+  fill: none;
+  stroke: var(--volt);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 10 var(--gap, 140);
+  opacity: 0;
+  animation: diagram-flow var(--dur, 1.4s) linear infinite paused;
+  transition: opacity var(--dur-slow) var(--ease-out-expo);
+}
+.diagram.is-in .diagram__flow {
+  opacity: 0.9;
+}
+.diagram.is-playing .diagram__flow {
+  animation-play-state: running;
+}
+.diagram.is-tracing .diagram__edge:not(.is-lit) .diagram__flow {
+  opacity: 0;
+}
+
+@keyframes diagram-flow {
+  from {
+    stroke-dashoffset: var(--period, 150);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+/* Draw-in on first view: nodes pop in, then the edges draw. */
+@media screen and (prefers-reduced-motion: no-preference) {
+  html.motion .diagram:not(.is-in) .diagram__line {
+    stroke-dashoffset: var(--len, 0);
+  }
+  html.motion .diagram:not(.is-in) :is(.diagram__arrow, .diagram__edge-label) {
+    opacity: 0;
+  }
+  html.motion .diagram:not(.is-in) .diagram__node-body {
+    opacity: 0;
+    transform: scale(0.86);
+  }
+
+  .diagram__node-body {
+    transform-box: fill-box;
+    transform-origin: center;
+    transition:
+      opacity 0.6s var(--ease-out-expo) calc(150ms + var(--i, 0) * 70ms),
+      transform 0.9s var(--ease-spring) calc(150ms + var(--i, 0) * 70ms);
+  }
+  .diagram__line {
+    transition:
+      stroke-dashoffset 1.1s var(--ease-out-expo) calc(450ms + var(--i, 0) * 90ms),
+      stroke var(--dur-fast) var(--ease-out-expo);
+  }
+  .diagram__arrow,
+  .diagram__edge-label {
+    transition:
+      opacity 0.4s var(--ease-out-expo) calc(900ms + var(--i, 0) * 90ms),
+      fill var(--dur-fast) var(--ease-out-expo);
+  }
+  .diagram.is-in .diagram__flow {
+    transition-delay: 1.4s;
+  }
+}

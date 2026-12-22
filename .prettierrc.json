@@ -1,0 +1,9 @@
+{
+  "singleQuote": true,
+  "printWidth": 120,
+  "plugins": ["prettier-plugin-astro", "prettier-plugin-tailwindcss"],
+  "overrides": [
+    { "files": "apps/site/**", "options": { "tailwindStylesheet": "./apps/site/src/styles/site.css" } },
+    { "files": "apps/game/**", "options": { "tailwindStylesheet": "./apps/game/src/game.css" } }
+  ]
+}

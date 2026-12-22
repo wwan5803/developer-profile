@@ -6,24 +6,42 @@
   "engines": {
     "node": "^22.18.0 || >=24.0.0"
   },
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "vite",
-    "build": "npm run typecheck && vite build",
+    "dev:site": "npm run dev -w @profile/site",
+    "dev:game": "npm run dev -w @profile/game",
+    "build": "npm run typecheck && npm run build -w @profile/site && npm run build -w @profile/game",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.node.json",
+    "typecheck": "npm run typecheck --workspaces --if-present && tsc --noEmit -p tsconfig.node.json",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "lint": "eslint .",
+    "knip": "knip",
     "test": "node --test tests/content.test.ts",
     "test:e2e": "playwright test",
     "test:size": "node scripts/size.ts",
-    "check": "npm run build && npm test && npm run test:e2e && npm run test:size"
-  },
-  "dependencies": {
-    "three": "^0.187.0"
+    "check": "npm run format:check && npm run lint && npm run knip && npm run build && npm test && npm run test:e2e && npm run test:size"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.66.0",
-    "@types/three": "^0.187.0",
-    "typescript": "^7.0.2",
+    "eslint": "^10.17.0",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-astro": "^3.2.3",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "knip": "^6.57.0",
+    "prettier": "^3.10.3",
+    "prettier-plugin-astro": "^1.1.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
     "vite": "^8.4.1"
   }
 }

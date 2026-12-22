@@ -1,0 +1,373 @@
+/* ==========================================================================
+   02 Career: the transmission line (components/timeline/Timeline.astro)
+   Utilities style the markup. This file keeps the era colours, the drawn
+   art, and the live stage: .timeline--live (wide screens, set by live.ts)
+   pins a horizontal power line and turns each role into a detail panel.
+   ========================================================================== */
+
+.timeline {
+  --era: var(--volt);
+}
+
+.timeline [data-era='early'] {
+  --era: var(--heat);
+}
+.timeline [data-era='frontend'] {
+  --era: var(--flow);
+}
+.timeline [data-era='fullstack'] {
+  --era: color-mix(in oklab, var(--flow), var(--volt));
+}
+.timeline [data-era='lead'] {
+  --era: var(--volt);
+}
+
+/* ---- The vertical line: bright at "now" (top), fading into the past ------ */
+.timeline__list {
+  --rail-x: 0.6rem;
+}
+
+.timeline__list::before {
+  content: '';
+  position: absolute;
+  top: 0.75rem;
+  bottom: 0;
+  left: var(--rail-x);
+  width: 2px;
+  transform: translateX(-50%);
+  background: linear-gradient(to bottom, var(--volt), var(--flow) 45%, var(--line-strong) 85%, transparent);
+  border-radius: var(--radius-pill);
+}
+
+/* The role's card: its top edge takes the era colour. */
+.card.timeline__body::after {
+  background: linear-gradient(to right, var(--era), transparent 60%) top / 100% 1px no-repeat;
+}
+
+@media (max-width: 599px) {
+  .card.timeline__body {
+    --card-pad: var(--space-s);
+  }
+}
+
+/* ---- The power line ----------------------------------------------------- */
+.timeline__wire {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+.timeline__wire path {
+  fill: none;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.timeline__seg {
+  stroke: color-mix(in oklab, var(--era) 28%, transparent);
+  stroke-width: 2;
+}
+
+.timeline__wire--live {
+  filter: drop-shadow(0 0 4px var(--volt-dim));
+}
+
+.timeline__wire--live .timeline__seg {
+  stroke: var(--era);
+  stroke-width: 2.5;
+}
+
+.timeline__gap {
+  stroke: var(--line-strong);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+}
+
+.timeline__drop {
+  stroke: var(--line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+
+/* ---- Pulsing "live" dot, in the NOW tag and the NOW marker --------------- */
+.timeline__pulse {
+  position: relative;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.timeline__pulse::after,
+.timeline__spark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  animation: timeline-pulse 1.8s var(--ease-out-expo) infinite;
+}
+
+.timeline__pulse::after {
+  background: currentColor;
+}
+
+@keyframes timeline-pulse {
+  from {
+    transform: scale(1);
+    opacity: 0.8;
+  }
+  to {
+    transform: scale(3.2);
+    opacity: 0;
+  }
+}
+
+/* ---- The current and its spark ------------------------------------------- */
+.timeline__current {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 0;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.timeline__current::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: -1px;
+  width: 2px;
+  background: linear-gradient(to bottom, transparent, var(--volt) 25%, var(--flow) 55%, transparent 85%);
+  opacity: 0.7;
+}
+
+.timeline__spark {
+  position: absolute;
+  top: calc(44% - 0.4rem);
+  left: -0.4rem;
+  width: 0.8rem;
+  height: 0.8rem;
+  border-radius: 50%;
+  background: var(--ink);
+  box-shadow: var(--volt-glow);
+}
+
+.timeline__spark::after {
+  border: 1px solid var(--volt);
+  animation-duration: 1.4s;
+}
+
+/* ---- Station dots: energised ones fill with their era colour ------------- */
+/* A pseudo-layer carries the fill and glow, so only opacity changes. */
+.timeline__dot {
+  position: relative;
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  background: var(--bg);
+  border: 2px solid color-mix(in oklab, var(--era) 45%, transparent);
+  border-radius: 50%;
+  transition:
+    transform var(--dur-base) var(--ease-spring),
+    opacity var(--dur-base) var(--ease-out-expo);
+}
+
+.timeline__dot::after {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  background: var(--era);
+  box-shadow: 0 0 0.6rem var(--era);
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out-expo);
+}
+
+.timeline__stop.is-live .timeline__dot {
+  border-color: var(--era);
+}
+.timeline__stop.is-live .timeline__dot::after {
+  opacity: 1;
+}
+.timeline__stop[aria-expanded='true'] .timeline__dot {
+  transform: scale(1.4);
+}
+
+.timeline__stop:focus-visible .timeline__dot {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+/* ==========================================================================
+   Live: the pinned horizontal line (screen only)
+   ========================================================================== */
+@media screen {
+  /* Tall track: scrolling through it scrubs the current along the line. */
+  .timeline--live {
+    height: calc(100svh + var(--n, 6) * 60svh);
+    /* A view timeline whose "contain" range is exactly the pinned stretch.
+       The inset ignores the page's scroll-padding, so the range matches the pin. */
+    view-timeline: --tl-scrub block;
+    view-timeline-inset: 0px;
+  }
+
+  .timeline--live .timeline__stage {
+    position: sticky;
+    top: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-s);
+    height: 100svh;
+    padding-top: calc(var(--hud-h) + var(--space-s));
+    padding-bottom: var(--space-m);
+  }
+
+  /* Only transforms animate, between the lengths live.ts sets on resize. */
+  .timeline--live :is(.timeline__track, .timeline__charge, .timeline__charge-inner, .timeline__current) {
+    /* Longhands: the CSS minifier mangles the shorthand with a timeline. */
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: --tl-scrub;
+    animation-range: contain 0% contain 100%;
+  }
+
+  .timeline--live .timeline__track {
+    animation-name: timeline-track;
+    /* The track holds still at both ends; it pans only in between. */
+    animation-range: contain var(--tl-r0, 0%) contain var(--tl-r1, 100%);
+  }
+
+  .timeline--live .timeline__charge {
+    animation-name: timeline-charge;
+  }
+  .timeline--live .timeline__charge-inner {
+    animation-name: timeline-charge-inner;
+  }
+  .timeline--live .timeline__current {
+    animation-name: timeline-current;
+  }
+
+  /* ---- Detail panels: the list items, stacked in one cell -------------- */
+  .timeline--live .timeline__list {
+    flex: 1;
+    min-height: 0;
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    padding: 0;
+  }
+
+  .timeline--live .timeline__list::before,
+  .timeline--live .timeline__node,
+  .timeline--live .timeline__chevron {
+    display: none;
+  }
+
+  .timeline--live .timeline__item {
+    grid-area: 1 / 1;
+    min-height: 0;
+    /* A long role scrolls inside its panel, then hands the wheel back to the
+       page. overscroll-behavior: contain would trap every gesture that starts
+       over a panel, which stalls the scrub. */
+    overflow-y: auto;
+    scrollbar-width: thin;
+    opacity: 0;
+    visibility: hidden;
+    /* 2D, and never "none": a switch only changes the offset, not whether a
+       transform exists, which would relayout the panel on every frame. */
+    transform: translate(0, 0.75rem);
+    transition:
+      opacity var(--dur-base) var(--ease-out-expo),
+      transform var(--dur-slow) var(--ease-out-expo),
+      visibility 0s linear var(--dur-base);
+  }
+
+  .timeline--live .timeline__item.is-active {
+    opacity: 1;
+    visibility: visible;
+    transform: translate(0, 0);
+    transition-delay: 0s;
+  }
+
+  /* The summary becomes a panel header: dates and tags, then a large title. */
+  .timeline--live .timeline__summary {
+    grid-template-columns: auto 1fr;
+    cursor: default;
+  }
+
+  .timeline--live .timeline__tags {
+    grid-area: 1 / 2;
+    justify-self: end;
+  }
+
+  .timeline--live .timeline__title {
+    grid-column: 1 / -1;
+    font-size: var(--step-3);
+  }
+
+  .timeline--live .timeline__company {
+    font-size: var(--step-1);
+  }
+}
+
+@keyframes timeline-track {
+  from {
+    transform: translate3d(var(--tl-x0, 0px), 0, 0);
+  }
+  to {
+    transform: translate3d(var(--tl-x1, 0px), 0, 0);
+  }
+}
+
+@keyframes timeline-charge {
+  from {
+    transform: translate3d(calc(-1 * var(--tl-w, 0px)), 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes timeline-charge-inner {
+  from {
+    transform: translate3d(var(--tl-w, 0px), 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes timeline-current {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(var(--tl-w, 0px), 0, 0);
+  }
+}
+
+/* ==========================================================================
+   Reduced motion and print
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  .timeline__pulse::after,
+  .timeline__spark::after {
+    animation: none;
+  }
+
+  .timeline__dot,
+  .timeline__dot::after {
+    transition: none;
+  }
+}
+
+@media print {
+  .timeline__list::before {
+    background: currentColor;
+  }
+
+  .timeline__pulse {
+    display: none;
+  }
+}

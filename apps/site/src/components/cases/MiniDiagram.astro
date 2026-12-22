@@ -1,0 +1,46 @@
+---
+// A tiny decorative thumbnail of a case's diagram (dots and lines), for its row.
+import type { Diagram } from './layout';
+
+const { diagram: d } = Astro.props as { diagram: Diagram };
+const at = new Map(d.nodes.map((n) => [n.id, [n.x * 10 + 5, n.y * 10 + 5] as const]));
+const xs = [...at.values()].map((p) => p[0]);
+const ys = [...at.values()].map((p) => p[1]);
+const x0 = Math.min(...xs) - 6,
+  y0 = Math.min(...ys) - 6;
+const box = `${x0} ${y0} ${Math.max(...xs) - x0 + 6} ${Math.max(...ys) - y0 + 6}`;
+---
+
+{d.nodes.length > 0 && (
+  <svg
+    class="hidden min-[72rem]:block col-start-4 row-start-1 row-span-2 w-full max-w-36 h-[5.5rem] justify-self-end self-center print:hidden"
+    viewBox={box}
+    aria-hidden="true"
+    focusable="false"
+  >
+    {d.edges.map((e) => {
+      const a = at.get(e.from),
+        b = at.get(e.to);
+      return (
+        a &&
+        b && (
+          <line
+            class:list={['[stroke-width:0.8]', e.flow ? 'stroke-[rgb(var(--flow-rgb)/0.55)]' : 'stroke-line-strong']}
+            x1={a[0]}
+            y1={a[1]}
+            x2={b[0]}
+            y2={b[1]}
+          />
+        )
+      );
+    })}
+    {[...at.values()].map(([cx, cy]) => (
+      <circle
+        class="fill-ink-dim transition-[fill] duration-(--dur-base) ease-out-expo group-hover:fill-volt"
+        cx={cx}
+        cy={cy}
+        r="2.2"
+      />
+    ))}
+  </svg>
+)}

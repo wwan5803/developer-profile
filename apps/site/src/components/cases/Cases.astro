@@ -1,0 +1,133 @@
+---
+// 04 Case studies: one row per case, and a dossier for each that opens in a
+// dialog (dialog.ts). Only the architecture diagram hydrates, as it has state:
+// at idle, like the header nav, so it responds as soon as a dossier opens.
+import { pad2 } from '@profile/shared/dom';
+import { profile } from '@profile/shared/profile';
+import { SectionHead, sectionNo } from '../SectionHead';
+import { btn, card } from '../primitives';
+import Draft from './Draft.astro';
+import Dossier from './Dossier.astro';
+import MiniDiagram from './MiniDiagram.astro';
+import './cases.css';
+
+const cases = profile.caseStudies;
+const meta =
+  'flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.4em] font-mono text-step--2 tracking-[0.14em] uppercase text-ink-dim';
+---
+
+<section class="section" id="work" data-section="cases" aria-labelledby="work-title">
+  <div class="section__inner">
+    <SectionHead
+      section="cases"
+      title="How I build systems"
+      lede="Each engagement is written up the way I would write a design doc: the problem, the constraints, the architecture, the decisions and the trade-offs I accepted, then what shipped and what I learned."
+    />
+    <ol class="grid gap-s" data-reveal="stagger" aria-label="Case studies">
+      {cases.map((c, i) => (
+        <li>
+          {/* One case link. It is named by its own text, so its spoken name holds everything it shows. */}
+          <a
+            class:list={[
+              card,
+              'group grid grid-cols-[auto_minmax(0,1fr)] gap-x-m gap-y-xs items-start text-ink no-underline transform-3d',
+              'focus-visible:outline-2 focus-visible:outline-volt focus-visible:outline-offset-4 print:transform-none!',
+              'min-[52rem]:grid-cols-[4.5rem_minmax(0,1fr)_minmax(9rem,13rem)] min-[52rem]:gap-x-l min-[52rem]:p-l',
+              'min-[72rem]:grid-cols-[5rem_minmax(0,1fr)_minmax(10rem,13rem)_9rem]',
+            ]}
+            href={`#case-${c.id}`}
+            id={`case-${c.id}-row`}
+            data-case={c.id}
+            data-tilt
+            data-cursor="Open"
+            aria-haspopup="dialog"
+          >
+            <span class="col-start-1 row-start-1 row-span-3 min-[52rem]:row-span-2 font-mono text-step-3 min-[52rem]:text-step-4 font-medium leading-none text-ink-faint tabular-nums transition-colors duration-(--dur-base) ease-out-expo group-hover:text-volt">
+              {pad2(i + 1)}
+            </span>
+            <span class="col-start-2 row-start-1 grid gap-2xs min-w-0">
+              <span class={meta}>
+                <span class="text-flow">{c.client}</span> <span>{c.period}</span> {c.placeholder && <Draft />}
+              </span>
+              <h3 class="font-display text-step-3 font-medium leading-snug tracking-title text-balance wrap-anywhere">
+                {c.title}
+              </h3>
+              <span class="text-ink-dim max-w-[60ch] text-pretty">{c.hook}</span>
+            </span>
+            {c.outcomes[0] && (
+              <span class="col-start-2 row-start-2 grid gap-[0.2em] pt-2xs min-w-0 min-[52rem]:col-start-3 min-[52rem]:row-start-1 min-[52rem]:row-span-2 min-[52rem]:self-center min-[52rem]:pt-0 min-[52rem]:pl-m min-[52rem]:border-l min-[52rem]:border-line">
+                <span class="font-display text-step-4 font-medium leading-none tracking-title text-volt wrap-anywhere">
+                  {c.outcomes[0].value}
+                </span>{' '}
+                <span class="font-mono text-step--2 tracking-[0.06em] text-ink-dim">{c.outcomes[0].label}</span>
+              </span>
+            )}
+            <MiniDiagram diagram={c.diagram} />
+            <span class="col-start-2 row-start-3 min-[52rem]:row-start-2 font-mono text-step--1 tracking-[0.1em] uppercase text-volt print:hidden">
+              Open dossier{' '}
+              <span
+                class="inline-block transition-transform duration-(--dur-base) ease-spring group-hover:translate-x-[6px]"
+                aria-hidden="true"
+              >
+                →
+              </span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ol>
+    {/* The dossiers stay in the page for search and find-in-page; on screen they open in the dialog. A printed CV lists the cases only. */}
+    <div class="contents print:hidden">
+      {cases.map((c, i) => (
+        <div data-store={c.id} hidden="until-found">
+          <Dossier c={c} i={i} />
+        </div>
+      ))}
+    </div>
+  </div>
+</section>
+
+<dialog
+  class="cases__dialog fixed inset-0 size-full max-w-none max-h-none m-0 p-0 border-0 text-ink overflow-x-hidden overflow-y-auto overscroll-contain print:hidden"
+  data-cases-dialog
+>
+  <div class="sticky top-0 z-(--z-sticky) flex items-center justify-between gap-s py-2xs px-gutter bg-[rgb(var(--bg-rgb)/0.88)] backdrop-blur-[12px] border-b border-line">
+    <p class:list={[meta, 'min-w-0']}>
+      <span class="max-[30rem]:hidden">{sectionNo('cases')} / Case studies</span>
+      <span class="text-volt tabular-nums" data-crumb></span>
+    </p>
+    <div class="flex gap-3xs flex-none">
+      <button
+        type="button"
+        class:list={[btn('ghost'), 'px-[0.9em] disabled:opacity-35 disabled:cursor-default']}
+        data-prev
+        aria-label="Previous case study"
+      >
+        <span aria-hidden="true">←</span>
+      </button>
+      <button
+        type="button"
+        class:list={[btn('ghost'), 'px-[0.9em] disabled:opacity-35 disabled:cursor-default']}
+        data-next
+        aria-label="Next case study"
+      >
+        <span aria-hidden="true">→</span>
+      </button>
+      <button type="button" class={btn('primary')} data-close>
+        Close{' '}
+        <kbd
+          class="font-[inherit] text-[0.8em] py-[0.1em] px-[0.4em] border border-[rgb(0_0_0/0.25)] rounded-xs max-[30rem]:hidden"
+          aria-hidden="true"
+        >
+          Esc
+        </kbd>
+      </button>
+    </div>
+    <span class="cases__progress" aria-hidden="true"></span>
+  </div>
+  <div data-slot></div>
+</dialog>
+
+<script>
+  import './dialog';
+</script>

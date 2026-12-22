@@ -1,7 +1,9 @@
 // Browser checks on the built site, served by `vite preview` (see playwright.config.ts).
+// Pages open relative to the base URL ('./cv/'), so the site can live under a sub-path.
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test as base, type Page } from '@playwright/test';
-import { profile } from '../src/data/profile.ts';
+import { profile } from '@profile/shared/profile';
+import { SECTIONS as ALL_SECTIONS } from '../apps/site/src/data/sections.ts';
 
 // Stands in for Google Fonts, so no test needs the network. Arial and Liberation
 // Sans share their widths, and at 107% they set the CV's text as wide as Inter
@@ -36,12 +38,12 @@ const test = base.extend<{ problems: string[] }>({
   ],
 });
 
-const SECTIONS = ['impact', 'career', 'build', 'work', 'stack', 'philosophy', 'contact'];
+const SECTIONS = ALL_SECTIONS.map((s) => s.id);
 const PAGES = ['/', '/cv/', '/game/'];
 
 /** Opens a page in its lightest graphics tier, unless told otherwise, and waits until its scripts have set it up. */
 async function open(page: Page, path: string, query = '?q=low') {
-  await page.goto(path.replace(/(?=#|$)/, query));
+  await page.goto(`.${path}`.replace(/(?=#|$)/, query));
   if (!path.startsWith('/cv/')) await expect(page.locator('html')).toHaveClass(/is-ready/);
 }
 
@@ -91,16 +93,50 @@ test('each timeline station is named by its visible text', async ({ page }) => {
   }
 });
 
-test('a section that fails to load shows a message, and the rest still work', async ({ page, problems }) => {
-  await page.route('**/assets/timeline-*.js', (route) => route.abort());
+test('when a section script fails to load, its server-rendered content still shows, and the rest still work', async ({
+  page,
+  context,
+  problems,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.route('**/_astro/Philosophy.astro_*.js', (route) => route.abort());
   await open(page, '/');
-  await expect(page.locator('#career')).toContainText('This section failed to load');
-  await expect(page.locator('#career').getByRole('link', { name: 'plain CV' })).toBeVisible();
-  for (const id of SECTIONS.filter((s) => s !== 'career')) {
+  const philosophy = page.locator('#philosophy');
+  await philosophy.evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+  await expect(philosophy.locator('h2#philosophy-title')).toBeVisible();
+  await expect(philosophy.getByRole('tab', { selected: true })).toHaveText(new RegExp(profile.leadership[0].title));
+  await expect(page.getByRole('tabpanel', { name: profile.leadership[0].title })).toBeVisible();
+  await philosophy.getByRole('tab').nth(1).click(); // The tabs stay on the first one without their script.
+  await expect(philosophy.getByRole('tab').nth(1)).toHaveAttribute('aria-selected', 'false');
+  for (const id of SECTIONS) {
     await expect(page.locator(`h2#${id}-title`)).not.toHaveText('This section failed to load');
   }
-  expect(problems.join('\n')).toContain('Section "timeline" failed to load');
+  // Another section's script still runs.
+  await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(
+    `Copied ${profile.identity.email} to the clipboard`,
+  );
+  expect(problems.join('\n')).toContain('Failed to load resource');
   problems.length = 0;
+});
+
+test('the leadership tabs follow the arrow keys, and the email copies', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await open(page, '/');
+  const tabs = page.getByRole('tablist', { name: 'Leadership practices' }).getByRole('tab');
+  await tabs.first().click();
+  await page.keyboard.press('ArrowDown');
+  await expect(tabs.nth(1)).toBeFocused();
+  await expect(tabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByRole('tabpanel', { name: profile.leadership[1].title })).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+
+  await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(
+    `Copied ${profile.identity.email} to the clipboard`,
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(profile.identity.email);
 });
 
 test('a case study link opens its dialog, and Escape closes it', async ({ page }) => {
@@ -112,6 +148,60 @@ test('a case study link opens its dialog, and Escape closes it', async ({ page }
   await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
 });
 
+test('a skill group chip isolates its group, and a list item shows its tooltip', async ({ page }) => {
+  await open(page, '/#stack');
+  const stack = page.locator('#stack');
+  const [first, second] = profile.skills;
+  await stack.getByRole('button', { name: first.name, exact: true }).click();
+  await expect(stack.getByRole('button', { name: 'All' })).toHaveAttribute('aria-pressed', 'false');
+  await expect(stack.getByRole('button', { name: first.name, exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(stack.getByRole('region', { name: second.name })).toHaveAttribute('data-dim');
+  await stack.getByRole('listitem').filter({ hasText: first.skills[0].name }).first().hover();
+  await expect(stack.locator('[data-tip]')).toHaveAttribute('data-on');
+  await expect(stack.locator('[data-tip-name]')).toHaveText(first.skills[0].name);
+});
+
+test('the build walkthrough plays a ticket, and Next ticket moves to the next one', async ({ page }) => {
+  // With reduced motion a run lands on its last step at once.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await open(page, '/#build');
+  const build = page.locator('#build');
+  const tickets = build.locator('[data-quirk]');
+  await expect(tickets.first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(build.locator('[aria-live="polite"]')).toHaveText(/^Shipped\./);
+  await build.getByRole('button', { name: 'Next ticket' }).click();
+  await expect(tickets.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  await expect(tickets.nth(1)).toBeFocused();
+  await expect(build.getByRole('log')).toContainText('#157');
+});
+
+test('a dossier switches decision records by keyboard, and its diagram pins and traces', async ({ page }) => {
+  await open(page, '/#case-conductor-v2');
+  const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const tabs = dialog.getByRole('tab');
+  await tabs.first().click();
+  await page.keyboard.press('End');
+  await expect(tabs.last()).toBeFocused();
+  await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
+  await expect(dialog.getByRole('tabpanel')).toHaveAttribute(
+    'aria-labelledby',
+    (await tabs.last().getAttribute('id'))!,
+  );
+
+  const node = dialog.getByRole('button', { name: /^Conductor UI/ });
+  // The diagram hydrates at idle, so a click may land before it is listening.
+  await expect(async () => {
+    await node.click();
+    await expect(node).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
+  }).toPass();
+  // The first Escape clears the pin, and the dialog stays open.
+  await page.keyboard.press('Escape');
+  await expect(node).toHaveAttribute('aria-pressed', 'false');
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Trace the flow' }).click();
+  await expect(dialog.getByText(/^Step 1 of \d+:/)).toBeAttached();
+});
+
 for (const width of [320, 768, 1280]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -120,7 +210,7 @@ for (const width of [320, 768, 1280]) {
     await open(page, '/');
     expect(await sidewaysOverflow(page)).toBe(0);
 
-    const items = page.locator('.hud__mark, .hud__nav a, .hud__play, .hud__status').filter({ visible: true });
+    const items = page.locator('[data-hud-item], [data-nav]').filter({ visible: true });
     const status = width < 480 ? 0 : 1; // Phones leave the availability light out.
     await expect(items).toHaveCount(SECTIONS.length + 2 + status);
     const cutOff = await items.evaluateAll((els) =>
@@ -129,8 +219,13 @@ for (const width of [320, 768, 1280]) {
           // The text must fit its own item, and the item must fit the bar or the list that clips it.
           const range = document.createRange();
           range.selectNodeContents(el);
-          const [text, item, box] = [range, el, el.closest('ol, .hud')!].map((x) => x.getBoundingClientRect());
-          return text.left < item.left - 1 || text.right > item.right + 1 || item.left < box.left - 1 || item.right > box.right + 1;
+          const [text, item, box] = [range, el, el.closest('ol, [data-hud]')!].map((x) => x.getBoundingClientRect());
+          return (
+            text.left < item.left - 1 ||
+            text.right > item.right + 1 ||
+            item.left < box.left - 1 ||
+            item.right > box.right + 1
+          );
         })
         .map((el) => el.outerHTML),
     );
@@ -141,28 +236,32 @@ for (const width of [320, 768, 1280]) {
 test('/cv/ prints on two A4 pages', async ({ page }) => {
   await open(page, '/cv/');
   const pdf: string = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
-  const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => `${Math.round(+m[1])}x${Math.round(+m[2])}`);
+  const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map(
+    (m) => `${Math.round(+m[1])}x${Math.round(+m[2])}`,
+  );
   expect(sizes).toEqual(['595x842', '595x842']); // A4 in points
 
   // Which heading lands at a page's foot changes with the text, so check the rules that keep it with what follows.
   await page.emulateMedia({ media: 'print' });
-  for (const heading of await page.locator('.cv h2, .cv-role__head').all()) await expect(heading).toHaveCSS('break-after', 'avoid');
-  for (const point of await page.locator('.cv-role li').all()) await expect(point).toHaveCSS('break-inside', 'avoid');
+  for (const heading of await page.locator('[data-cv] h2, [data-cv-role-head]').all())
+    await expect(heading).toHaveCSS('break-after', 'avoid');
+  for (const point of await page.locator('[data-cv-role] li').all())
+    await expect(point).toHaveCSS('break-inside', 'avoid');
 });
 
 test.describe('without JavaScript', () => {
   test.use({ javaScriptEnabled: false });
 
   test('/cv/ shows every role', async ({ page }) => {
-    await page.goto('/cv/');
+    await page.goto('./cv/');
     for (const role of profile.roles) {
       await expect(page.getByRole('heading', { name: `${role.title} · ${role.company}`, exact: true })).toBeVisible();
     }
   });
 
   test('/ shows a message with contact details', async ({ page }) => {
-    await page.goto('/');
-    const message = page.locator('.noscript'); // Playwright's text and role locators skip <noscript>.
+    await page.goto('./');
+    const message = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
     await expect(message).toBeVisible();
     expect(await message.innerText()).toContain('This page needs JavaScript');
     await expect(message.locator(`a[href="mailto:${profile.identity.email}"]`)).toBeVisible();

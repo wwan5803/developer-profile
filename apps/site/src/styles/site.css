@@ -1,0 +1,474 @@
+/* ==========================================================================
+   Live Grid: the interactive page's stylesheet
+   Tailwind utilities on the design tokens, a small reset, and the plain CSS
+   that utilities would make unreadable: pseudo-element art, keyframes,
+   scroll-driven animations and print. Components style themselves with
+   utilities. The shared section primitives sit in the components layer, so a
+   utility on the same element wins; each section's own stylesheet is
+   unlayered and wins over both.
+   ========================================================================== */
+
+@layer theme, base, components, utilities;
+@import 'tailwindcss/theme' layer(theme);
+@import 'tailwindcss/utilities' layer(utilities) source(none);
+@source '../**/*.{astro,tsx}';
+@import '@profile/shared/tokens.css';
+@import '@profile/shared/theme.css';
+@import './sections.css' layer(components); /* shared section primitives */
+@import './hero.css';
+
+/* The site's breakpoints. max-sm: is below 760px, sm:max-md: is 760–919px,
+   matching the old (max-width: 759.98px)-style queries exactly. */
+@theme reference {
+  --breakpoint-*: initial;
+  --breakpoint-xs: 480px;
+  --breakpoint-sm: 760px;
+  --breakpoint-md: 920px;
+  --breakpoint-lg: 1180px;
+  --breakpoint-xl: 1440px;
+  --breakpoint-2xl: 1600px;
+}
+
+/* The hero's own inclusive queries, declared widest first so the narrower wins. */
+@custom-variant narrow (@media (max-width: 720px));
+@custom-variant tiny (@media (max-width: 420px));
+
+/* ---- Reset --------------------------------------------------------------- */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    color-scheme: dark;
+    scrollbar-gutter: stable;
+    scroll-padding-top: calc(var(--hud-h) + var(--space-s));
+    background-color: var(--bg);
+    hanging-punctuation: first last;
+    scrollbar-width: thin;
+    scrollbar-color: var(--surface-3) transparent;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+
+  body {
+    position: relative;
+    min-height: 100svh;
+    overflow-x: clip;
+    background-color: var(--bg);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: var(--step-0);
+    line-height: var(--leading-body);
+    font-feature-settings: 'cv11', 'ss01', 'ss03';
+    font-optical-sizing: auto;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
+    display: block;
+    max-width: 100%;
+  }
+
+  img,
+  video {
+    height: auto;
+  }
+
+  input,
+  button,
+  textarea,
+  select {
+    font: inherit;
+    color: inherit;
+  }
+
+  button {
+    cursor: pointer;
+    background: none;
+    border: 0;
+  }
+
+  ol[class],
+  ul[class],
+  menu {
+    list-style: none;
+  }
+
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
+    overflow-wrap: break-word;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-display);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    letter-spacing: var(--tracking-title);
+    text-wrap: balance;
+    overflow-wrap: break-word;
+  }
+
+  a {
+    color: inherit;
+    text-decoration-color: var(--line-strong);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 0.22em;
+  }
+
+  @media (hover: hover) {
+    a:hover {
+      text-decoration-color: var(--volt);
+    }
+  }
+
+  strong,
+  b {
+    font-weight: 600;
+    color: var(--ink);
+  }
+
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-size: 0.92em;
+  }
+
+  hr {
+    border: 0;
+    border-top: var(--hairline);
+  }
+
+  [hidden] {
+    display: none !important;
+  }
+
+  ::selection {
+    background: var(--volt);
+    color: var(--volt-ink);
+  }
+
+  :focus {
+    outline: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--volt);
+    outline-offset: 3px;
+    border-radius: var(--radius-xs);
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--surface-3);
+    border: 2px solid var(--bg);
+    border-radius: var(--radius-pill);
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: var(--ink-faint);
+  }
+}
+
+/* ---- Ambient layers: measurement grid + film grain ----------------------- */
+/* Both sit behind content, never take input, and cost no JS. */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-below);
+  pointer-events: none;
+}
+
+body::before {
+  background-image:
+    linear-gradient(to right, var(--line-faint) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line-faint) 1px, transparent 1px),
+    linear-gradient(to right, var(--line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--line) 1px, transparent 1px);
+  background-size:
+    var(--grid-cell) var(--grid-cell),
+    var(--grid-cell) var(--grid-cell),
+    calc(var(--grid-cell) * 4) calc(var(--grid-cell) * 4),
+    calc(var(--grid-cell) * 4) calc(var(--grid-cell) * 4);
+  background-position: center top;
+  opacity: 0.55;
+  mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 85%);
+}
+
+body::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+  opacity: 0.045;
+  mix-blend-mode: overlay;
+}
+
+/* ---- HUD: the active section's dot and the availability light ------------- */
+.hud-link::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 0.3rem;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 50%;
+  background: var(--volt);
+  box-shadow: var(--volt-glow);
+  opacity: 0;
+  transform: scale(0);
+  transition:
+    opacity var(--dur-base) var(--ease-out-expo),
+    transform var(--dur-base) var(--ease-spring);
+}
+
+.hud-link[aria-current]::after {
+  opacity: 1;
+  transform: none;
+}
+
+.hud-light::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--volt);
+  animation: hud-pulse 2.4s var(--ease-out-expo) infinite;
+}
+
+@keyframes hud-pulse {
+  0% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  70%,
+  100% {
+    opacity: 0;
+    transform: scale(3.2);
+  }
+}
+
+.hud-play {
+  transition:
+    background-color var(--dur-fast) var(--ease-out-quart),
+    color var(--dur-fast) var(--ease-out-quart),
+    box-shadow var(--dur-base) var(--ease-out-quart);
+}
+
+/* ---- Boot screen --------------------------------------------------------- */
+/* Visible on first paint; fades on html.is-ready, or on its own after ~900ms
+   so a slow script never holds the page hostage. */
+.boot {
+  animation: boot-out var(--dur-base) var(--ease-in-out) 650ms forwards;
+}
+
+.boot::before {
+  content: 'INITIALISING GRID';
+  position: absolute;
+  top: calc(50% + 1rem);
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: var(--step--2);
+  letter-spacing: 0.24em;
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+.boot::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: min(16rem, 60vw);
+  height: 1px;
+  margin-left: calc(min(16rem, 60vw) / -2);
+  background: var(--charge);
+  box-shadow: var(--volt-glow);
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  animation: boot-charge 620ms var(--ease-out-expo) forwards;
+}
+
+@keyframes boot-charge {
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes boot-out {
+  to {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+html.is-ready .boot {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--dur-base) var(--ease-in-out),
+    visibility 0s linear var(--dur-base);
+}
+
+/* ---- Scroll-driven motion ------------------------------------------------- */
+/* Native CSS scroll-driven animations. Browsers without them, and reduced
+   motion, show everything statically. The motion layer still marks revealed
+   elements .is-in, for section styles and the scramble effect. */
+/* Without scroll timelines the progress bar stays empty. */
+.progress-bar {
+  transform: scaleX(0);
+}
+
+@supports (animation-timeline: scroll()) {
+  .progress-bar {
+    animation: progress linear both;
+    animation-timeline: scroll(root);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Fades and rises in while it enters the bottom of the screen. Stagger
+       children (--i from the motion layer) start a little later each. */
+    [data-reveal]:not([data-reveal='stagger']),
+    [data-reveal='stagger'] > * {
+      animation: reveal var(--ease-out-quart) both;
+      animation-timeline: view();
+      animation-range: entry 0% entry min(100%, 30vh);
+    }
+    [data-reveal='stagger'] > * {
+      animation-range-start: entry min(calc(var(--i, 0) * 8%), 40%);
+    }
+  }
+}
+
+@keyframes progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+/* translate, not transform, so the reveal never overrides tilt and magnetic. */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 24px;
+  }
+}
+
+/* ---- Print: a clean paper CV --------------------------------------------- */
+@media print {
+  @page {
+    margin: 16mm 14mm;
+  }
+
+  :root {
+    --bg: #fff;
+    --surface: #fff;
+    --surface-2: #fff;
+    --surface-3: #fff;
+    --line: #ccc;
+    --line-strong: #999;
+    --line-faint: #e5e5e5;
+    --ink: #000;
+    --ink-dim: #333;
+    --ink-faint: #555;
+    --volt: #000;
+    --flow: #000;
+    --heat: #000;
+    --volt-ink: #fff;
+  }
+
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 10.5pt;
+  }
+
+  body::before,
+  body::after {
+    display: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-shadow: none !important;
+    text-shadow: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+
+  [data-reveal],
+  [data-reveal] > * {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+
+  .section,
+  .section--hero {
+    min-height: 0 !important;
+    padding-block: 8mm !important;
+    content-visibility: visible !important;
+    background: none !important;
+  }
+
+  a[href^='http']::after,
+  a[href^='mailto:']::after {
+    content: ' (' attr(href) ')';
+    font-family: var(--font-mono);
+    font-size: 0.8em;
+    color: #333;
+    overflow-wrap: anywhere;
+  }
+
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+
+  .card,
+  article,
+  li,
+  figure,
+  blockquote {
+    break-inside: avoid;
+  }
+}
