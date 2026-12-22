@@ -22,9 +22,9 @@ export default defineConfig(({ command }) => ({
     // three.js is a lazily loaded 130 KB gzip chunk, so its raw size is expected.
     chunkSizeWarningLimit: 600,
     target: 'es2022',
-    rollupOptions: {
+    rolldownOptions: {
       input: { game: path('./index.html') },
-      output: { manualChunks: threeChunk },
+      output: { codeSplitting: { groups: [{ name: threeChunk }] } },
     },
   },
 }));

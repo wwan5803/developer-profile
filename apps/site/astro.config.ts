@@ -18,7 +18,7 @@ export default defineConfig({
     build: {
       // three.js is a lazily loaded 130 KB gzip chunk, so its raw size is expected.
       chunkSizeWarningLimit: 600,
-      rollupOptions: { output: { manualChunks: threeChunk } },
+      rolldownOptions: { output: { codeSplitting: { groups: [{ name: threeChunk }] } } },
     },
   },
 });

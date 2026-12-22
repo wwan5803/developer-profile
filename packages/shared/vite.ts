@@ -11,8 +11,9 @@ export const SITE_URL = process.env.SITE_URL?.trim() ? process.env.SITE_URL.trim
 export const BASE_PATH = SITE_URL ? new URL(SITE_URL).pathname : '/';
 
 /**
- * Puts three.js in one chunk named "three". three/examples (the game's bloom
- * passes) stays out of it, so pages that never use bloom never download it.
+ * Names the Rolldown code-splitting group that puts three.js in one chunk
+ * called "three". three/examples (the game's bloom passes) stays out of it, so
+ * pages that never use bloom never download it.
  */
 export const threeChunk = (id: string) =>
-  id.includes('node_modules/three') && !id.includes('/examples/') ? 'three' : undefined;
+  id.includes('node_modules/three') && !id.includes('/examples/') ? 'three' : null;
