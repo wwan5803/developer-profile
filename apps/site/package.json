@@ -12,6 +12,7 @@
     "@astrojs/react": "^7.1.11",
     "@profile/shared": "*",
     "astro": "^7.5.3",
+    "kdbush": "^4.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "three": "^0.187.0"
