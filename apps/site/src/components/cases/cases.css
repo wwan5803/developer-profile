@@ -3,7 +3,7 @@
    colours follow the state classes Diagram.tsx sets. */
 
 /* ---- Dialog -------------------------------------------------------------- */
-html.cases-locked {
+html:has(.cases__dialog[open]) {
   overflow: hidden;
 }
 

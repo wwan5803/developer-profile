@@ -142,9 +142,28 @@ test('the leadership tabs follow the arrow keys, and the email copies', async ({
 test('a case study link opens its dialog, and Escape closes it', async ({ page }) => {
   await open(page, '/#case-conductor-v2');
   const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const html = page.locator('html');
   await expect(dialog).toBeVisible();
+  // The page behind the dialog stays put until the closing animation ends.
+  await expect(html).toHaveCSS('overflow', 'hidden');
+  const frames = await dialog.evaluateHandle((d) => {
+    const seen: string[] = [];
+    const sample = () => {
+      if (!d.hasAttribute('open')) return;
+      seen.push(`${d.classList.contains('is-closing')}:${getComputedStyle(document.documentElement).overflow}`);
+      requestAnimationFrame(sample);
+    };
+    sample();
+    return seen;
+  });
+  // Chromium only lets the page animate an Escape close after a user gesture.
+  await page.locator('#case-conductor-v2-title').click();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  const seen = await frames.jsonValue();
+  expect(seen).toContain('true:hidden');
+  expect(seen.filter((f) => !f.endsWith(':hidden'))).toEqual([]);
+  await expect(html).not.toHaveCSS('overflow', 'hidden');
   await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
 });
 
