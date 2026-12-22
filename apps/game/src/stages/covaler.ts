@@ -26,6 +26,7 @@ import {
   tier,
   GLSL_UV_VERT,
   ADDITIVE,
+  canvas2d,
 } from './kit/core';
 import { GOOD, LabelPills, Markers } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -452,10 +453,7 @@ function buildThread() {
 
 // ---------------------------------------------------------------- horizon chart
 function buildChart(role: StageContext['role']) {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 128;
-  const g = canvas.getContext('2d')!;
+  const { canvas, g } = canvas2d(1024, 128);
   const product = HIGHLIGHTS.covaler.product.test(role.highlights.join(' '))
     ? 'NARRATIIVE'
     : role.company.toUpperCase();

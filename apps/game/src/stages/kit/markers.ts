@@ -28,7 +28,7 @@ import {
   type WebGLRenderer,
 } from 'three';
 import { OVERLAY_LAYER, type Palette } from '../../contract';
-import { GLSL_OUT, instanced, labelAtlas, pixelScale, smooth, type FogSpec, type LabelAtlas } from './core';
+import { GLSL_OUT, hexCss, instanced, labelAtlas, pixelScale, smooth, type FogSpec, type LabelAtlas } from './core';
 
 /** Distance at which a good marker's reticle starts to brighten. */
 const APPROACH = 8;
@@ -361,7 +361,6 @@ void main() {
 }`;
 
 const _v = new Vector3();
-const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
 
 /** Renders each pill once: dark body, coloured hairline, light text. */
 function pillAtlas(specs: readonly PillSpec[], palette: Palette): LabelAtlas {

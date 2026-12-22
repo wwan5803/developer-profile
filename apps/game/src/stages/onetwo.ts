@@ -42,6 +42,8 @@ import {
   GLSL_SKY_VERT,
   GLSL_UV_VERT,
   ADDITIVE,
+  canvas2d,
+  hexCss,
 } from './kit/core';
 import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -620,12 +622,7 @@ const DSL = [
 ];
 
 function codeTexture(palette: StageContext['palette']): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 1024;
-  const g = c.getContext('2d');
-  if (!g) throw new Error('2D canvas unavailable');
-  const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+  const { canvas: c, g } = canvas2d(1024, 1024);
   const kw =
     /^(workflow|on|step|when|retry|let|emit|await|assign|notify|rule|extract|from|validate|else|route|test|given|then|parallel|schedule)$/;
   g.font = 'bold 17px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
@@ -637,13 +634,13 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
     const src = DSL[Math.floor(r() * DSL.length)];
     const y = (i + 0.5) * lineH;
     // A gutter of line numbers, then the tokenised line.
-    g.fillStyle = hex(palette.dim);
+    g.fillStyle = hexCss(palette.dim);
     g.globalAlpha = 0.45;
     g.fillText(String(100 + Math.floor(r() * 800)).padStart(4, ' '), 8, y);
     g.globalAlpha = 1;
     let x = 8 + charW * 6;
     if (src.trim().startsWith('//')) {
-      g.fillStyle = hex(palette.dim);
+      g.fillStyle = hexCss(palette.dim);
       g.globalAlpha = 0.7;
       g.fillText(src, x, y);
       g.globalAlpha = 1;
@@ -652,14 +649,14 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
     for (const tok of src.split(/(\s+|"[^"]*"|[{}()[\],.:])/)) {
       if (!tok) continue;
       g.fillStyle = kw.test(tok)
-        ? hex(palette.ink)
+        ? hexCss(palette.ink)
         : tok.startsWith('"')
-          ? hex(palette.flow)
+          ? hexCss(palette.flow)
           : /^[-\d]/.test(tok)
-            ? hex(palette.heat)
+            ? hexCss(palette.heat)
             : /^[{}()[\],.:=>-]+$/.test(tok)
-              ? hex(palette.dim)
-              : hex(palette.volt);
+              ? hexCss(palette.dim)
+              : hexCss(palette.volt);
       g.fillText(tok, x, y);
       x += g.measureText(tok).width;
     }
@@ -670,11 +667,7 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
 }
 
 function meterTexture(result: string): CanvasTexture {
-  const c = document.createElement('canvas');
-  c.width = 1024;
-  c.height = 256;
-  const g = c.getContext('2d');
-  if (!g) throw new Error('2D canvas unavailable');
+  const { canvas: c, g } = canvas2d(1024, 256);
   g.fillStyle = '#fff';
   g.textAlign = 'center';
   g.textBaseline = 'middle';

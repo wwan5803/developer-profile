@@ -162,6 +162,19 @@ export function pointCloud(n: number, attrs: Attrs): BufferGeometry {
 
 // ─── Canvas textures ────────────────────────────────────────────────────────
 
+/** A canvas of the given size and its 2D context. Throws when 2D canvas is unavailable. */
+export function canvas2d(w: number, h: number): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('2D canvas unavailable');
+  return { canvas, g };
+}
+
+/** A 0xRRGGBB colour as a CSS hex string. */
+export const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
 export function canvasTexture(
   canvas: HTMLCanvasElement,
   { mipmaps = false, anisotropy = 4, premultiply = false } = {},
