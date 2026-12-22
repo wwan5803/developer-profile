@@ -320,13 +320,7 @@ body::after {
   box-shadow: var(--volt-glow);
   transform: scaleX(0);
   transform-origin: 0 50%;
-  animation: boot-charge 620ms var(--ease-out-expo) forwards;
-}
-
-@keyframes boot-charge {
-  to {
-    transform: scaleX(1);
-  }
+  animation: progress 620ms var(--ease-out-expo) forwards;
 }
 
 @keyframes boot-out {

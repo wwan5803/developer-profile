@@ -51,16 +51,10 @@ html.cases-locked {
     background: var(--charge);
     transform-origin: 0 50%;
     /* Longhands: the minifier folds a shorthand beside animation-timeline into one that drops the timeline. */
-    animation-name: cases-progress;
+    animation-name: progress; /* @keyframes in styles/site.css */
     animation-timing-function: linear;
     animation-fill-mode: both;
     animation-timeline: scroll(nearest block);
-  }
-}
-
-@keyframes cases-progress {
-  from {
-    transform: scaleX(0);
   }
 }
 
