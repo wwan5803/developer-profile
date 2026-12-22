@@ -67,7 +67,7 @@ Each app imports Tailwind's theme and utilities, without preflight, then the sha
 - `src/profile.ts` and `src/types.ts`: all the content, typed.
 - `src/tokens.css`: every colour, font, size, radius and duration, as CSS custom properties. Canvas and three.js code read them at runtime too.
 - `src/theme.css`: the Tailwind theme. `@theme inline reference` maps utilities straight onto the tokens (`text-volt` is `color: var(--volt)`) and stops Tailwind writing variables of its own. Radius utilities are `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-pill`. Spacing uses the token names, such as `gap-xs` or `p-l`.
-- `src/loop.ts`, `src/quality.ts`, `src/availability.ts`, `src/dom.ts`: the frame loop, quality tiers and reduced motion, the start-date wording, and small DOM helpers.
+- `src/loop.ts`, `src/quality.ts`, `src/random.ts`, `src/availability.ts`, `src/dom.ts`: the frame loop, quality tiers and reduced motion, the seeded PRNG, the start-date wording, and small DOM helpers.
 - `vite.ts`: `SITE_URL`, `BASE_PATH` and the rule that puts three.js in its own chunk.
 
 ## Base path and SITE_URL
