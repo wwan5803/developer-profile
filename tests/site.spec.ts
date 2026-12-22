@@ -148,6 +148,17 @@ test('a case study link opens its dialog, and Escape closes it', async ({ page }
   await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
 });
 
+test('find-in-page can reach a case study, and opens it in the dialog', async ({ page }) => {
+  // Hidden until found keeps a dossier in the layout tree, so find-in-page can match it.
+  await open(page, '/');
+  const store = page.locator('[data-store="conductor-v2"]');
+  await expect(store).not.toHaveCSS('display', 'none');
+  // Headless Chromium has no find bar, so send the event a match would fire.
+  await store.dispatchEvent('beforematch');
+  await expect(page.getByRole('dialog', { name: 'Conductor V2' })).toBeVisible();
+  await expect(store).toHaveAttribute('hidden', 'until-found');
+});
+
 test('a skill group chip isolates its group, and a list item shows its tooltip', async ({ page }) => {
   await open(page, '/#stack');
   const stack = page.locator('#stack');
