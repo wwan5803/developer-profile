@@ -26,7 +26,7 @@ npm run dev:site   # the site (/ and /cv/) with hot reload, http://localhost:432
 npm run dev:game   # the game with hot reload, http://localhost:5173/game/
 npm run build      # type-check, then build the site and the game into one dist/
 npm run preview    # serve dist/ at the base path the build used, http://localhost:4173
-npm run typecheck  # type-check both apps, the shared package, the tests and the build configs
+npm run typecheck  # type-check both apps (the site with astro check, so .astro files too), the shared package, the tests and the build configs
 npm run format     # format every file with Prettier
 npm run lint       # ESLint
 npm run knip       # unused files, exports and dependencies

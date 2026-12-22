@@ -162,7 +162,7 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                         <span
                           class={cx(
                             'grid gap-[0.1rem] opacity-60 transition-opacity duration-(--dur-base) ease-out-expo group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100',
-                            it.idx % 2 && !it.lane && 'mt-[2.6rem]',
+                            it.idx % 2 === 1 && !it.lane && 'mt-[2.6rem]',
                           )}
                           aria-hidden="true"
                         >

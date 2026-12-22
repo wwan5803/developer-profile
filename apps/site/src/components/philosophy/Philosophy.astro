@@ -111,7 +111,7 @@ const ruleTop = 'border-t border-line';
               class="lead__tab group relative flex rounded-none items-baseline gap-3 w-full px-4 py-[0.8rem] text-ink-dim text-left hover:text-ink aria-selected:bg-surface aria-selected:text-ink focus-visible:outline-2 focus-visible:outline-flow focus-visible:-outline-offset-2"
               id={`lead-tab-${i}`}
               aria-controls={`lead-panel-${i}`}
-              aria-selected={String(i === 0)}
+              aria-selected={i === 0 ? 'true' : 'false'}
               tabindex={i === 0 ? 0 : -1}
             >
               <span class="text-ink-faint font-mono text-[0.75rem] group-aria-selected:text-volt" aria-hidden="true">
