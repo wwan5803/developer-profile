@@ -196,7 +196,7 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                     />
                     <span class={`${mono} flex flex-wrap items-baseline gap-x-[0.5em] uppercase text-ink-dim`}>
                       <time datetime={ymOf(it.s)}>{fmtMonth(ymOf(it.s))}</time> <span aria-hidden="true">–</span>
-                      <span class="visually-hidden">to</span>{' '}
+                      <span class="sr-only">to</span>{' '}
                       {r.end ? <time datetime={ymOf(it.e)}>{fmtMonth(ymOf(it.e))}</time> : <span>Present</span>}{' '}
                       <span
                         class="text-(--era) before:content-['·'] before:mr-[0.5em] before:text-ink-faint"
@@ -204,13 +204,13 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                         data-tl-dur={r.end ? undefined : ''}
                       >
                         <span aria-hidden="true">{dur(it.months)}</span>
-                        <span class="visually-hidden">, {durLong(it.months)}</span>
+                        <span class="sr-only">, {durLong(it.months)}</span>
                       </span>
                     </span>{' '}
                     <h3 class="timeline__title flex flex-wrap items-baseline gap-x-[0.6em] text-step-1 leading-snug text-ink wrap-anywhere">
                       <span>{r.title}</span>{' '}
                       <span class="timeline__company text-step-0 text-(--era)">
-                        <span class="visually-hidden">at </span>
+                        <span class="sr-only">at </span>
                         {r.company}
                       </span>
                     </h3>{' '}
