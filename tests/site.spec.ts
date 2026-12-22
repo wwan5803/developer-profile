@@ -244,6 +244,14 @@ for (const width of [320, 768, 1280]) {
   });
 }
 
+test('/ prints the impact meters in full before they scroll into view', async ({ page }) => {
+  await open(page, '/');
+  const tick = page.locator('#impact [data-lit]').first();
+  await expect(tick).toHaveCSS('opacity', '0.12');
+  await page.emulateMedia({ media: 'print' });
+  await expect(tick).toHaveCSS('opacity', '1');
+});
+
 test('/cv/ prints on two A4 pages', async ({ page }) => {
   await open(page, '/cv/');
   const pdf: string = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');

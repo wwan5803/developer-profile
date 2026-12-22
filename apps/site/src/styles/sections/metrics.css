@@ -14,9 +14,12 @@
 }
 
 /* Before the motion layer reveals the panel, lit ticks sit dark. If JS or
-   motion is off this rule never applies, so the meters show full. */
-:root.is-ready:not([data-reduced-motion]) [data-reveal='stagger']:not(.is-in) [data-lit] {
-  opacity: 0.12;
+   motion is off this rule never applies, so the meters show full, and print
+   always shows them full. */
+@media screen {
+  :root.is-ready:not([data-reduced-motion]) [data-reveal='stagger']:not(.is-in) [data-lit] {
+    opacity: 0.12;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
