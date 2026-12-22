@@ -232,6 +232,18 @@ test('a dossier switches decision records by keyboard, and its diagram pins and 
   await expect(dialog.getByText(/^Step 1 of \d+:/)).toBeAttached();
 });
 
+test('a narrow diagram scrolls as a named region, and stops once the window is wide', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, '/#case-conductor-v2--architecture');
+  const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const region = dialog.getByRole('region', { name: /scrolls horizontally/ });
+  await expect(region).toBeVisible();
+  await expect(dialog.getByText('Swipe to explore the diagram')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(region).toHaveCount(0);
+  await expect(dialog.getByText('Swipe to explore the diagram')).toBeHidden();
+});
+
 for (const width of [320, 768, 1280]) {
   test(`nothing is cut off at ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
