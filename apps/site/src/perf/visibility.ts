@@ -6,7 +6,8 @@ const io = new IntersectionObserver(
     for (const e of entries) {
       const h = handlers.get(e.target);
       if (!h) continue;
-      if (e.isIntersecting) h.enter(); else h.leave?.();
+      if (e.isIntersecting) h.enter();
+      else h.leave?.();
     }
   },
   { rootMargin: '100px 0px' },
@@ -16,5 +17,8 @@ const io = new IntersectionObserver(
 export function whenVisible(el: Element, onEnter: () => void, onLeave?: () => void): () => void {
   handlers.set(el, { enter: onEnter, leave: onLeave });
   io.observe(el);
-  return () => { io.unobserve(el); handlers.delete(el); };
+  return () => {
+    io.unobserve(el);
+    handlers.delete(el);
+  };
 }

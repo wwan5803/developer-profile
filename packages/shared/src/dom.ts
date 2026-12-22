@@ -6,18 +6,6 @@ export const esc = (s: string | number): string => String(s).replace(/[&<>"']/g,
 /** Zero-pads a number to two digits: 3 → "03". */
 export const pad2 = (n: number): string => String(n).padStart(2, '0');
 
-/** Builds an element from an HTML string. */
-export function html<T extends Element = HTMLElement>(markup: string): T {
-  const t = document.createElement('template');
-  t.innerHTML = markup.trim();
-  return t.content.firstElementChild as T;
-}
-
-export const $ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) =>
-  root.querySelector<T>(sel);
-export const $$ = <T extends Element = HTMLElement>(sel: string, root: ParentNode = document) =>
-  Array.from(root.querySelectorAll<T>(sel));
-
 /** Formats YYYY-MM as "Mon YYYY"; null renders as "Present". */
 export function fmtMonth(ym: string | null): string {
   if (!ym) return 'Present';

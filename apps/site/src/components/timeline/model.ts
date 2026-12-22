@@ -3,13 +3,18 @@
 import { fmtMonth, pad2 } from '@profile/shared/dom';
 import type { Role } from '@profile/shared/types';
 
-export const ERA_LABEL = { early: 'Early career', frontend: 'Frontend', fullstack: 'Full-stack', lead: 'Lead' } as const;
+export const ERA_LABEL = {
+  early: 'Early career',
+  frontend: 'Frontend',
+  fullstack: 'Full-stack',
+  lead: 'Lead',
+} as const;
 export type Era = keyof typeof ERA_LABEL;
 
 /** The y position of the main line and the parallel wire, in % of the track's height. */
 export const LANE_Y = [44, 18] as const;
 
-export interface Item {
+interface Item {
   role: Role;
   /** Position in chronological (oldest-first) order. */
   idx: number;
@@ -102,7 +107,8 @@ export function wireMarkup(items: Segment[], t0: number, live: boolean): string 
   for (const { s, e, lane, era } of items) {
     const [x1, x2, y] = [s - t0, e + 1 - t0, LANE_Y[lane]];
     if (lane === 0) {
-      if (!live && lastEnd !== undefined && s > lastEnd + 1) out += `<path class="timeline__gap" d="M${lastEnd + 1 - t0} ${y}H${x1}"/>`;
+      if (!live && lastEnd !== undefined && s > lastEnd + 1)
+        out += `<path class="timeline__gap" d="M${lastEnd + 1 - t0} ${y}H${x1}"/>`;
       lastEnd = Math.max(lastEnd ?? e, e);
     } else if (!live) {
       // Drop lines tie the parallel wire back to the main line.

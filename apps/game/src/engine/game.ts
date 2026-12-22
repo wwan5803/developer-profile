@@ -242,7 +242,7 @@ export class Game {
       bloom: this.view.bloomOn,
       drops: this.view.drops,
       state: this.state,
-      stage: this.idx >= 0 ? this.stages[this.idx]?.meta.id ?? '-' : '-',
+      stage: this.idx >= 0 ? (this.stages[this.idx]?.meta.id ?? '-') : '-',
       speed: this.speed,
     };
   }
@@ -257,7 +257,17 @@ export class Game {
     this.baseFov = aspect >= 1.2 ? 55 : Math.min(80, 55 + (1.2 - aspect) * 34);
     // How much of the player's lateral offset the camera follows. Low values
     // keep the world from swinging, at the cost of a slightly wider shot.
-    this.follow = this.reduced ? (this.portrait ? 0.34 : 0.24) : this.comfort ? (this.portrait ? 0.4 : 0.3) : this.portrait ? 0.5 : 0.38;
+    this.follow = this.reduced
+      ? this.portrait
+        ? 0.34
+        : 0.24
+      : this.comfort
+        ? this.portrait
+          ? 0.4
+          : 0.3
+        : this.portrait
+          ? 0.5
+          : 0.38;
     const tanV = Math.tan((this.baseFov * Math.PI) / 360);
     const needW = BOUNDS.x * (1 - this.follow) + 1.3;
     const needH = BOUNDS.y * (1 - this.follow) + 1.6;
@@ -436,7 +446,7 @@ export class Game {
   // ---- Stage context ------------------------------------------------------------
 
   private makeCtx(stage: Stage, root: Group, i: number): StageContext {
-    const game = this;
+    const speed = () => this.speed; // A getter's own `this` is the context object.
     return {
       scene: this.scene,
       root,
@@ -449,7 +459,7 @@ export class Game {
       role: roleFor(this.roles, stage, i),
       player: { pos: this.player.pos, radius: PLAYER_RADIUS },
       get speed() {
-        return game.speed;
+        return speed();
       },
       emit: (e: GameEvent) => this.emit(e),
     };
@@ -653,7 +663,7 @@ export class Game {
     // Steering target.
     let tx: number;
     let ty: number;
-    let ease = 7;
+    let ease: number;
     const flying = this.state === 'transition' || this.state === 'play';
     if (flying && !this.autopilot) {
       // Manual steering is low-passed too: pointer and drag input arrive in

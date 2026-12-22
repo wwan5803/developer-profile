@@ -5,10 +5,6 @@
   --card-pad: clamp(1rem, 0.6rem + 1.6vw, 1.75rem);
 }
 
-/* Overrides .btn, which is unlayered and so beats utilities. */
-.build__ctl { min-height: 2.5rem; padding-inline: 1em; }
-.build__ctl[aria-pressed='true'] { color: var(--volt-ink); background: var(--volt); border-color: var(--volt); }
-
 /* ---- Rail ----------------------------------------------------------------
    Seven equal columns; dot centres sit at (i + 0.5) / 7 of the width, so the
    track runs from 1/14 to 13/14, and the rework arc spans Build to Steer.
@@ -28,7 +24,9 @@
   height: 2px;
   background: var(--line-strong);
 }
-.build__rail-wrap::before { right: calc(100% / 14); }
+.build__rail-wrap::before {
+  right: calc(100% / 14);
+}
 .build__fill {
   width: calc(100% * 12 / 14 * var(--p));
   background: var(--charge);
@@ -47,7 +45,10 @@
   text-align: center;
   white-space: nowrap;
 }
-.build__st--me { --own: var(--flow); --own-glow: var(--flow-glow); }
+.build__st--me {
+  --own: var(--flow);
+  --own-glow: var(--flow-glow);
+}
 .build__dot {
   width: var(--dot);
   height: var(--dot);
@@ -55,7 +56,11 @@
   border-radius: 50%;
   background: var(--bg);
   border: 2px solid color-mix(in srgb, var(--own) 45%, transparent);
-  transition: background-color var(--dur-base), border-color var(--dur-base), box-shadow var(--dur-base), transform var(--dur-base) var(--ease-spring);
+  transition:
+    background-color var(--dur-base),
+    border-color var(--dur-base),
+    box-shadow var(--dur-base),
+    transform var(--dur-base) var(--ease-spring);
 }
 .build__st-l,
 .build__st-o {
@@ -66,16 +71,27 @@
   color: var(--ink-faint);
   transition: color var(--dur-base);
 }
-.build__st-o { font-size: 0.62rem; letter-spacing: 0.12em; color: color-mix(in srgb, var(--own) 60%, transparent); }
-.build__st.is-done .build__dot { background: color-mix(in srgb, var(--own) 55%, transparent); border-color: transparent; }
+.build__st-o {
+  font-size: 0.62rem;
+  letter-spacing: 0.12em;
+  color: color-mix(in srgb, var(--own) 60%, transparent);
+}
+.build__st.is-done .build__dot {
+  background: color-mix(in srgb, var(--own) 55%, transparent);
+  border-color: transparent;
+}
 .build__st.is-active .build__dot {
   background: var(--own);
   border-color: var(--own);
   box-shadow: var(--own-glow);
   transform: scale(1.4);
 }
-.build__st.is-active .build__st-l { color: var(--ink); }
-.build__st.is-active .build__st-o { color: var(--own); }
+.build__st.is-active .build__st-l {
+  color: var(--ink);
+}
+.build__st.is-active .build__st-o {
+  color: var(--own);
+}
 
 .build__arc {
   position: absolute;
@@ -98,7 +114,11 @@
   animation: build-flow 0.6s linear infinite;
 }
 /* The dash pattern runs right to left, from Steer back to Build. */
-@keyframes build-flow { to { stroke-dashoffset: 18; } }
+@keyframes build-flow {
+  to {
+    stroke-dashoffset: 18;
+  }
+}
 .build__arc-l,
 .build__legend {
   position: absolute;
@@ -109,24 +129,72 @@
   color: var(--ink-faint);
   white-space: nowrap;
 }
-.build__arc-l { left: calc(100% * 6 / 14); transform: translateX(-50%); transition: color var(--dur-base); }
-.build[data-station='steer'] .build__arc-l { color: var(--flow); }
-.build__legend { right: 0; display: flex; align-items: center; gap: 0.5em; text-transform: uppercase; }
-.build__legend i { width: 8px; height: 8px; border-radius: 50%; }
-.build__legend i.is-me { background: var(--flow); }
-.build__legend i.is-agents { background: var(--volt); margin-left: 0.6em; }
+.build__arc-l {
+  left: calc(100% * 6 / 14);
+  transform: translateX(-50%);
+  transition: color var(--dur-base);
+}
+.build[data-station='steer'] .build__arc-l {
+  color: var(--flow);
+}
+.build__legend {
+  right: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  text-transform: uppercase;
+}
+.build__legend i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.build__legend i.is-me {
+  background: var(--flow);
+}
+.build__legend i.is-agents {
+  background: var(--volt);
+  margin-left: 0.6em;
+}
 
-@keyframes build-in { from { opacity: 0; transform: translateY(4px); } }
+@keyframes build-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
 
 /* ---- Example chart ------------------------------------------------------ */
-.build__chart-svg { display: block; width: 100%; height: auto; overflow: visible; }
-.build__chart-svg text { font-family: var(--font-mono); font-size: 11px; fill: var(--ink-faint); }
-.build__chart-zero { stroke: var(--line); }
-.build__chart-ref { stroke-width: 1; stroke-dasharray: 5 5; }
-.build__chart-ref.is-volt { stroke: var(--volt-dim); }
-.build__chart-ref.is-heat { stroke: rgb(var(--heat-rgb) / 0.7); }
-.build__chart-svg .build__chart-ref-label.is-volt { fill: var(--volt); }
-.build__chart-svg .build__chart-ref-label.is-heat { fill: var(--heat); }
+.build__chart-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.build__chart-svg text {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  fill: var(--ink-faint);
+}
+.build__chart-zero {
+  stroke: var(--line);
+}
+.build__chart-ref {
+  stroke-width: 1;
+  stroke-dasharray: 5 5;
+}
+.build__chart-ref.is-volt {
+  stroke: var(--volt-dim);
+}
+.build__chart-ref.is-heat {
+  stroke: rgb(var(--heat-rgb) / 0.7);
+}
+.build__chart-svg .build__chart-ref-label.is-volt {
+  fill: var(--volt);
+}
+.build__chart-svg .build__chart-ref-label.is-heat {
+  fill: var(--heat);
+}
 .build__chart-line {
   fill: none;
   stroke: var(--flow);
@@ -144,35 +212,79 @@
   animation-duration: calc(var(--chart-ms) * 1ms * (var(--t1) - var(--t0)) / 100);
   animation-delay: calc(var(--chart-ms) * 1ms * var(--t0) / 100);
 }
-@keyframes build-draw { to { stroke-dashoffset: 0; } }
+@keyframes build-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
 .build__chart-ev {
   opacity: 0;
   animation: build-pop var(--dur-base) var(--ease-out-expo) forwards;
   animation-delay: calc(var(--chart-ms) * 1ms * var(--t) / 100);
 }
-@keyframes build-pop { to { opacity: 1; } }
-.build__chart-ev line { stroke: var(--line-strong); stroke-dasharray: 2 4; }
-.build__chart-svg .build__chart-ev text { fill: var(--ink-dim); }
-.build__chart-svg .build__chart-ev.is-ok text { fill: var(--volt); }
-.build__chart-svg .build__chart-ev.is-crit text { fill: var(--heat); }
-.build__chart-ev.is-crit line { stroke: rgb(var(--heat-rgb) / 0.6); }
+@keyframes build-pop {
+  to {
+    opacity: 1;
+  }
+}
+.build__chart-ev line {
+  stroke: var(--line-strong);
+  stroke-dasharray: 2 4;
+}
+.build__chart-svg .build__chart-ev text {
+  fill: var(--ink-dim);
+}
+.build__chart-svg .build__chart-ev.is-ok text {
+  fill: var(--volt);
+}
+.build__chart-svg .build__chart-ev.is-crit text {
+  fill: var(--heat);
+}
+.build__chart-ev.is-crit line {
+  stroke: rgb(var(--heat-rgb) / 0.6);
+}
 
 /* ---- Small screens ------------------------------------------------------ */
 @media (max-width: 640px) {
-  .build__rail-wrap { --rail-top: 1.6rem; }
-  .build__arc, .build__arc-l, .build__legend { display: none; }
+  .build__rail-wrap {
+    --rail-top: 1.6rem;
+  }
+  .build__arc,
+  .build__arc-l,
+  .build__legend {
+    display: none;
+  }
   /* Seven labels do not fit: show only the active one. */
-  .build__st-o { visibility: hidden; }
-  .build__st-l { visibility: hidden; font-size: 0.6rem; }
-  .build__st.is-active :is(.build__st-l, .build__st-o) { visibility: visible; }
+  .build__st-o {
+    visibility: hidden;
+  }
+  .build__st-l {
+    visibility: hidden;
+    font-size: 0.6rem;
+  }
+  .build__st.is-active :is(.build__st-l, .build__st-o) {
+    visibility: visible;
+  }
   /* Chart text would shrink to unreadable; the log above carries the events. */
-  .build__chart-svg .build__chart-ev text { display: none; }
-  .build__chart-svg text { font-size: 22px; }
+  .build__chart-svg .build__chart-ev text {
+    display: none;
+  }
+  .build__chart-svg text {
+    font-size: 22px;
+  }
 }
 
 /* ---- Reduced motion: every step lands at once ---------------------------- */
 @media (prefers-reduced-motion: reduce) {
-  .build *, .build *::before, .build *::after { animation: none !important; }
-  .build__chart-line { stroke-dashoffset: 0; }
-  .build__chart-ev { opacity: 1; }
+  .build *,
+  .build *::before,
+  .build *::after {
+    animation: none !important;
+  }
+  .build__chart-line {
+    stroke-dashoffset: 0;
+  }
+  .build__chart-ev {
+    opacity: 1;
+  }
 }

@@ -4,7 +4,14 @@ import { PALETTE } from './palette';
 
 const POOL = 8;
 
-interface Burst { mesh: Mesh; mat: MeshBasicMaterial; age: number; life: number; size: number; drift: boolean }
+interface Burst {
+  mesh: Mesh;
+  mat: MeshBasicMaterial;
+  age: number;
+  life: number;
+  size: number;
+  drift: boolean;
+}
 
 export class Fx {
   readonly group = new Group();

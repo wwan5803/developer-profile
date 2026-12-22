@@ -7,12 +7,35 @@
 // mirrors the same formulas only for objects near z = 0. In comfort mode the
 // walls never breathe and no light waves run down the tunnel: the heartbeat is
 // a calm ECG glow and the distant heart's pulse, and the speed lines are few.
-import { AdditiveBlending, BackSide, Color, CylinderGeometry, Mesh, NormalBlending, PlaneGeometry, Points, Vector4, type InstancedBufferAttribute } from 'three';
+import {
+  AdditiveBlending,
+  BackSide,
+  Color,
+  CylinderGeometry,
+  Mesh,
+  NormalBlending,
+  PlaneGeometry,
+  Points,
+  Vector4,
+  type InstancedBufferAttribute,
+} from 'three';
 import type { GameEvent, Stage, StageContext } from '../contract';
 import { profile } from '@profile/shared/profile';
 import { STAGE_META } from './meta';
 import { CRASH_FREE_METRIC, HIGHLIGHTS } from './_lookups';
-import { Bin, GLSL_FOG, GLSL_OUT, calmMode, clamp01, fogUniforms, instanced, pixelScale, pointCloud, rng, tier } from './kit/core';
+import {
+  Bin,
+  GLSL_FOG,
+  GLSL_OUT,
+  calmMode,
+  clamp01,
+  fogUniforms,
+  instanced,
+  pixelScale,
+  pointCloud,
+  rng,
+  tier,
+} from './kit/core';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
 import { RingLayer, type RingSpec } from './kit/rings';
@@ -43,13 +66,59 @@ interface Wave {
 
 // Every wave leaves at least one clear gap of ≥ 1.5 units for the player.
 const WAVES: Wave[] = [
-  { s: 105, clusters: [{ x: 0, y: 0, drift: 0 }, { x: -6.3, y: 2.6, drift: 0, ambient: true }] },
-  { s: 135, clusters: [{ x: -2.6, y: 0.2, drift: 0 }, { x: 2.6, y: -0.2, drift: 0 }] },
-  { s: 165, clusters: [{ x: -1.6, y: 1.1, drift: 0 }, { x: 1.6, y: -1.1, drift: 0 }, { x: 6.4, y: -2.4, drift: 0, ambient: true }] },
-  { s: 220, clusters: [{ x: -2.9, y: 0.9, drift: 0 }, { x: 0, y: -1.3, drift: 0 }, { x: 2.9, y: 0.9, drift: 0 }] },
-  { s: 250, clusters: [{ x: 0, y: -0.2, drift: 1.7 }, { x: -6.4, y: -2.2, drift: 0, ambient: true }] },
-  { s: 290, clusters: [{ x: -2.4, y: 1.2, drift: 0 }, { x: 2.4, y: -1.2, drift: 0 }, { x: 0, y: 0, drift: 0, n: 0.7 }] },
-  { s: 315, clusters: [{ x: -0.9, y: 0, drift: 0 }, { x: 0.9, y: 0, drift: 0 }, { x: 6.3, y: 2.5, drift: 0, ambient: true }] },
+  {
+    s: 105,
+    clusters: [
+      { x: 0, y: 0, drift: 0 },
+      { x: -6.3, y: 2.6, drift: 0, ambient: true },
+    ],
+  },
+  {
+    s: 135,
+    clusters: [
+      { x: -2.6, y: 0.2, drift: 0 },
+      { x: 2.6, y: -0.2, drift: 0 },
+    ],
+  },
+  {
+    s: 165,
+    clusters: [
+      { x: -1.6, y: 1.1, drift: 0 },
+      { x: 1.6, y: -1.1, drift: 0 },
+      { x: 6.4, y: -2.4, drift: 0, ambient: true },
+    ],
+  },
+  {
+    s: 220,
+    clusters: [
+      { x: -2.9, y: 0.9, drift: 0 },
+      { x: 0, y: -1.3, drift: 0 },
+      { x: 2.9, y: 0.9, drift: 0 },
+    ],
+  },
+  {
+    s: 250,
+    clusters: [
+      { x: 0, y: -0.2, drift: 1.7 },
+      { x: -6.4, y: -2.2, drift: 0, ambient: true },
+    ],
+  },
+  {
+    s: 290,
+    clusters: [
+      { x: -2.4, y: 1.2, drift: 0 },
+      { x: 2.4, y: -1.2, drift: 0 },
+      { x: 0, y: 0, drift: 0, n: 0.7 },
+    ],
+  },
+  {
+    s: 315,
+    clusters: [
+      { x: -0.9, y: 0, drift: 0 },
+      { x: 0.9, y: 0, drift: 0 },
+      { x: 6.3, y: 2.5, drift: 0, ambient: true },
+    ],
+  },
   { s: 342, clusters: [{ x: 0, y: -0.1, drift: 1.1, n: 1.5 }] },
 ];
 const SSR_GATES: RingSpec[] = [
@@ -147,7 +216,10 @@ function shieldLabels(role: StageContext['role']): string[] {
 function crashFact(role: StageContext['role']): string {
   const m = profile.metrics.find((x) => CRASH_FREE_METRIC.test(x.label));
   if (m) return m.context;
-  return role.highlights.find((h) => HIGHLIGHTS.centr.crashFree.test(h)) ?? 'Kept a 99%+ crash-free rate through a major front-end modernisation.';
+  return (
+    role.highlights.find((h) => HIGHLIGHTS.centr.crashFree.test(h)) ??
+    'Kept a 99%+ crash-free rate through a major front-end modernisation.'
+  );
 }
 
 // ---------------------------------------------------------------- tunnel
@@ -591,7 +663,10 @@ function buildShields(c: StageContext) {
   const n = SHIELDS.length;
   const data = new Float32Array(n * 4);
   SHIELDS.forEach((s, i) => data.set([s.x, s.y, s.s, i], i * 4));
-  const geo = instanced(new PlaneGeometry(1, 1), n, { aS: { data, size: 4 }, aGot: { data: new Float32Array(n).fill(-1), size: 1 } });
+  const geo = instanced(new PlaneGeometry(1, 1), n, {
+    aS: { data, size: 4 },
+    aGot: { data: new Float32Array(n).fill(-1), size: 1 },
+  });
   shieldState = geo.getAttribute('aGot') as InstancedBufferAttribute;
   const mat = bin.shader({
     uniforms: { ...u, uVolt: { value: new Color(c.palette.volt) }, ...fogUniforms(meta.fog) },
@@ -726,8 +801,20 @@ const stage: Stage = {
     // SSR gates are gates: volt, with the shared ring and reticle.
     rings = bin.add(new RingLayer(SSR_GATES, c, meta.fog));
     markers = bin.add(new Markers(SHIELDS.length + SSR_GATES.length + WARN + 4, c.palette, calm, meta.fog));
-    pills = bin.add(new LabelPills([...names.map((text) => ({ text })), { text: 'SSR boost' }], c.renderer, c.palette, 3));
-    c.root.add(buildHeart(c), buildTunnel(c), buildEmbers(c), buildSpeedLines(c), rings.mesh, buildBugs(c), buildShields(c), markers.mesh, pills.mesh);
+    pills = bin.add(
+      new LabelPills([...names.map((text) => ({ text })), { text: 'SSR boost' }], c.renderer, c.palette, 3),
+    );
+    c.root.add(
+      buildHeart(c),
+      buildTunnel(c),
+      buildEmbers(c),
+      buildSpeedLines(c),
+      rings.mesh,
+      buildBugs(c),
+      buildShields(c),
+      markers.mesh,
+      pills.mesh,
+    );
   },
 
   update(t, dt, p) {
@@ -854,7 +941,6 @@ const stage: Stage = {
     }
   },
 
-
   autopilot(out) {
     const c = ctx;
     if (!c || !bugDead || !shieldState) return false;
@@ -865,7 +951,8 @@ const stage: Stage = {
     for (let i = 0; i < SHIELDS.length; i++) {
       if (got[i] < 0) pilot.goal(SHIELDS[i].x, SHIELDS[i].y, dist - SHIELDS[i].s, true);
     }
-    for (let i = nextGate; i < SSR_GATES.length; i++) pilot.goal(SSR_GATES[i].x, SSR_GATES[i].y, dist - SSR_GATES[i].s, true);
+    for (let i = nextGate; i < SSR_GATES.length; i++)
+      pilot.goal(SSR_GATES[i].x, SSR_GATES[i].y, dist - SSR_GATES[i].s, true);
     // Bugs orbit, so test each one where it will be when it arrives.
     const dead = bugDead.array as Float32Array;
     for (let i = 0; i < bugCount; i++) {

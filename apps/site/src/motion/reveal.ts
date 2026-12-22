@@ -15,13 +15,16 @@ function fire(el: Element) {
 
 /** Runs `cb` once when `el` enters the viewport. All motion modules share this one observer. */
 export function onceVisible(el: Element, cb: Cb) {
-  io ||= new IntersectionObserver(
-    (entries) => entries.forEach((e) => e.isIntersecting && fire(e.target)),
-    { threshold: 0.15, rootMargin: '0px 0px -10% 0px' },
-  );
+  io ||= new IntersectionObserver((entries) => entries.forEach((e) => e.isIntersecting && fire(e.target)), {
+    threshold: 0.15,
+    rootMargin: '0px 0px -10% 0px',
+  });
   const list = cbs.get(el);
   if (list) list.push(cb);
-  else { cbs.set(el, [cb]); io.observe(el); }
+  else {
+    cbs.set(el, [cb]);
+    io.observe(el);
+  }
 }
 
 const listeners: Cb[] = [];
@@ -35,7 +38,10 @@ function reveal(el: HTMLElement) {
 
 export function initReveal(reduced: boolean) {
   const els = Array.from(document.querySelectorAll<HTMLElement>('[data-reveal]'));
-  if (reduced) { els.forEach(reveal); return; }
+  if (reduced) {
+    els.forEach(reveal);
+    return;
+  }
   document.documentElement.classList.add('motion');
   for (const el of els) {
     // Stagger children start their reveal one after another (--i in site.css).

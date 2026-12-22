@@ -33,7 +33,14 @@
   }
   body {
     margin: 0;
-    font: 400 9.4pt/1.4 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Arial, sans-serif;
+    font:
+      400 9.4pt/1.4 'Inter',
+      system-ui,
+      -apple-system,
+      'Segoe UI',
+      Roboto,
+      Arial,
+      sans-serif;
     color: --theme(--color-paper-ink);
   }
   a {

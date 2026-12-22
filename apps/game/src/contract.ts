@@ -34,12 +34,12 @@ export const GLSL_OUT = /* glsl */ `
 export type Quality = 'high' | 'medium' | 'low';
 
 export interface Palette {
-  bg: number;   // #05070d
+  bg: number; // #05070d
   volt: number; // #c6ff3d, the primary accent and the player
   flow: number; // #3de0ff, the secondary accent
   heat: number; // #ff7a45, danger: bugs, crashes, red candles
-  ink: number;  // #e8ecf7
-  dim: number;  // #8a93ad
+  ink: number; // #e8ecf7
+  dim: number; // #8a93ad
 }
 
 export type GameEvent =
@@ -88,11 +88,11 @@ export interface StageMeta {
   id: string;
   /** Must match a Role.id in profile.ts. */
   roleId: string;
-  year: string;        // e.g. '2017'
-  world: string;       // e.g. 'Market canyon'
-  verb: string;        // a one-word mechanic shown big on the title card: 'Collect', 'Dodge'…
+  year: string; // e.g. '2017'
+  world: string; // e.g. 'Market canyon'
+  verb: string; // a one-word mechanic shown big on the title card: 'Collect', 'Dodge'…
   instruction: string; // a ≤ 8-word hint: 'Ride the green, dodge the red'
-  duration: number;    // seconds of play, ~14
+  duration: number; // seconds of play, ~14
   /** Scene background and fog colour for this world; the engine cross-fades between stages. */
   fog: { color: number; near: number; far: number };
   /**

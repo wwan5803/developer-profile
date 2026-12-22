@@ -1,5 +1,13 @@
 // A pooled additive particle system for pops and impacts (sk8tech, acy).
-import { AdditiveBlending, BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Points, ShaderMaterial } from 'three';
+import {
+  AdditiveBlending,
+  BufferAttribute,
+  BufferGeometry,
+  Color,
+  DynamicDrawUsage,
+  Points,
+  ShaderMaterial,
+} from 'three';
 import { GLSL_OUT } from './core';
 
 const SPARK_VERT = /* glsl */ `

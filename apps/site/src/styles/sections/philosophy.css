@@ -22,7 +22,9 @@
   background: var(--flow);
 }
 @media (max-width: 1099px) {
-  .philosophy__note::before { display: none; }
+  .philosophy__note::before {
+    display: none;
+  }
 }
 
 /* Tabs: a rail on the left edge that fills with volt on the selected tab. */
@@ -40,7 +42,9 @@
   transform-origin: top;
   transition: transform 0.45s var(--ease-out-expo);
 }
-.lead__tab[aria-selected='true']::after { transform: scaleY(1); }
+.lead__tab[aria-selected='true']::after {
+  transform: scaleY(1);
+}
 
 /* Panels share one grid cell and crossfade. */
 .lead__panel {
@@ -84,18 +88,29 @@
 }
 
 @keyframes loop-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 @keyframes loop-node {
-  0% { transform: scale(1.7); }
-  15%, 100% { transform: scale(1); }
+  0% {
+    transform: scale(1.7);
+  }
+  15%,
+  100% {
+    transform: scale(1);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .loop__pulse,
-  .loop__node { animation: none; }
+  .loop__node {
+    animation: none;
+  }
   .lead__panel,
-  .lead__tab::after { transition: none; }
+  .lead__tab::after {
+    transition: none;
+  }
 }
 
 @media print {

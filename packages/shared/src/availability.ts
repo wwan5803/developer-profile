@@ -9,7 +9,10 @@ export function availability(from: string, month: 'long' | 'short' = 'long', now
   const today = now.toLocaleDateString('sv-SE', { timeZone: TIME_ZONE });
   if (today >= from) return 'Available now';
   const day = new Date(`${from}T00:00:00Z`).toLocaleDateString('en-AU', {
-    day: 'numeric', month, year: 'numeric', timeZone: 'UTC',
+    day: 'numeric',
+    month,
+    year: 'numeric',
+    timeZone: 'UTC',
   });
   return `Available from ${day}`;
 }

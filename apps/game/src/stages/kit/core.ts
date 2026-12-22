@@ -54,7 +54,8 @@ export function smooth(a: number, b: number, x: number): number {
 // ─── Context ────────────────────────────────────────────────────────────────
 
 /** Picks the value for a quality tier. */
-export const tier = <T>(q: Quality, high: T, medium: T, low: T): T => (q === 'high' ? high : q === 'medium' ? medium : low);
+export const tier = <T>(q: Quality, high: T, medium: T, low: T): T =>
+  q === 'high' ? high : q === 'medium' ? medium : low;
 
 const SCALE: Record<Quality, number> = { high: 1, medium: 0.65, low: 0.35 };
 
@@ -204,7 +205,9 @@ export function labelAtlas(
   const canvas = document.createElement('canvas');
   const g = canvas.getContext('2d');
   if (g) g.font = o.font;
-  const widths = labels.map((l) => Math.min(o.width - 4, Math.ceil(o.cellW(g ? g.measureText(l).width : o.px * l.length * 0.6))));
+  const widths = labels.map((l) =>
+    Math.min(o.width - 4, Math.ceil(o.cellW(g ? g.measureText(l).width : o.px * l.length * 0.6))),
+  );
   const pos: number[] = [];
   let x = 0;
   let y = 0;

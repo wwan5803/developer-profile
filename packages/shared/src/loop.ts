@@ -28,14 +28,19 @@ function start() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) { cancelAnimationFrame(raf); raf = 0; } else start();
+  if (document.hidden) {
+    cancelAnimationFrame(raf);
+    raf = 0;
+  } else start();
 });
 
 /** Registers a per-frame callback on the shared loop. Returns an unsubscribe function. */
 export function addFrame(cb: FrameCb): () => void {
   callbacks.add(cb);
   start();
-  return () => { callbacks.delete(cb); };
+  return () => {
+    callbacks.delete(cb);
+  };
 }
 
 /** Returns a function that runs `cb` on the next frame, once, however often it is called before then. */

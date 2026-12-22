@@ -17,13 +17,17 @@ const source = (path: string) => readFileSync(new URL(`../${path}`, import.meta.
 const site = fileURLToPath(new URL('../apps/site/', import.meta.url));
 
 // Node can't load .tsx, so Vite loads the CV component, as it does in the build.
-const { module: cvModule } = await runnerImport<typeof import('../apps/site/src/components/Cv.tsx')>(`${site}src/components/Cv.tsx`, {
-  configFile: false,
-  root: site,
-  logLevel: 'silent',
-});
+const { module: cvModule } = await runnerImport<typeof import('../apps/site/src/components/Cv.tsx')>(
+  `${site}src/components/Cv.tsx`,
+  {
+    configFile: false,
+    root: site,
+    logLevel: 'silent',
+  },
+);
 /** The plain CV's HTML, as the build writes it into /cv/. */
-const renderCv = (p: Profile, siteUrl?: string) => renderToStaticMarkup(createElement(cvModule.Cv, { profile: p, siteUrl }));
+const renderCv = (p: Profile, siteUrl?: string) =>
+  renderToStaticMarkup(createElement(cvModule.Cv, { profile: p, siteUrl }));
 const caseIds = profile.caseStudies.map((c) => c.id);
 
 /** A copy of the profile with every string passed through `fn`. */
@@ -46,7 +50,8 @@ test('every case study id and in-page link points to something that exists', () 
 
   assert.equal(new Set(caseIds).size, caseIds.length, 'two case studies share an id');
   for (const role of profile.roles) {
-    for (const id of role.caseStudies ?? []) assert(caseIds.includes(id), `${role.id} names the missing case study ${id}`);
+    for (const id of role.caseStudies ?? [])
+      assert(caseIds.includes(id), `${role.id} names the missing case study ${id}`);
   }
 });
 
@@ -101,7 +106,9 @@ test('the plain CV includes every role and escapes profile text', () => {
     assert(cv.includes(`${esc(role.title)}</span> · ${esc(role.company)}`), `${role.id} is missing`);
   }
   // Markup in every field except the dates, which the template parses.
-  const hostile = renderCv(mapText((key, text) => (['start', 'end', 'availableFrom'].includes(key) ? text : `${text}<x y="1">`)));
+  const hostile = renderCv(
+    mapText((key, text) => (['start', 'end', 'availableFrom'].includes(key) ? text : `${text}<x y="1">`)),
+  );
   assert(hostile.includes('&lt;x y=&quot;1&quot;&gt;'));
   assert.doesNotMatch(hostile, /<x|y="1"/);
 });
@@ -118,19 +125,39 @@ test('every profile search in the game still finds its text', () => {
   for (const [roleId, patterns] of Object.entries(HIGHLIGHTS)) {
     const highlights = profile.roles.find((r) => r.id === roleId)?.highlights ?? [];
     for (const [name, pattern] of Object.entries(patterns)) {
-      assert(highlights.some((h) => pattern.test(h)), `no ${roleId} highlight matches "${name}" ${pattern}`);
+      assert(
+        highlights.some((h) => pattern.test(h)),
+        `no ${roleId} highlight matches "${name}" ${pattern}`,
+      );
     }
   }
-  assert(profile.metrics.some((m) => CRASH_FREE_METRIC.test(m.label)), 'no crash-free metric');
+  assert(
+    profile.metrics.some((m) => CRASH_FREE_METRIC.test(m.label)),
+    'no crash-free metric',
+  );
   const conductor = profile.caseStudies.find((c) => c.id === CONDUCTOR.id);
-  assert(conductor?.outcomes.some((o) => CONDUCTOR.outcome.test(o.label)), 'no operator time outcome');
+  assert(
+    conductor?.outcomes.some((o) => CONDUCTOR.outcome.test(o.label)),
+    'no operator time outcome',
+  );
   const amber = profile.caseStudies.find((c) => c.id === AMBER.id);
-  assert(amber?.diagram.nodes.some((n) => n.id === AMBER.hub), 'no hub node');
-  assert(profile.roles.some((r) => r.id === 'everest-amber' && AMBER.company.test(r.company)), 'no hub company');
+  assert(
+    amber?.diagram.nodes.some((n) => n.id === AMBER.hub),
+    'no hub node',
+  );
+  assert(
+    profile.roles.some((r) => r.id === 'everest-amber' && AMBER.company.test(r.company)),
+    'no hub company',
+  );
 });
 
 test('no page has a hard-coded availability date', () => {
-  for (const page of ['apps/site/src/layouts/Layout.astro', 'apps/site/src/components/Head.astro', 'apps/site/src/pages/cv.astro', 'apps/game/index.html']) {
+  for (const page of [
+    'apps/site/src/layouts/Layout.astro',
+    'apps/site/src/components/Head.astro',
+    'apps/site/src/pages/cv.astro',
+    'apps/game/index.html',
+  ]) {
     assert.doesNotMatch(
       source(page),
       /\bavailab|\b20\d\d-\d\d-\d\d|\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* 20\d\d/i,

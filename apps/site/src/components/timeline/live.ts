@@ -9,7 +9,8 @@ import { dur, durLong, type Era, isEnd, monthLabel, nowMonths, wireMarkup, years
 
 /** Short screens keep the list. */
 const LIVE_MQ = '(min-width: 900px) and (min-height: 620px)';
-const SUPPORTED = CSS.supports('animation-timeline: view()') && CSS.supports('animation-range: contain 0% contain 100%');
+const SUPPORTED =
+  CSS.supports('animation-timeline: view()') && CSS.supports('animation-range: contain 0% contain 100%');
 const PX_PER_YEAR = 150;
 /** The track keeps this gap at both ends, and the current rides at 42% of the view. */
 const PAD = 28;
@@ -40,7 +41,12 @@ function extendToToday(timeline: HTMLElement, stops: HTMLButtonElement[], labels
   }
   timeline.dataset.t1 = String(t1);
   timeline.style.setProperty('--span', String(t1 - t0));
-  const segments = stops.map(({ dataset: d }) => ({ s: Number(d.s), e: Number(d.e), lane: Number(d.lane) as 0 | 1, era: d.era as Era }));
+  const segments = stops.map(({ dataset: d }) => ({
+    s: Number(d.s),
+    e: Number(d.e),
+    lane: Number(d.lane) as 0 | 1,
+    era: d.era as Era,
+  }));
   timeline.querySelectorAll('.timeline__wire').forEach((svg, i) => {
     svg.setAttribute('viewBox', `0 0 ${t1 - t0} 100`);
     svg.innerHTML = wireMarkup(segments, t0, i === 1);
@@ -114,7 +120,13 @@ export function mountTimeline(timeline: HTMLElement): void {
     const r0 = clamp((viewW * RIDE - PAD) / trackW, 0, 1);
     const r1 = Math.max(r0 + 1e-4, clamp((viewW * RIDE - (viewW - trackW - PAD)) / trackW, 0, 1));
     track.style.width = `${trackW}px`;
-    const vars = { '--tl-w': `${trackW}px`, '--tl-x0': `${trackX(r0)}px`, '--tl-x1': `${trackX(r1)}px`, '--tl-r0': `${r0 * 100}%`, '--tl-r1': `${r1 * 100}%` };
+    const vars = {
+      '--tl-w': `${trackW}px`,
+      '--tl-x0': `${trackX(r0)}px`,
+      '--tl-x1': `${trackX(r1)}px`,
+      '--tl-r0': `${r0 * 100}%`,
+      '--tl-r1': `${r1 * 100}%`,
+    };
     for (const [k, v] of Object.entries(vars)) timeline.style.setProperty(k, v);
     // Hide duration labels that would not fit their segment.
     roles.forEach((r, k) => labels[k].classList.toggle('is-tight', ((r.e - r.s + 1) / span) * trackW < 52));
@@ -131,7 +143,8 @@ export function mountTimeline(timeline: HTMLElement): void {
       clock.textContent = monthLabel(month);
       stops.forEach((b, k) => b.classList.toggle('is-live', roles[k].s <= month));
     }
-    if (lock.idx >= 0 && performance.now() < lock.until && Math.abs(prog - lock.prog) > 0.002) return setActive(lock.idx);
+    if (lock.idx >= 0 && performance.now() < lock.until && Math.abs(prog - lock.prog) > 0.002)
+      return setActive(lock.idx);
     lock.idx = -1;
     setActive(roleAt(t0 + prog * span));
   };

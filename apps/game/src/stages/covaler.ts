@@ -456,7 +456,9 @@ function buildChart(role: StageContext['role']) {
   canvas.width = 1024;
   canvas.height = 128;
   const g = canvas.getContext('2d')!;
-  const product = HIGHLIGHTS.covaler.product.test(role.highlights.join(' ')) ? 'NARRATIIVE' : role.company.toUpperCase();
+  const product = HIGHLIGHTS.covaler.product.test(role.highlights.join(' '))
+    ? 'NARRATIIVE'
+    : role.company.toUpperCase();
   g.font = '700 54px "JetBrains Mono", ui-monospace, Menlo, monospace';
   g.textBaseline = 'middle';
   g.shadowColor = '#3de0ff';
@@ -574,8 +576,7 @@ function buildChart(role: StageContext['role']) {
 function buildPackets() {
   const n = PACKETS * TRAIL;
   const slot = new Float32Array(n * 2);
-  for (let i = 0; i < PACKETS; i++)
-    for (let j = 0; j < TRAIL; j++) slot.set([i, j / (TRAIL - 1)], (i * TRAIL + j) * 2);
+  for (let i = 0; i < PACKETS; i++) for (let j = 0; j < TRAIL; j++) slot.set([i, j / (TRAIL - 1)], (i * TRAIL + j) * 2);
   for (let i = 0; i < PACKETS; i++) {
     packetFrom.push(new Vector3());
     packetTo.push(new Vector3());
@@ -668,12 +669,18 @@ const stage: Stage = {
     barHeight.fill(0);
     for (let i = 0; i < RING_N; i++) {
       const k = i / (RING_N - 1);
-      barHeight[i] = Math.min(0.95, Math.max(0.12, 0.22 + 0.6 * k + 0.13 * Math.sin(i * 1.9) + 0.06 * Math.sin(i * 4.3)));
+      barHeight[i] = Math.min(
+        0.95,
+        Math.max(0.12, 0.22 + 0.6 * k + 0.13 * Math.sin(i * 1.9) + 0.06 * Math.sin(i * 4.3)),
+      );
     }
     const pick = (re: RegExp, fallback: string) => c.role.highlights.find((h) => re.test(h)) ?? fallback;
     facts.start(
       [
-        pick(HIGHLIGHTS.covaler.dashboard, 'Built the Narratiive Dashboard for filtering and visualising publisher data.'),
+        pick(
+          HIGHLIGHTS.covaler.dashboard,
+          'Built the Narratiive Dashboard for filtering and visualising publisher data.',
+        ),
         pick(HIGHLIGHTS.covaler.delivery, 'Implemented CI/CD with Buildkite and Docker, and integrated AWS services.'),
       ],
       [0.3, 0.72],
@@ -682,10 +689,27 @@ const stage: Stage = {
     // Filter rings are gates: volt, with the shared dashed ring and reticle.
     rings = bin.add(new RingLayer(ringSpecs, c, meta.fog));
     markers = bin.add(new Markers(8, c.palette, calm, meta.fog));
-    pills = bin.add(new LabelPills(names.map((text) => ({ text })), c.renderer, c.palette, 3));
+    pills = bin.add(
+      new LabelPills(
+        names.map((text) => ({ text })),
+        c.renderer,
+        c.palette,
+        3,
+      ),
+    );
     const chart = buildChart(c.role);
     chartFade = chart.fade;
-    c.root.add(buildSky(), buildRiver(c), buildPanels(c), buildThread(), rings.mesh, chart.mesh, buildPackets(), markers.mesh, pills.mesh);
+    c.root.add(
+      buildSky(),
+      buildRiver(c),
+      buildPanels(c),
+      buildThread(),
+      rings.mesh,
+      chart.mesh,
+      buildPackets(),
+      markers.mesh,
+      pills.mesh,
+    );
   },
 
   update(t, dt, p) {
@@ -760,7 +784,6 @@ const stage: Stage = {
 
     facts.update(c, p);
   },
-
 
   autopilot(out) {
     if (!ctx) return false;

@@ -95,9 +95,14 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   };
   const material = (vertexShader: string, fragmentShader: string, size?: number, defines?: Record<string, string>) =>
     new ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: false, blending: AdditiveBlending,
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: AdditiveBlending,
       uniforms: size === undefined ? shared : { ...shared, uSize: { value: size } },
-      vertexShader, fragmentShader, defines: defines ?? {},
+      vertexShader,
+      fragmentShader,
+      defines: defines ?? {},
     });
 
   const lineGeo = geometry({ position: [grid.linePos, 3], aProg: [grid.lineProg, 1], aEdge: [grid.lineEdge, 4] });
@@ -122,13 +127,22 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   // ---- State (all preallocated; the frame loop allocates nothing) ----
   let width = 0;
   let rect = canvas.getBoundingClientRect();
-  let visible = false, lost = false;
+  let visible = false,
+    lost = false;
   let t0 = -1;
-  let scrollTarget = 0, scroll = 0;
+  let scrollTarget = 0,
+    scroll = 0;
   // The pointer in client pixels and in normalised device coordinates, and how strongly it charges the field.
-  let pointerX = 0, pointerY = 0, ndcX = 0, ndcY = 0, strength = 0;
-  let pointerDirty = false, pointerActive = false;
-  let camOffX = 0, camOffY = 0, shiftX = 0;
+  let pointerX = 0,
+    pointerY = 0,
+    ndcX = 0,
+    ndcY = 0,
+    strength = 0;
+  let pointerDirty = false,
+    pointerActive = false;
+  let camOffX = 0,
+    camOffY = 0,
+    shiftX = 0;
   let rippleSlot = 0;
   const hit = new Vector3();
   const ray = new Vector3();
@@ -198,7 +212,9 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
   };
 
   let stopFrame: (() => void) | null = null;
-  const startLoop = () => { stopFrame ??= addFrame(frame); };
+  const startLoop = () => {
+    stopFrame ??= addFrame(frame);
+  };
   const stopLoop = () => {
     stopFrame?.();
     stopFrame = null;
@@ -266,19 +282,29 @@ export async function createHero(canvas: HTMLCanvasElement, opts: HeroOptions): 
     const r = canvas.getBoundingClientRect();
     return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
   };
-  const onLeave = () => { pointerActive = false; };
+  const onLeave = () => {
+    pointerActive = false;
+  };
   if (!reducedMotion) {
-    addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return; // no hover on touch
-      pointerX = e.clientX;
-      pointerY = e.clientY;
-      pointerActive = pointerDirty = true;
-    }, { passive: true });
-    addEventListener('click', (e) => {
-      // Clicks on the hero's links and buttons must not also fire a ripple.
-      if ((e.target as Element | null)?.closest?.('a,button,input,select,textarea,label,[tabindex]')) return;
-      if (inside(e.clientX, e.clientY)) hero.pulse(e.clientX, e.clientY);
-    }, { passive: true });
+    addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType === 'touch') return; // no hover on touch
+        pointerX = e.clientX;
+        pointerY = e.clientY;
+        pointerActive = pointerDirty = true;
+      },
+      { passive: true },
+    );
+    addEventListener(
+      'click',
+      (e) => {
+        // Clicks on the hero's links and buttons must not also fire a ripple.
+        if ((e.target as Element | null)?.closest?.('a,button,input,select,textarea,label,[tabindex]')) return;
+        if (inside(e.clientX, e.clientY)) hero.pulse(e.clientX, e.clientY);
+      },
+      { passive: true },
+    );
     addEventListener('blur', onLeave, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave, { passive: true });
   }

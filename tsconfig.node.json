@@ -1,5 +1,13 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": { "jsx": "react-jsx" },
-  "include": ["apps/game/vite.config.ts", "apps/site/astro.config.ts", "packages/shared/vite.ts", "playwright.config.ts", "tests", "scripts"]
+  "include": [
+    "apps/game/vite.config.ts",
+    "apps/site/astro.config.ts",
+    "packages/shared/vite.ts",
+    "playwright.config.ts",
+    "vite.config.ts",
+    "tests",
+    "scripts"
+  ]
 }

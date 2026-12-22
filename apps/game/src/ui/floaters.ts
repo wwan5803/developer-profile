@@ -32,14 +32,18 @@ interface Slot {
 export class Floaters {
   private slots: Slot[] = [];
 
-  constructor(root: HTMLElement, private reduced: boolean) {
+  constructor(
+    root: HTMLElement,
+    private reduced: boolean,
+  ) {
     for (let i = 0; i < MAX; i++) {
       const el = document.createElement('span');
       el.className = PILL;
       const label = document.createElement('b');
       label.className = 'font-bold';
       const sub = document.createElement('small');
-      sub.className = 'font-mono text-[0.72em] font-medium tracking-[0.04em] text-ink group-data-[kind=hit]:text-[#ffb08f]';
+      sub.className =
+        'font-mono text-[0.72em] font-medium tracking-[0.04em] text-ink group-data-[kind=hit]:text-[#ffb08f]';
       el.append(label, sub);
       root.appendChild(el);
       this.slots.push({ el, label, sub, anim: null, born: 0, x: 0, y: 0, w: 0 });

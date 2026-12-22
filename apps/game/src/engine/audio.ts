@@ -33,7 +33,8 @@ export class Sfx {
       if (this.ctx.state === 'suspended') void this.ctx.resume();
       return;
     }
-    const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    const AC =
+      window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
     this.master = this.ctx.createGain();
@@ -82,7 +83,10 @@ export class Sfx {
     f.frequency.setValueAtTime(220, t);
     f.frequency.exponentialRampToValueAtTime(2600, t + dur * 0.55);
     f.frequency.exponentialRampToValueAtTime(400, t + dur);
-    src.connect(f).connect(this.envelope(c, t, 0.5, dur * 0.45, dur)).connect(this.master!);
+    src
+      .connect(f)
+      .connect(this.envelope(c, t, 0.5, dur * 0.45, dur))
+      .connect(this.master!);
     src.start(t);
     src.stop(t + dur + 0.05);
   }
@@ -93,7 +97,16 @@ export class Sfx {
     const t = c.currentTime;
     if (t - this.lastBlip < 0.04) return;
     this.lastBlip = t;
-    this.tone(c, { type: 'triangle', at: t, freq: 660 * pitch, glide: [1320 * pitch, 0.08], peak: 0.28, attack: 0.01, release: 0.18, stop: 0.2 });
+    this.tone(c, {
+      type: 'triangle',
+      at: t,
+      freq: 660 * pitch,
+      glide: [1320 * pitch, 0.08],
+      peak: 0.28,
+      attack: 0.01,
+      release: 0.18,
+      stop: 0.2,
+    });
   }
 
   chime() {
@@ -109,7 +122,16 @@ export class Sfx {
     const c = this.ready();
     if (!c || !this.noise) return;
     const t = c.currentTime;
-    this.tone(c, { type: 'sine', at: t, freq: 140, glide: [42, 0.25], peak: 0.7, attack: 0.01, release: 0.35, stop: 0.4 });
+    this.tone(c, {
+      type: 'sine',
+      at: t,
+      freq: 140,
+      glide: [42, 0.25],
+      peak: 0.7,
+      attack: 0.01,
+      release: 0.35,
+      stop: 0.4,
+    });
     const n = c.createBufferSource();
     n.buffer = this.noise;
     const f = c.createBiquadFilter();

@@ -6,7 +6,10 @@ import type { Outcome, Profile } from './types';
 // Used by a CV section and by the game's Everest world, so each is written once.
 const agentSetup =
   'Designed and built my own AI agent setup: a developer agent, a tester agent and a reviewer agent that work in a loop until the tests pass and the review finds no critical problems.';
-const hardwareTests: Outcome = { value: '100%', label: 'Live hardware tests that put the battery back and confirmed it' };
+const hardwareTests: Outcome = {
+  value: '100%',
+  label: 'Live hardware tests that put the battery back and confirmed it',
+};
 
 export const profile: Profile = {
   identity: {
@@ -84,7 +87,8 @@ export const profile: Profile = {
       value: 6,
       suffix: '+',
       label: 'Companies & teams',
-      context: 'Consultancy, fintech, ad-tech, consumer fitness and energy, which means a wide range of codebases, users and constraints.',
+      context:
+        'Consultancy, fintech, ad-tech, consumer fitness and energy, which means a wide range of codebases, users and constraints.',
     },
   ],
 
@@ -164,8 +168,7 @@ export const profile: Profile = {
       start: '2021-08',
       end: '2023-07',
       location: 'Melbourne, VIC',
-      summary:
-        'Led the front-end redesign and modernisation of Centr’s flagship consumer fitness product.',
+      summary: 'Led the front-end redesign and modernisation of Centr’s flagship consumer fitness product.',
       highlights: [
         'Led the front-end redesign and modernisation across the flagship product.',
         'Improved SEO with server-side rendering using Next.js, Express and LiquidJS.',
@@ -221,17 +224,7 @@ export const profile: Profile = {
         'Took an outsourced React Native app to full release with Twilio and Firebase.',
         'Used Redux, ImmutableJS, Normalizr and server-side rendering with Node.js.',
       ],
-      stack: [
-        'React',
-        'Redux',
-        'React Native',
-        'Node.js',
-        'PHP',
-        'WordPress',
-        'Laravel',
-        'Twilio',
-        'Firebase',
-      ],
+      stack: ['React', 'Redux', 'React Native', 'Node.js', 'PHP', 'WordPress', 'Laravel', 'Twilio', 'Firebase'],
     },
     {
       id: 'sk8tech',
@@ -275,7 +268,6 @@ export const profile: Profile = {
         'Carried customer feedback back to developers and closed the loop with clients.',
       ],
       stack: [],
-
     },
   ],
 
@@ -307,7 +299,14 @@ export const profile: Profile = {
       ],
       diagram: {
         nodes: [
-          { id: 'vendors', label: 'Manufacturer clouds', sub: 'a different API per brand', x: 0, y: 3, kind: 'external' },
+          {
+            id: 'vendors',
+            label: 'Manufacturer clouds',
+            sub: 'a different API per brand',
+            x: 0,
+            y: 3,
+            kind: 'external',
+          },
           { id: 'onboarding', label: 'Onboarding', sub: 'device sign-up · OAuth', x: 3, y: 0, kind: 'service' },
           { id: 'poller', label: 'Telemetry poller', sub: 'reads devices often', x: 3, y: 3, kind: 'service' },
           { id: 'metadata', label: 'Metadata poller', sub: 'firmware · capacity', x: 3, y: 6, kind: 'service' },
@@ -335,7 +334,10 @@ export const profile: Profile = {
       decisions: [
         {
           question: 'What should happen when a manufacturer’s API doesn’t offer something the platform expects?',
-          options: ['Work around it inside that brand’s code', 'Record the gap, and say whether there is an alternative or it is a blocker'],
+          options: [
+            'Work around it inside that brand’s code',
+            'Record the gap, and say whether there is an alternative or it is a blocker',
+          ],
           chosen: 'Record the gap, and say whether there is an alternative or it is a blocker',
           why: 'A hidden workaround makes one brand behave differently without anyone knowing. A recorded gap lets the team choose to use an alternative, ask the manufacturer or change the shared interface.',
           tradeoff: 'It takes more analysis and discussion before any code is written.',
@@ -349,7 +351,8 @@ export const profile: Profile = {
           ],
           chosen: 'A scripted runner: dry-run plan, human approval, write, observe, always restore and read back',
           why: 'Devices do not always behave as documented. Some settings stay on after they should have ended, and some resets silently miss a value, so only a result we watched and read back counts as evidence.',
-          tradeoff: 'Tests are slower and need a person to approve live writes, but they cannot leave a customer’s battery in a changed state.',
+          tradeoff:
+            'Tests are slower and need a person to approve live writes, but they cannot leave a customer’s battery in a changed state.',
         },
         {
           question: 'How should we check the data manufacturers send back?',
@@ -451,7 +454,19 @@ export const profile: Profile = {
       ],
       lessons:
         'The biggest gains came from removing work rather than speeding it up, and writing decisions down kept the team aligned while doing it.',
-      stack: ['React', 'TypeScript', 'Node.js', 'Python', 'PostgreSQL', 'DSL', 'Playwright', 'Cucumber', 'GitLab CI/CD', 'Kubernetes', 'AWS'],
+      stack: [
+        'React',
+        'TypeScript',
+        'Node.js',
+        'Python',
+        'PostgreSQL',
+        'DSL',
+        'Playwright',
+        'Cucumber',
+        'GitLab CI/CD',
+        'Kubernetes',
+        'AWS',
+      ],
     },
     {
       id: 'centr-modernisation',
@@ -521,7 +536,17 @@ export const profile: Profile = {
       ],
       lessons:
         'Modernisation succeeds when it pays for itself along the way. Every structural change shipped next to a feature someone was waiting for.',
-      stack: ['React', 'Next.js', 'TypeScript', 'Express', 'LiquidJS', 'Stripe', 'Braze SDK', 'Google Optimize', 'Google Analytics'],
+      stack: [
+        'React',
+        'Next.js',
+        'TypeScript',
+        'Express',
+        'LiquidJS',
+        'Stripe',
+        'Braze SDK',
+        'Google Optimize',
+        'Google Analytics',
+      ],
     },
   ],
 

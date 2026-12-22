@@ -16,7 +16,16 @@ const person = {
   name: identity.name,
   jobTitle: identity.title,
   address: { '@type': 'PostalAddress', addressLocality: 'Melbourne', addressRegion: 'VIC', addressCountry: 'AU' },
-  knowsAbout: ['TypeScript', 'React', 'Node.js', 'Python', 'AWS', 'System integration', 'Energy platforms', 'AI-assisted engineering'],
+  knowsAbout: [
+    'TypeScript',
+    'React',
+    'Node.js',
+    'Python',
+    'AWS',
+    'System integration',
+    'Energy platforms',
+    'AI-assisted engineering',
+  ],
   alumniOf: [
     { '@type': 'CollegeOrUniversity', name: 'The University of Sydney' },
     { '@type': 'CollegeOrUniversity', name: 'Southern Cross University' },
@@ -42,31 +51,47 @@ const person = {
       />
     </Head>
     <script type="application/ld+json" is:inline set:html={JSON.stringify(person)} />
-    <noscript><style is:inline>body > :not(noscript) { display: none !important; }</style></noscript>
+    <noscript>
+      <style is:inline>
+        body > :not(noscript) {
+          display: none !important;
+        }
+      </style>
+    </noscript>
   </head>
   <body>
     <a
       class="fixed top-2xs left-2xs z-(--z-skip) px-s py-2xs rounded-sm bg-volt text-volt-ink font-mono text-step--1 font-medium tracking-[0.04em] uppercase no-underline -translate-y-[200%] focus:translate-none focus:outline-ink print:hidden"
-      href="#main">Skip to content</a
+      href="#main"
     >
+      Skip to content
+    </a>
     <noscript>
       <div class="grid gap-s max-w-[60ch] px-gutter py-xl" data-noscript>
         <h1 class="font-display text-step-4 font-medium leading-tight">Wesley Wang</h1>
         <p>Senior / Lead Software Engineer, Melbourne</p>
         <p>
-          This page needs JavaScript. You can still reach me by <a class="text-flow underline" href="mailto:wesleywang5803@gmail.com"
-            >email (wesleywang5803@gmail.com)</a
-          > or on <a class="text-flow underline" href="https://www.linkedin.com/in/wesleywang-tech/">LinkedIn</a>.
+          This page needs JavaScript. You can still reach me by{' '}
+          <a class="text-flow underline" href="mailto:wesleywang5803@gmail.com">
+            email (wesleywang5803@gmail.com)
+          </a>{' '}
+          or on{' '}
+          <a class="text-flow underline" href="https://www.linkedin.com/in/wesleywang-tech/">
+            LinkedIn
+          </a>
+          .
         </p>
       </div>
     </noscript>
     <div
       class="boot fixed inset-0 z-(--z-boot) grid place-items-center bg-bg pointer-events-none motion-reduce:hidden print:hidden"
       aria-hidden="true"
-    >
-    </div>
+    ></div>
     <Hud />
-    <div class="fixed inset-x-0 top-0 z-(--z-progress) h-[2px] pointer-events-none overflow-hidden print:hidden" aria-hidden="true">
+    <div
+      class="fixed inset-x-0 top-0 z-(--z-progress) h-[2px] pointer-events-none overflow-hidden print:hidden"
+      aria-hidden="true"
+    >
       <span class="progress-bar block size-full bg-(image:--charge) origin-left"></span>
     </div>
 

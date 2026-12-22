@@ -1,7 +1,6 @@
 export type Quality = 'high' | 'medium' | 'low';
 
-export const prefersReducedMotion = (): boolean =>
-  matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const prefersReducedMotion = (): boolean => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 let cached: Quality | null = null;
 
@@ -18,8 +17,10 @@ export function getQuality(): Quality {
   const coarse = matchMedia('(pointer: coarse)').matches;
 
   let score = 0;
-  if (mem >= 8) score += 2; else if (mem >= 4) score += 1;
-  if (cores >= 8) score += 2; else if (cores >= 4) score += 1;
+  if (mem >= 8) score += 2;
+  else if (mem >= 4) score += 1;
+  if (cores >= 8) score += 2;
+  else if (cores >= 4) score += 1;
   if (!small) score += 1;
   if (!coarse) score += 1;
   if (nav.connection?.saveData) score -= 3;

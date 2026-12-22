@@ -15,7 +15,7 @@ const { id } = SECTIONS.find((s) => s.key === 'skills')!;
 const groups = profile.skills;
 const chipClass = cx(
   chip(),
-  'cursor-pointer aria-pressed:border-(--tone)! aria-pressed:text-(--tone)! focus-visible:outline-2 focus-visible:outline-flow focus-visible:outline-offset-2',
+  'cursor-pointer aria-pressed:border-(--tone) aria-pressed:text-(--tone) focus-visible:outline-2 focus-visible:outline-flow focus-visible:outline-offset-2',
 );
 const mono = 'font-mono text-[0.75rem]';
 ---
@@ -27,17 +27,20 @@ const mono = 'font-mono text-[0.75rem]';
       title="The toolkit, wired together"
       lede="Each cluster is a subsystem I work in day to day. Node size shows depth; the faint traces show where tools lean on each other in real projects."
     />
-    <div class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] max-[1024px]:grid-cols-1 print:grid-cols-1 gap-10 items-start mt-10" data-skills>
+    <div
+      class="grid grid-cols-[minmax(0,1.65fr)_minmax(0,1fr)] max-[1024px]:grid-cols-1 print:grid-cols-1 gap-10 items-start mt-10"
+      data-skills
+    >
       <div class="sticky top-hud max-[1024px]:static min-w-0 print:hidden" data-reveal>
         <div class="flex flex-wrap gap-2 mb-3" role="group" aria-label="Highlight a skill group on the circuit board">
-          <button type="button" class={chipClass} style={`--tone: ${tone(0)}`} data-filter="-1" aria-pressed="true">All</button>
-          {
-            groups.map((g, gi) => (
-              <button type="button" class={chipClass} style={`--tone: ${tone(gi)}`} data-filter={gi} aria-pressed="false">
-                {g.name}
-              </button>
-            ))
-          }
+          <button type="button" class={chipClass} style={`--tone: ${tone(0)}`} data-filter="-1" aria-pressed="true">
+            All
+          </button>
+          {groups.map((g, gi) => (
+            <button type="button" class={chipClass} style={`--tone: ${tone(gi)}`} data-filter={gi} aria-pressed="false">
+              {g.name}
+            </button>
+          ))}
         </div>
         <div class="skills-board relative w-full aspect-[16/11] max-[700px]:aspect-[4/3] overflow-hidden border border-line rounded-[14px] bg-surface">
           <canvas class="absolute inset-0 block size-full cursor-crosshair" aria-hidden="true"></canvas>
@@ -51,33 +54,39 @@ const mono = 'font-mono text-[0.75rem]';
             <span class={cx(mono, 'text-ink-dim tracking-[0.02em]')} data-tip-meta></span>
           </div>
         </div>
-        <p class={cx(mono, 'mt-2 text-ink-faint max-[700px]:hidden')} aria-hidden="true">Hover a node to trace its links. Pick a group to isolate it.</p>
+        <p class={cx(mono, 'mt-2 text-ink-faint max-[700px]:hidden')} aria-hidden="true">
+          Hover a node to trace its links. Pick a group to isolate it.
+        </p>
       </div>
       <div class="grid gap-8 min-w-0 max-[700px]:-order-1" data-reveal="stagger">
-        {
-          groups.map((g, gi) => (
-            <section
-              class="transition-opacity duration-400 ease-out-expo motion-reduce:transition-none data-dim:opacity-35 print:opacity-100!"
-              style={`--tone: ${tone(gi)}`}
-              aria-labelledby={`skills-group-${gi}`}
-              data-group={gi}
+        {groups.map((g, gi) => (
+          <section
+            class="transition-opacity duration-400 ease-out-expo motion-reduce:transition-none data-dim:opacity-35 print:opacity-100"
+            style={`--tone: ${tone(gi)}`}
+            aria-labelledby={`skills-group-${gi}`}
+            data-group={gi}
+          >
+            <h3
+              class="flex items-center gap-[0.6rem] mb-2 text-ink font-mono text-step--1 font-medium tracking-[0.08em] uppercase"
+              id={`skills-group-${gi}`}
             >
-              <h3 class="flex items-center gap-[0.6rem] mb-2 text-ink font-mono text-step--1 font-medium tracking-[0.08em] uppercase" id={`skills-group-${gi}`}>
-                <span class="flex-none size-[0.6rem] border-[1.5px] border-(--tone) rounded-full" aria-hidden="true" />
-                {g.name}
-              </h3>
-              <ul class="border-t border-line" role="list">
-                {g.skills.map((s) => (
-                  <li class="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-3 py-[0.45rem] border-b border-line data-hot:bg-surface" data-skill>
-                    <span class="min-w-0 wrap-anywhere text-ink text-step-0">{s.name}</span>
-                    <Pips level={s.level} />
-                    <span class={cx(mono, 'text-ink-dim text-right')}>{yearsText(s.years)}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))
-        }
+              <span class="flex-none size-[0.6rem] border-[1.5px] border-(--tone) rounded-full" aria-hidden="true" />
+              {g.name}
+            </h3>
+            <ul class="border-t border-line" role="list">
+              {g.skills.map((s) => (
+                <li
+                  class="grid grid-cols-[minmax(0,1fr)_auto_3.5rem] items-center gap-3 py-[0.45rem] border-b border-line data-hot:bg-surface"
+                  data-skill
+                >
+                  <span class="min-w-0 wrap-anywhere text-ink text-step-0">{s.name}</span>
+                  <Pips level={s.level} />
+                  <span class={cx(mono, 'text-ink-dim text-right')}>{yearsText(s.years)}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </div>
   </div>

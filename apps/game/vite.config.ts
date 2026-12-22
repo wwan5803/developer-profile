@@ -6,8 +6,11 @@ import { defineConfig } from 'vite';
 const path = (p: string) => fileURLToPath(new URL(p, import.meta.url));
 
 // The Overdrive game, served at /game/. It builds after the site, into dist/game/.
-export default defineConfig({
-  base: './',
+export default defineConfig(({ command }) => ({
+  // The dev server also serves /game/, and passes every other path to the site's
+  // dev server (npm run dev:site), so the links back to the CV work there too.
+  base: command === 'serve' ? '/game/' : './',
+  server: { proxy: { '^/(?!game/)': 'http://localhost:4321' } },
   plugins: [tailwindcss(), siteUrl('/game')],
   build: {
     outDir: path('../../dist/game'),
@@ -20,4 +23,4 @@ export default defineConfig({
       output: { manualChunks: threeChunk },
     },
   },
-});
+}));

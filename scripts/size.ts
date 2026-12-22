@@ -28,7 +28,8 @@ function withImports(files: Iterable<string>, seen = new Set<string>()): Set<str
   return seen;
 }
 
-const gzip = (text: string | Uint8Array) => gzipSync(typeof text === 'string' ? new TextEncoder().encode(text) : text).length;
+const gzip = (text: string | Uint8Array) =>
+  gzipSync(typeof text === 'string' ? new TextEncoder().encode(text) : text).length;
 
 function check(label: string, files: Iterable<string>, budget: number, inline = '') {
   const list = [...files];
@@ -43,11 +44,17 @@ function check(label: string, files: Iterable<string>, budget: number, inline = 
 
 // (a) What every visit runs: the page's module scripts with their static imports,
 // plus inline scripts such as Astro's island loader. Islands and import() load later.
-const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('');
+const inline = [...html.matchAll(/<script(?![^>]*\bsrc=)(?![^>]*application\/ld\+json)[^>]*>([\s\S]*?)<\/script>/g)]
+  .map((m) => m[1])
+  .join('');
 check('Eager JavaScript', withImports(attrs(/<script[^>]*type="module"[^>]*src="([^"]+)"/g)), 60, inline);
 
 // (b) React, loaded by the first island that hydrates: the renderer and what it imports.
 check('React runtime', withImports(new Set(attrs(/renderer-url="([^"]+)"/g))), 75);
 
 // (c) three.js, loaded when the hero starts.
-check('Three.js', chunks.filter((c) => c.name === 'three').map((c) => c.file), 160);
+check(
+  'Three.js',
+  chunks.filter((c) => c.name === 'three').map((c) => c.file),
+  160,
+);

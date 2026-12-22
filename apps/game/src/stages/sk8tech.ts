@@ -28,7 +28,22 @@ import {
 } from 'three';
 import { BOUNDS, DESPAWN_Z, SPAWN_Z, type Stage, type StageContext } from '../contract';
 import { STAGE_META } from './meta';
-import { Bin, Facts, GLSL_FOG_FRAG, GLSL_FOG_VERT, GLSL_HASH, GLSL_OUT, HIDDEN, baseUniforms, calmMode, clamp, clamp01, rng, syncFog, tier } from './kit/core';
+import {
+  Bin,
+  Facts,
+  GLSL_FOG_FRAG,
+  GLSL_FOG_VERT,
+  GLSL_HASH,
+  GLSL_OUT,
+  HIDDEN,
+  baseUniforms,
+  calmMode,
+  clamp,
+  clamp01,
+  rng,
+  syncFog,
+  tier,
+} from './kit/core';
 import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
 import { Sparks } from './kit/sparks';
@@ -612,23 +627,41 @@ const stage: Stage = {
     const stack = c.role.stack.length ? c.role.stack : FALLBACK_STACK;
     stackCount = stack.length;
     labels = [...stack, HAZARD_LABEL];
-    pills = bin.add(new LabelPills(labels.map((text, i) => ({ text, tone: i === stack.length ? 'bad' : 'good' })), c.renderer, c.palette, 4));
+    pills = bin.add(
+      new LabelPills(
+        labels.map((text, i) => ({ text, tone: i === stack.length ? 'bad' : 'good' })),
+        c.renderer,
+        c.palette,
+        4,
+      ),
+    );
     markers = bin.add(new Markers(MAX_TOK + MAX_HAZ * 2, c.palette, calm, meta.fog));
     const hl = c.role.highlights;
-    facts.start([hl[0], hl[2] ?? hl[1]].filter((x): x is string => !!x), [0.25, 0.65]);
+    facts.start(
+      [hl[0], hl[2] ?? hl[1]].filter((x): x is string => !!x),
+      [0.25, 0.65],
+    );
 
     U = makeUniforms(c, calm);
     const uniforms = U;
     const defines = low ? { LOW: '' } : {};
 
     // Sky with the horizon glyph (additive, so it sits on whatever background the engine fades).
-    const sky = bin.track(new Mesh(new PlaneGeometry(520, 220), bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE })), -2);
+    const sky = bin.track(
+      new Mesh(
+        new PlaneGeometry(520, 220),
+        bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE }),
+      ),
+      -2,
+    );
     sky.position.set(0, FLOOR_Y + 110 - 30, -162);
 
     // Grid floor.
     const floorGeo = new PlaneGeometry(220, 180);
     floorGeo.rotateX(-Math.PI / 2);
-    const floor = bin.track(new Mesh(floorGeo, bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, defines })));
+    const floor = bin.track(
+      new Mesh(floorGeo, bin.shader({ uniforms, vertexShader: FLOOR_VERT, fragmentShader: FLOOR_FRAG, defines })),
+    );
     floor.position.set(0, FLOOR_Y, -70);
 
     // City blocks: three rows per side plus a few sky bridges.
@@ -663,14 +696,23 @@ const stage: Stage = {
     bGeo.setAttribute('aBox', new InstancedBufferAttribute(new Float32Array(boxes), 4));
     bGeo.setAttribute('aMeta', new InstancedBufferAttribute(new Float32Array(metas), 4));
     const city = bin.track(
-      new InstancedMesh(bGeo, bin.shader({ uniforms, vertexShader: BUILDING_VERT, fragmentShader: BUILDING_FRAG, defines }), boxes.length / 4),
+      new InstancedMesh(
+        bGeo,
+        bin.shader({ uniforms, vertexShader: BUILDING_VERT, fragmentShader: BUILDING_FRAG, defines }),
+        boxes.length / 4,
+      ),
     );
 
     // Speed streaks: crossed quads racing past outside the corridor.
     const sGeo = new BufferGeometry();
     sGeo.setAttribute(
       'position',
-      new BufferAttribute(new Float32Array([-0.5, 0, 0, 0.5, 0, 0, -0.5, 0, -1, 0.5, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, -0.5, -1, 0, 0.5, -1]), 3),
+      new BufferAttribute(
+        new Float32Array([
+          -0.5, 0, 0, 0.5, 0, 0, -0.5, 0, -1, 0.5, 0, -1, 0, -0.5, 0, 0, 0.5, 0, 0, -0.5, -1, 0, 0.5, -1,
+        ]),
+        3,
+      ),
     );
     sGeo.setAttribute('uv', new BufferAttribute(new Float32Array([0, 0, 1, 0, 0, 1, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1]), 2));
     sGeo.setIndex([0, 2, 1, 1, 2, 3, 4, 6, 5, 5, 6, 7]);
@@ -690,23 +732,45 @@ const stage: Stage = {
     }
     sGeo.setAttribute('aS', new InstancedBufferAttribute(sA, 4));
     sGeo.setAttribute('aS2', new InstancedBufferAttribute(sB, 2));
-    const streaks = bin.track(new InstancedMesh(sGeo, bin.shader({ uniforms, vertexShader: STREAK_VERT, fragmentShader: STREAK_FRAG, ...ADDITIVE }), sCount));
+    const streaks = bin.track(
+      new InstancedMesh(
+        sGeo,
+        bin.shader({ uniforms, vertexShader: STREAK_VERT, fragmentShader: STREAK_FRAG, ...ADDITIVE }),
+        sCount,
+      ),
+    );
 
     // Component tokens: orb + halo, with the shared ring, reticle and label.
     const oGeo = new IcosahedronGeometry(TOKEN_R, low ? 2 : 3);
     oGeo.setAttribute('aCol', new InstancedBufferAttribute(new Float32Array(MAX_TOK * 3), 3));
-    orbs = bin.track(new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK));
+    orbs = bin.track(
+      new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK),
+    );
 
     const hGeo = new PlaneGeometry(1, 1);
     hGeo.setAttribute('aCol', colours(MAX_TOK + MAX_HAZ, c.palette.heat, MAX_TOK));
-    halos = bin.track(new InstancedMesh(hGeo, bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: HALO_FRAG, ...ADDITIVE }), MAX_TOK + MAX_HAZ));
+    halos = bin.track(
+      new InstancedMesh(
+        hGeo,
+        bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: HALO_FRAG, ...ADDITIVE }),
+        MAX_TOK + MAX_HAZ,
+      ),
+    );
 
     const kGeo = new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5);
-    knots = bin.track(new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ));
+    knots = bin.track(
+      new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ),
+    );
 
     const shGeo = new RingGeometry(0.86, 1, 48);
     shGeo.setAttribute('aCol', colours(SHOCKS, c.palette.volt));
-    shocks = bin.track(new InstancedMesh(shGeo, bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: SHOCK_FRAG, ...ADDITIVE }), SHOCKS));
+    shocks = bin.track(
+      new InstancedMesh(
+        shGeo,
+        bin.shader({ uniforms, vertexShader: ADD_VERT, fragmentShader: SHOCK_FRAG, ...ADDITIVE }),
+        SHOCKS,
+      ),
+    );
 
     // Pop particles.
     sparks = bin.add(new Sparks(low ? 140 : 320, c.renderer.getPixelRatio()));

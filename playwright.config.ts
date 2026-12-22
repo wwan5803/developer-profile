@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { BASE_PATH } from '@profile/shared/vite';
 
 const PORT = 4317;
-// dist/ is served from the same path as the deployed site, so its asset URLs resolve.
+// vite.config.ts serves dist/ from the same path as the deployed site, so its asset URLs resolve.
 // Tests open pages relative to it, such as './cv/'.
 const url = `http://127.0.0.1:${PORT}${BASE_PATH}`;
 
@@ -25,7 +25,7 @@ export default defineConfig({
     launchOptions: { args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
   },
   webServer: {
-    command: `npx vite preview --outDir dist --base ${BASE_PATH} --host 127.0.0.1 --port ${PORT} --strictPort`,
+    command: `npx vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
     url,
     reuseExistingServer: false,
   },

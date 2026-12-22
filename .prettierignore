@@ -1,0 +1,8 @@
+dist
+node_modules
+package-lock.json
+docs/review
+playwright-report
+test-results
+.astro
+.claude

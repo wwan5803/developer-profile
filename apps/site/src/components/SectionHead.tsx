@@ -16,7 +16,9 @@ export function SectionHead({ section, title, lede }: Props) {
         <span>{sectionNo(section)}</span>
         {` ${eyebrow}`}
       </p>{' '}
-      <h2 className="section__title" id={`${id}-title`}>{title}</h2>{' '}
+      <h2 className="section__title" id={`${id}-title`}>
+        {title}
+      </h2>{' '}
       <p className="section__lede">{lede}</p>
     </header>
   );

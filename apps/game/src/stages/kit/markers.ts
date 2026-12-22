@@ -242,7 +242,16 @@ export class Markers {
     this.pz = player.z;
   }
 
-  private push(kind: number, x: number, y: number, z: number, r: number, colour: number, alpha: number, seed: number): number {
+  private push(
+    kind: number,
+    x: number,
+    y: number,
+    z: number,
+    r: number,
+    colour: number,
+    alpha: number,
+    seed: number,
+  ): number {
     if (this.n >= this.max) return -1;
     const i = this.n++;
     const o = i * 4;
@@ -302,7 +311,7 @@ export class Markers {
 
 // ─── Label pills ────────────────────────────────────────────────────────────
 
-export type Tone = 'good' | 'bad';
+type Tone = 'good' | 'bad';
 export interface PillSpec {
   text: string;
   tone?: Tone;

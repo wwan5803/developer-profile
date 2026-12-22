@@ -13,8 +13,14 @@ const modules = import.meta.glob<Mod>(['./*.ts', '!./index.ts', '!./_*.ts', '!./
 
 function isStage(s: unknown): s is Stage {
   const st = s as Stage | undefined;
-  return !!st && typeof st.enter === 'function' && typeof st.update === 'function'
-    && typeof st.exit === 'function' && !!st.meta && typeof st.meta.duration === 'number';
+  return (
+    !!st &&
+    typeof st.enter === 'function' &&
+    typeof st.update === 'function' &&
+    typeof st.exit === 'function' &&
+    !!st.meta &&
+    typeof st.meta.duration === 'number'
+  );
 }
 
 /** Loads all six stages in career order. Never rejects. */

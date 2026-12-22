@@ -3,6 +3,7 @@ import { cx } from '../primitives';
 import { CH, CW, KIND_LABEL, LABEL_CH, SUB_CH, f, layout, packetVars, type Diagram as Data, type Kind } from './layout';
 
 const TRACE_STEP_MS = 1100;
+const END = 'End of the data path.';
 const vars = (v: Record<string, string | number>) => v as CSSProperties;
 
 /** Squeezes text that would overflow its node instead of letting it spill out. */
@@ -10,17 +11,40 @@ const fit = (text: string, ch: number, max: number) =>
   text.length * ch > max ? { textLength: f(max), lengthAdjust: 'spacingAndGlyphs' } : {};
 
 /** A node kind's outline, fitted to the rectangle. `mini` is the legend's version. */
-function Shape({ kind, l, t, w, h, mini = false }: { kind: Kind; l: number; t: number; w: number; h: number; mini?: boolean }) {
-  const r = l + w, b = t + h, cx = l + w / 2, cy = t + h / 2;
-  const rect = (rx: number, cls = 'diagram__shape') => <rect className={cls} x={f(l)} y={f(t)} width={f(w)} height={f(h)} rx={rx} />;
+function Shape({
+  kind,
+  l,
+  t,
+  w,
+  h,
+  mini = false,
+}: {
+  kind: Kind;
+  l: number;
+  t: number;
+  w: number;
+  h: number;
+  mini?: boolean;
+}) {
+  const r = l + w,
+    b = t + h,
+    cx = l + w / 2,
+    cy = t + h / 2;
+  const rect = (rx: number, cls = 'diagram__shape') => (
+    <rect className={cls} x={f(l)} y={f(t)} width={f(w)} height={f(h)} rx={rx} />
+  );
   switch (kind) {
     case 'external':
       return rect(mini ? 2 : 4, 'diagram__shape diagram__shape--dashed');
     case 'store': {
-      const e = Math.min(9, h * 0.17), rx = f(w / 2);
+      const e = Math.min(9, h * 0.17),
+        rx = f(w / 2);
       return (
         <>
-          <path className="diagram__shape" d={`M${f(l)},${f(t + e)} V${f(b - e)} A${rx},${f(e)} 0 0 0 ${f(r)},${f(b - e)} V${f(t + e)} A${rx},${f(e)} 0 0 0 ${f(l)},${f(t + e)} Z`} />
+          <path
+            className="diagram__shape"
+            d={`M${f(l)},${f(t + e)} V${f(b - e)} A${rx},${f(e)} 0 0 0 ${f(r)},${f(b - e)} V${f(t + e)} A${rx},${f(e)} 0 0 0 ${f(l)},${f(t + e)} Z`}
+          />
           <path className="diagram__detail" d={`M${f(l)},${f(t + e)} A${rx},${f(e)} 0 0 0 ${f(r)},${f(t + e)}`} />
         </>
       );
@@ -31,7 +55,9 @@ function Shape({ kind, l, t, w, h, mini = false }: { kind: Kind; l: number; t: n
       return (
         <>
           {rect(mini ? 2 : 6)}
-          {bars.map((x) => <line key={x} className="diagram__detail" x1={f(x)} y1={f(t + inset)} x2={f(x)} y2={f(b - inset)} />)}
+          {bars.map((x) => (
+            <line key={x} className="diagram__detail" x1={f(x)} y1={f(t + inset)} x2={f(x)} y2={f(b - inset)} />
+          ))}
         </>
       );
     }
@@ -50,7 +76,12 @@ function Shape({ kind, l, t, w, h, mini = false }: { kind: Kind; l: number; t: n
       );
     case 'agent': {
       const i = Math.min(16, h * 0.3);
-      return <polygon className="diagram__shape" points={`${f(l + i)},${f(t)} ${f(r - i)},${f(t)} ${f(r)},${f(cy)} ${f(r - i)},${f(b)} ${f(l + i)},${f(b)} ${f(l)},${f(cy)}`} />;
+      return (
+        <polygon
+          className="diagram__shape"
+          points={`${f(l + i)},${f(t)} ${f(r - i)},${f(t)} ${f(r)},${f(cy)} ${f(r - i)},${f(b)} ${f(l + i)},${f(b)} ${f(l)},${f(cy)}`}
+        />
+      );
     }
     default:
       return rect(mini ? 4 : 12);
@@ -71,15 +102,16 @@ export default function Diagram({ id, diagram }: Props) {
   const [pinned, setPinned] = useState<string | null>(null);
   /** The trace step, order.length once it has finished, or null when no trace runs. */
   const [trace, setTrace] = useState<number | null>(null);
-  const [status, setStatus] = useState('');
+  /** What the status line says once no trace runs. */
+  const [note, setNote] = useState('');
   const [seen, setSeen] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [scrollable, setScrollable] = useState(false);
 
-  const stopTrace = (announce: boolean) => {
+  const stopTrace = (message = '') => {
     setTrace(null);
     setHot(null);
-    if (announce) setStatus('Trace stopped.');
+    setNote(message);
   };
   const pin = (node: string | null) => {
     setPinned(node);
@@ -90,10 +122,12 @@ export default function Diagram({ id, diagram }: Props) {
   useEffect(() => {
     if (trace === null) return;
     const end = trace >= order.length;
-    setStatus(end ? 'End of the data path.' : `Step ${trace + 1} of ${order.length}: ${describe(edges[order[trace]].e)}.`);
-    const timer = setTimeout(() => (end ? stopTrace(false) : setTrace(trace + 1)), end ? TRACE_STEP_MS * 1.6 : TRACE_STEP_MS);
+    const timer = setTimeout(
+      () => (end ? stopTrace(END) : setTrace(trace + 1)),
+      end ? TRACE_STEP_MS * 1.6 : TRACE_STEP_MS,
+    );
     return () => clearTimeout(timer);
-  }, [trace]);
+  }, [trace, order.length]);
 
   // Packets run only while the diagram is on screen. A scrollable diagram must
   // be reachable by keyboard, so it becomes a named region.
@@ -108,7 +142,7 @@ export default function Diagram({ id, diagram }: Props) {
     const io = new IntersectionObserver(
       ([entry]) => {
         setPlaying(entry.isIntersecting);
-        if (!entry.isIntersecting) return stopTrace(false);
+        if (!entry.isIntersecting) return stopTrace();
         setSeen(true);
         measure();
       },
@@ -144,6 +178,12 @@ export default function Diagram({ id, diagram }: Props) {
     });
   }
   const focusing = trace !== null || !!active;
+  const status =
+    trace === null
+      ? note
+      : trace >= order.length
+        ? END
+        : `Step ${trace + 1} of ${order.length}: ${describe(edges[order[trace]].e)}.`;
 
   const onNodeKey = (e: KeyboardEvent, node: string) => {
     if (e.key === 'Enter' || e.key === ' ') {
@@ -157,27 +197,34 @@ export default function Diagram({ id, diagram }: Props) {
     }
   };
 
-  const scrollAttrs = scrollable ? { tabIndex: 0, role: 'region', 'aria-label': 'Architecture diagram, scrolls horizontally' } : {};
+  const scrollAttrs = scrollable
+    ? { tabIndex: 0, role: 'region', 'aria-label': 'Architecture diagram, scrolls horizontally' }
+    : {};
   const mark = 'inline-flex items-center gap-[0.5em] font-mono text-step--2 text-ink-dim';
 
   return (
     <figure
       ref={fig}
-      className={cx('diagram min-w-0 border border-line rounded-lg overflow-hidden', seen && 'is-in', playing && 'is-playing', trace !== null && 'is-tracing')}
+      className={cx(
+        'diagram min-w-0 overflow-hidden rounded-lg border border-line',
+        seen && 'is-in',
+        playing && 'is-playing',
+        trace !== null && 'is-tracing',
+      )}
       data-reveal
       aria-labelledby={`${id}-cap`}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-s gap-y-2xs py-2xs px-s border-b border-line">
+      <div className="flex flex-wrap items-center justify-between gap-x-s gap-y-2xs border-b border-line px-s py-2xs">
         <p className="font-mono text-step--2 tracking-[0.04em] text-ink-dim" id={`${id}-help`}>
           Hover or focus a component to trace its connections.
         </p>
         {hasFlow && (
           <button
             type="button"
-            className="group btn btn--ghost min-h-10! py-[0.55em]! px-[1em]! text-step--2! aria-pressed:text-volt! aria-pressed:border-volt!"
+            className="group btn btn--ghost min-h-10 px-[1em] py-[0.55em] text-step--2 aria-pressed:border-volt aria-pressed:text-volt"
             aria-pressed={trace !== null}
             aria-describedby={`${id}-status`}
-            onClick={() => (trace !== null ? stopTrace(true) : setTrace(0))}
+            onClick={() => (trace !== null ? stopTrace('Trace stopped.') : setTrace(0))}
           >
             <span
               className="size-[7px] rounded-full bg-volt shadow-[0_0_6px_rgb(var(--volt-rgb)/0.7)] group-aria-pressed:animate-[diagram-blink_0.9s_var(--ease-in-out)_infinite_alternate]"
@@ -189,12 +236,12 @@ export default function Diagram({ id, diagram }: Props) {
       </div>
       <div
         ref={scroller}
-        className="overflow-x-auto overscroll-x-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-volt focus-visible:-outline-offset-2"
+        className="[scrollbar-width:thin] overflow-x-auto overscroll-x-contain focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-volt"
         data-scroll
         {...scrollAttrs}
       >
         <svg
-          className="diagram__svg block w-full h-auto min-w-(--min-w) font-mono overflow-visible"
+          className="diagram__svg block h-auto w-full min-w-(--min-w) overflow-visible font-mono"
           viewBox={`${view.x} ${view.y} ${view.w} ${view.h}`}
           role="group"
           aria-labelledby={`${id}-cap`}
@@ -221,7 +268,9 @@ export default function Diagram({ id, diagram }: Props) {
                 style={vars({ '--i': i, '--len': f(len + 1) })}
               >
                 <path className="diagram__line" d={d} />
-                {e.flow && <path className="diagram__flow motion-reduce:hidden" d={d} style={vars(packetVars(period))} />}
+                {e.flow && (
+                  <path className="diagram__flow motion-reduce:hidden" d={d} style={vars(packetVars(period))} />
+                )}
                 <polygon className="diagram__arrow" points={arrow} />
                 {e.label && (
                   <text className="diagram__edge-label" x={f(mid[0])} y={f(mid[1] - 7)} textAnchor="middle">
@@ -260,7 +309,13 @@ export default function Diagram({ id, diagram }: Props) {
                 >
                   <g className="diagram__node-body">
                     <Shape kind={kind} l={b.l} t={b.t} w={b.w} h={b.h} />
-                    <text className="diagram__label" x={f(tx)} y={f(b.cy + dy + 6 - b.sub.length * 9)} textAnchor="middle" {...fit(label, LABEL_CH, b.inner)}>
+                    <text
+                      className="diagram__label"
+                      x={f(tx)}
+                      y={f(b.cy + dy + 6 - b.sub.length * 9)}
+                      textAnchor="middle"
+                      {...fit(label, LABEL_CH, b.inner)}
+                    >
                       {label}
                     </text>
                     {b.sub.map((line, j) => (
@@ -282,18 +337,28 @@ export default function Diagram({ id, diagram }: Props) {
           </g>
         </svg>
       </div>
-      <p className={cx('py-3xs px-s font-mono text-step--2 text-ink-dim text-right', scrollable ? 'block' : 'hidden')} aria-hidden="true">
+      <p
+        className={cx('px-s py-3xs text-right font-mono text-step--2 text-ink-dim', scrollable ? 'block' : 'hidden')}
+        aria-hidden="true"
+      >
         Swipe to explore the diagram{' '}
-        <span className="inline-block text-volt motion-safe:animate-[diagram-nudge_1.6s_var(--ease-in-out)_infinite]">→</span>
+        <span className="inline-block text-volt motion-safe:animate-[diagram-nudge_1.6s_var(--ease-in-out)_infinite]">
+          →
+        </span>
       </p>
       <p className="sr-only" id={`${id}-status`} aria-live="polite">
         {status}
       </p>
-      <div className="grid gap-xs p-s border-t border-line">
+      <div className="grid gap-xs border-t border-line p-s">
         <ul className="flex flex-wrap gap-x-s gap-y-3xs" aria-label="Legend">
           {kinds.map((k) => (
             <li key={k} className={mark}>
-              <svg className="diagram__key w-8 h-[1.375rem] overflow-visible" viewBox="0 0 32 22" aria-hidden="true" focusable="false">
+              <svg
+                className="diagram__key h-[1.375rem] w-8 overflow-visible"
+                viewBox="0 0 32 22"
+                aria-hidden="true"
+                focusable="false"
+              >
                 <g className={`diagram__node--${k}`}>
                   <Shape kind={k} l={2} t={2} w={28} h={18} mini />
                 </g>
@@ -303,15 +368,26 @@ export default function Diagram({ id, diagram }: Props) {
           ))}
           {hasFlow && (
             <li className={mark}>
-              <svg className="w-8 h-[1.375rem] overflow-visible" viewBox="0 0 32 22" aria-hidden="true" focusable="false">
+              <svg
+                className="h-[1.375rem] w-8 overflow-visible"
+                viewBox="0 0 32 22"
+                aria-hidden="true"
+                focusable="false"
+              >
                 <line className="diagram__line" x1="2" y1="11" x2="30" y2="11" />
-                <line className="stroke-volt [stroke-width:3] [stroke-linecap:round] motion-reduce:hidden" x1="12" y1="11" x2="20" y2="11" />
+                <line
+                  className="stroke-volt [stroke-width:3] [stroke-linecap:round] motion-reduce:hidden"
+                  x1="12"
+                  y1="11"
+                  x2="20"
+                  y2="11"
+                />
               </svg>
               Live data flow
             </li>
           )}
         </ul>
-        <figcaption className="max-w-measure text-step--1 text-ink-dim text-pretty" id={`${id}-cap`}>
+        <figcaption className="max-w-measure text-step--1 text-pretty text-ink-dim" id={`${id}-cap`}>
           {diagram.caption}
         </figcaption>
       </div>

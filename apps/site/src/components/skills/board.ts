@@ -24,7 +24,11 @@ const AFFINITY: string[][] = [
   ['graphql', 'rest', 'openapi'],
 ];
 
-const matches = (name: string, key: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '').startsWith(key);
+const matches = (name: string, key: string) =>
+  name
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '')
+    .startsWith(key);
 
 interface SkNode {
   group: number;
@@ -36,19 +40,29 @@ interface SkNode {
   /** Base radius in CSS pixels before scale. */
   size: number;
   r: number;
-  x: number; y: number; vx: number; vy: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
   /** Current spring target (overview or focus layout). */
-  hx: number; hy: number;
+  hx: number;
+  hy: number;
   /** Direction of the label, away from the hub, as cosine and sine. */
-  ca: number; sa: number;
+  ca: number;
+  sa: number;
   phase: number;
-  alpha: number; target: number;
+  alpha: number;
+  target: number;
   neighbours: number[];
   /** The matching list item, for list-to-canvas hover. Hubs have none. */
   li: HTMLElement | null;
 }
 
-interface SkLink { a: number; b: number; cross: boolean }
+interface SkLink {
+  a: number;
+  b: number;
+  cross: boolean;
+}
 
 const DASH = [2, 5];
 const SOLID: number[] = [];
@@ -99,9 +113,17 @@ export function mountBoard(root: HTMLElement): void {
   const makeNode = (p: Partial<SkNode> & Pick<SkNode, 'group' | 'hub' | 'name' | 'level' | 'size'>): SkNode => ({
     label: p.hub ? p.name.toUpperCase() : p.name,
     r: p.size,
-    x: 0, y: 0, vx: 0, vy: 0, hx: 0, hy: 0, ca: 1, sa: 0,
+    x: 0,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    hx: 0,
+    hy: 0,
+    ca: 1,
+    sa: 0,
     phase: Math.random() * Math.PI * 2,
-    alpha: 1, target: 1,
+    alpha: 1,
+    target: 1,
     neighbours: [],
     li: null,
     ...p,
@@ -116,7 +138,9 @@ export function mountBoard(root: HTMLElement): void {
       const lv = Math.max(1, Math.min(5, s.level || 1));
       const li = listItems[idx - gi - 1];
       nodeOfItem.set(li, idx);
-      nodes.push(makeNode({ group: gi, hub: false, name: s.name, level: lv, years: s.years, size: 2.2 + lv * 1.25, li }));
+      nodes.push(
+        makeNode({ group: gi, hub: false, name: s.name, level: lv, years: s.years, size: 2.2 + lv * 1.25, li }),
+      );
       links.push({ a: hub, b: idx, cross: false });
       nodes[hub].neighbours.push(idx);
       nodes[idx].neighbours.push(hub);
@@ -147,16 +171,26 @@ export function mountBoard(root: HTMLElement): void {
 
   // ---- State ----
   const reduced = prefersReducedMotion();
-  let W = 0, H = 0, dpr = 1, scale = 1;
+  let W = 0,
+    H = 0,
+    dpr = 1,
+    scale = 1;
   const core = { x: 0, y: 0, alpha: 1 };
-  let filter = -1, hover = -1;
+  let filter = -1,
+    hover = -1;
   let showAllLabels = false;
-  let fontHub = '', fontSat = '', fontSatFocus = '';
-  let laidOut = false, visible = false;
+  let fontHub = '',
+    fontSat = '',
+    fontSatFocus = '';
+  let laidOut = false,
+    visible = false;
   let stopLoop: (() => void) | null = null;
-  let wakeAt = -1, energy = 0;
+  let wakeAt = -1,
+    energy = 0;
   // The pointer, in canvas pixels.
-  let px = -1e4, py = -1e4, pointerInside = false;
+  let px = -1e4,
+    py = -1e4,
+    pointerInside = false;
 
   // ---- Layout: computes spring targets; runs on resize and filter changes only ----
   function layout() {
@@ -382,8 +416,10 @@ export function mountBoard(root: HTMLElement): void {
       nd.y += nd.vy * dt;
       nd.alpha += (nd.target - nd.alpha) * ease;
       restless ||=
-        Math.abs(nd.vx) > 0.4 || Math.abs(nd.vy) > 0.4 ||
-        Math.abs(nd.x - nd.hx) > 0.08 || Math.abs(nd.y - nd.hy) > 0.08 ||
+        Math.abs(nd.vx) > 0.4 ||
+        Math.abs(nd.vy) > 0.4 ||
+        Math.abs(nd.x - nd.hx) > 0.08 ||
+        Math.abs(nd.y - nd.hy) > 0.08 ||
         Math.abs(nd.alpha - nd.target) > 0.004;
     }
     draw();
@@ -428,8 +464,14 @@ export function mountBoard(root: HTMLElement): void {
 
   whenVisible(
     board,
-    () => { visible = true; wake(); },
-    () => { visible = false; sleep(); },
+    () => {
+      visible = true;
+      wake();
+    },
+    () => {
+      visible = false;
+      sleep();
+    },
   );
 
   // ---- Tooltip ----

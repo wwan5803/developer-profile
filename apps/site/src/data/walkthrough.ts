@@ -39,7 +39,8 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'sign',
     title: 'Charging shows up as discharging',
-    ticket: '#142 Customers see their battery “discharging” while it is charging. This brand reports power with the opposite sign (+/−).',
+    ticket:
+      '#142 Customers see their battery “discharging” while it is charging. This brand reports power with the opposite sign (+/−).',
     spec: {
       goal: 'Battery power is positive while charging, on every dashboard.',
       criteria: [
@@ -59,7 +60,8 @@ export const SCENARIOS: Scenario[] = [
     },
     steer: {
       proposal: 'Flip the sign, based on a forum thread.',
-      challenge: 'A forum post is not evidence. Run the dispatch runner on the test battery, record the sign, and cite that run. Then add one test in the normaliser.',
+      challenge:
+        'A forum post is not evidence. Run the dispatch runner on the test battery, record the sign, and cite that run. Then add one test in the normaliser.',
       why: 'If the guess is wrong, every customer’s dashboard and every SmartShift decision is wrong with it.',
     },
     rework: {
@@ -75,7 +77,11 @@ export const SCENARIOS: Scenario[] = [
       myCall: 'Agreed. I renamed it myself.',
     },
     verify: {
-      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 15 passing', 'Checked the citation points at its test run'],
+      checks: [
+        'Read the diff against the spec',
+        'Re-ran the suite locally: 15 passing',
+        'Checked the citation points at its test run',
+      ],
       live: 'Live check on the test battery: charge at 2.0 kW, restore, read back.',
       chart: {
         unit: 'kW, normalised',
@@ -117,7 +123,8 @@ export const SCENARIOS: Scenario[] = [
     },
     steer: {
       proposal: 'Treat an “OK” (200) from setMode as a finished reset.',
-      challenge: 'An “OK” means the device accepted the request, not that it carried it out. Read the mode back, retry once, and raise an error for the operations team if it is still wrong.',
+      challenge:
+        'An “OK” means the device accepted the request, not that it carried it out. Read the mode back, retry once, and raise an error for the operations team if it is still wrong.',
       why: 'A device can accept a restore and silently skip it, and then a customer’s battery stays changed with nobody noticing.',
     },
     rework: {
@@ -135,7 +142,11 @@ export const SCENARIOS: Scenario[] = [
       myCall: 'Agreed. I deleted the comment.',
     },
     verify: {
-      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 23 passing', 'Checked the retry cannot write twice'],
+      checks: [
+        'Read the diff against the spec',
+        'Re-ran the suite locally: 23 passing',
+        'Checked the retry cannot write twice',
+      ],
       live: 'Live check on a real battery: force a charge, restore, read back.',
       chart: {
         unit: 'kW from the grid',
@@ -159,7 +170,8 @@ export const SCENARIOS: Scenario[] = [
   {
     id: 'rate',
     title: 'Too many calls to the manufacturer',
-    ticket: '#163 Battery readings have gaps every few minutes. The manufacturer rejects calls with “too many requests” (HTTP 429).',
+    ticket:
+      '#163 Battery readings have gaps every few minutes. The manufacturer rejects calls with “too many requests” (HTTP 429).',
     spec: {
       goal: 'Readings at every interval, with no gaps, under the manufacturer’s call limit.',
       criteria: [
@@ -180,7 +192,8 @@ export const SCENARIOS: Scenario[] = [
     },
     steer: {
       proposal: 'Add exponential backoff to the poller.',
-      challenge: 'Backing off and retrying hides the symptom and still makes the same number of calls. Firmware and capacity rarely change, so read them separately, once an hour.',
+      challenge:
+        'Backing off and retrying hides the symptom and still makes the same number of calls. Firmware and capacity rarely change, so read them separately, once an hour.',
       why: 'That cuts the calls at the source and keeps the frequent readings quick.',
     },
     rework: {
@@ -199,7 +212,11 @@ export const SCENARIOS: Scenario[] = [
       myCall: 'Agreed. I split the rename into its own PR.',
     },
     verify: {
-      checks: ['Read the diff against the spec', 'Re-ran the suite locally: 20 passing', 'Checked the limit against the manufacturer’s partner portal'],
+      checks: [
+        'Read the diff against the spec',
+        'Re-ran the suite locally: 20 passing',
+        'Checked the limit against the manufacturer’s partner portal',
+      ],
       live: 'Staging run: calls per minute against the manufacturer’s limit.',
       chart: {
         unit: 'calls / min',

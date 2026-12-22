@@ -5,5 +5,10 @@ const lv = Math.max(0, Math.min(5, Math.round(level)));
 ---
 
 <span class="inline-flex gap-[3px]" role="img" aria-label={`Level ${lv} of 5`} data-pips>
-  {[1, 2, 3, 4, 5].map((i) => <span class="w-[0.85rem] h-[0.3rem] rounded-[1px] bg-line-strong data-on:bg-(--tone)" data-on={i <= lv || undefined} />)}
+  {[1, 2, 3, 4, 5].map((i) => (
+    <span
+      class="w-[0.85rem] h-[0.3rem] rounded-[1px] bg-line-strong data-on:bg-(--tone)"
+      data-on={i <= lv || undefined}
+    />
+  ))}
 </span>

@@ -626,7 +626,8 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
   const g = c.getContext('2d');
   if (!g) throw new Error('2D canvas unavailable');
   const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
-  const kw = /^(workflow|on|step|when|retry|let|emit|await|assign|notify|rule|extract|from|validate|else|route|test|given|then|parallel|schedule)$/;
+  const kw =
+    /^(workflow|on|step|when|retry|let|emit|await|assign|notify|rule|extract|from|validate|else|route|test|given|then|parallel|schedule)$/;
   g.font = 'bold 17px ui-monospace, "SF Mono", Menlo, Consolas, monospace';
   g.textBaseline = 'middle';
   const r = rng(77);
@@ -648,7 +649,7 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
       g.globalAlpha = 1;
       continue;
     }
-    for (const tok of src.split(/(\s+|"[^"]*"|[{}()\[\],.:])/)) {
+    for (const tok of src.split(/(\s+|"[^"]*"|[{}()[\],.:])/)) {
       if (!tok) continue;
       g.fillStyle = kw.test(tok)
         ? hex(palette.ink)
@@ -656,7 +657,7 @@ function codeTexture(palette: StageContext['palette']): CanvasTexture {
           ? hex(palette.flow)
           : /^[-\d]/.test(tok)
             ? hex(palette.heat)
-            : /^[{}()\[\],.:=>-]+$/.test(tok)
+            : /^[{}()[\],.:=>-]+$/.test(tok)
               ? hex(palette.dim)
               : hex(palette.volt);
       g.fillText(tok, x, y);
@@ -688,7 +689,12 @@ function meterTexture(result: string): CanvasTexture {
   return canvasTexture(c, { mipmaps: true, anisotropy: 8 });
 }
 
-interface GraphBuild { lines: Float32Array; lineInfo: Float32Array; nodes: Float32Array; nodeInfo: Float32Array }
+interface GraphBuild {
+  lines: Float32Array;
+  lineInfo: Float32Array;
+  nodes: Float32Array;
+  nodeInfo: Float32Array;
+}
 
 /**
  * A tall workflow DAG at the far end of the nave, like a window of light.
@@ -714,7 +720,8 @@ function buildGraphs(): GraphBuild {
       const n = end ? 1 : 1 + Math.floor(r() * 3);
       const y = s.y0 + (l * s.len) / (s.layers - 1);
       const row: N[] = [];
-      for (let k = 0; k < n; k++) row.push({ x: s.cx + (n === 1 ? 0 : (k / (n - 1) - 0.5) * s.span), y, type: end ? 2 : 0 });
+      for (let k = 0; k < n; k++)
+        row.push({ x: s.cx + (n === 1 ? 0 : (k / (n - 1) - 0.5) * s.span), y, type: end ? 2 : 0 });
       layers.push(row);
     }
     const edge = (a: N, b: N, l: number) => {
@@ -736,7 +743,9 @@ function buildGraphs(): GraphBuild {
       const b = layers[l + 1];
       const hit = new Set<number>();
       a.forEach((na, ia) => {
-        const outs = new Set<number>([Math.min(b.length - 1, Math.round((ia / Math.max(1, a.length - 1)) * (b.length - 1)))]);
+        const outs = new Set<number>([
+          Math.min(b.length - 1, Math.round((ia / Math.max(1, a.length - 1)) * (b.length - 1))),
+        ]);
         if (b.length > 1 && r() < 0.55) outs.add(Math.floor(r() * b.length));
         if (outs.size > 1) na.type = 1;
         outs.forEach((ib) => {
@@ -748,19 +757,48 @@ function buildGraphs(): GraphBuild {
         if (!hit.has(ib)) edge(a[Math.min(a.length - 1, ib)], nb, l);
       });
     }
-    layers.forEach((row, l) => row.forEach((n) => {
-      np.push(n.x, n.y, z);
-      ni.push(l, s.phase, cycle, n.type);
-    }));
+    layers.forEach((row, l) =>
+      row.forEach((n) => {
+        np.push(n.x, n.y, z);
+        ni.push(l, s.phase, cycle, n.type);
+      }),
+    );
   }
-  return { lines: new Float32Array(lp), lineInfo: new Float32Array(li), nodes: new Float32Array(np), nodeInfo: new Float32Array(ni) };
+  return {
+    lines: new Float32Array(lp),
+    lineInfo: new Float32Array(li),
+    nodes: new Float32Array(np),
+    nodeInfo: new Float32Array(ni),
+  };
 }
 
 // ─── Stage ────────────────────────────────────────────────────────────────
 
-interface Ticket { state: number; x: number; y: number; z: number; s: number; glow: number; alpha: number; tilt: number; age: number; gx: number }
+interface Ticket {
+  state: number;
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+  glow: number;
+  alpha: number;
+  tilt: number;
+  age: number;
+  gx: number;
+}
 
-const tickets: Ticket[] = Array.from({ length: TICKETS }, () => ({ state: 0, x: 0, y: 0, z: 0, s: 1, glow: 0, alpha: 0, tilt: 0, age: 0, gx: 0 }));
+const tickets: Ticket[] = Array.from({ length: TICKETS }, () => ({
+  state: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  s: 1,
+  glow: 0,
+  alpha: 0,
+  tilt: 0,
+  age: 0,
+  gx: 0,
+}));
 const gateGood = new Float32Array(TICKETS * 2);
 const gateBad = new Float32Array(TICKETS * 2);
 const gatePrevZ = new Float32Array(TICKETS);
@@ -830,8 +868,12 @@ const stage: Stage = {
     facts.start(
       [
         caseStudy?.hook ?? role.summary,
-        caseStudy ? `${short}: ${caseStudy.decisions[0]?.chosen ?? caseStudy.approach[0]}` : role.highlights[1] ?? role.summary,
-        outcome ? `${short}: ${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}` : role.highlights[0] ?? role.summary,
+        caseStudy
+          ? `${short}: ${caseStudy.decisions[0]?.chosen ?? caseStudy.approach[0]}`
+          : (role.highlights[1] ?? role.summary),
+        outcome
+          ? `${short}: ${outcome.value} ${outcome.label.charAt(0).toLowerCase()}${outcome.label.slice(1)}`
+          : (role.highlights[0] ?? role.summary),
       ],
       FACT_AT,
     );
@@ -839,16 +881,26 @@ const stage: Stage = {
     U = makeUniforms(c);
     const uniforms = U;
     const mat = (vertexShader: string, fragmentShader: string, extra: ShaderMaterialParameters = {}, own = {}) =>
-      bin.shader({ vertexShader, fragmentShader, uniforms: { ...uniforms, ...own }, defines: low ? { LOW: 1 } : {}, ...extra });
+      bin.shader({
+        vertexShader,
+        fragmentShader,
+        uniforms: { ...uniforms, ...own },
+        defines: low ? { LOW: 1 } : {},
+        ...extra,
+      });
 
     // Sky: a far-plane quad that fills only the background.
-    const sky = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { transparent: true, depthWrite: false })), -10);
+    const sky = bin.track(
+      new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { transparent: true, depthWrite: false })),
+      -10,
+    );
 
     // Code columns: two rows per side, wrapping in a z loop.
     const r = rng(5);
     const cols: number[] = [];
     const sizes: number[] = [];
-    const rows = low ? [{ face: 5.3, w: [1.4, 2.4], h: [36, 70], d: [5, 8.5], gap: [2.5, 5] }]
+    const rows = low
+      ? [{ face: 5.3, w: [1.4, 2.4], h: [36, 70], d: [5, 8.5], gap: [2.5, 5] }]
       : [
           { face: 5.3, w: [1.4, 2.4], h: [36, 70], d: [5, 8.5], gap: [2.5, 5] },
           { face: 11, w: [3, 6], h: [55, 95], d: [6, 9], gap: [2, 6] },
@@ -883,10 +935,16 @@ const stage: Stage = {
     // Workflow graphs on the horizon.
     const gb = buildGraphs();
     const gLines = bin.track(
-      new LineSegments(geometry({ position: { data: gb.lines, size: 3 }, aInfo: { data: gb.lineInfo, size: 4 } }), mat(graphVert, graphLineFrag, ADDITIVE)),
+      new LineSegments(
+        geometry({ position: { data: gb.lines, size: 3 }, aInfo: { data: gb.lineInfo, size: 4 } }),
+        mat(graphVert, graphLineFrag, ADDITIVE),
+      ),
     );
     const gNodes = bin.track(
-      new Points(geometry({ position: { data: gb.nodes, size: 3 }, aInfo: { data: gb.nodeInfo, size: 4 } }), mat(graphVert, graphNodeFrag, ADDITIVE)),
+      new Points(
+        geometry({ position: { data: gb.nodes, size: 3 }, aInfo: { data: gb.nodeInfo, size: 4 } }),
+        mat(graphVert, graphNodeFrag, ADDITIVE),
+      ),
     );
     const glow = bin.track(new Mesh(new PlaneGeometry(90, 120), mat(GLSL_UV_VERT, glowFrag, ADDITIVE)), -5);
     glow.position.set(0, 28, -110);
@@ -907,7 +965,10 @@ const stage: Stage = {
       sB[i * 4 + 2] = 0.55 + r() * 0.6;
       sB[i * 4 + 3] = 0.4 + r() * 1.2;
     }
-    const stormGeo = instanced(new PlaneGeometry(1, 1), nStorm, { aStorm: { data: sA, size: 4 }, aSeed: { data: sB, size: 4 } });
+    const stormGeo = instanced(new PlaneGeometry(1, 1), nStorm, {
+      aStorm: { data: sA, size: 4 },
+      aSeed: { data: sB, size: 4 },
+    });
     const storm = bin.track(new Mesh(stormGeo, mat(stormVert, stormFrag, ADDITIVE)));
 
     // Gameplay tickets.
@@ -917,7 +978,10 @@ const stage: Stage = {
     });
     ticketT = tGeo.getAttribute('aT') as InstancedBufferAttribute;
     ticketS = tGeo.getAttribute('aS') as InstancedBufferAttribute;
-    const ticketMesh = bin.track(new Mesh(tGeo, mat(ticketVert, ticketFrag, { transparent: true, depthWrite: false, blending: NormalBlending })), 5);
+    const ticketMesh = bin.track(
+      new Mesh(tGeo, mat(ticketVert, ticketFrag, { transparent: true, depthWrite: false, blending: NormalBlending })),
+      5,
+    );
 
     // Gates: per pair, left (automate) and right (escalate), each with a back layer for depth.
     const nGate = TICKETS * 4;
@@ -925,7 +989,10 @@ const stage: Stage = {
     for (let i = 0; i < TICKETS; i++) {
       for (let s = 0; s < 2; s++) {
         for (let l = 0; l < 2; l++) {
-          gA.set([(s === 0 ? -1 : 1) * (GATE_W / 2 + 0.05), l === 0 ? 0 : -1.1, s, l === 0 ? 1 : 0.38], (i * 4 + s * 2 + l) * 4);
+          gA.set(
+            [(s === 0 ? -1 : 1) * (GATE_W / 2 + 0.05), l === 0 ? 0 : -1.1, s, l === 0 ? 1 : 0.38],
+            (i * 4 + s * 2 + l) * 4,
+          );
         }
       }
     }
@@ -947,7 +1014,12 @@ const stage: Stage = {
 
     // Operator time meter, fixed above the nave.
     const meterTex = bin.add(meterTexture(`V2 VS OLD ${outcome?.value ?? '−40%'}`));
-    const meterMat = mat(GLSL_UV_VERT, meterFrag, { transparent: true, depthWrite: false, depthTest: false }, { uAtlas: { value: meterTex } });
+    const meterMat = mat(
+      GLSL_UV_VERT,
+      meterFrag,
+      { transparent: true, depthWrite: false, depthTest: false },
+      { uAtlas: { value: meterTex } },
+    );
     const meter = bin.track(new Mesh(new PlaneGeometry(4.4, 1.8), meterMat), 20);
     meter.position.set(0, 5.2, -24);
     meter.scale.setScalar(1.25);
@@ -969,7 +1041,21 @@ const stage: Stage = {
         3,
       ),
     );
-    c.root.add(sky, floor, columns, glow, gLines, gNodes, storm, gates, ticketMesh, burstMesh, meter, markers.mesh, pills.mesh);
+    c.root.add(
+      sky,
+      floor,
+      columns,
+      glow,
+      gLines,
+      gNodes,
+      storm,
+      gates,
+      ticketMesh,
+      burstMesh,
+      meter,
+      markers.mesh,
+      pills.mesh,
+    );
   },
 
   update(t, dt, p) {
@@ -1152,7 +1238,8 @@ const stage: Stage = {
       // Carry the ticket through its lane: routine left, complex right.
       pilot.goal(TYPES[carrying] === 0 ? -GATE_W * 0.6 : GATE_W * 0.6, 0, gateZAt(carrying), true);
     } else {
-      for (let i = 0; i < TICKETS; i++) if (tickets[i].state === 1) pilot.goal(tickets[i].x, tickets[i].y, tickets[i].z, true);
+      for (let i = 0; i < TICKETS; i++)
+        if (tickets[i].state === 1) pilot.goal(tickets[i].x, tickets[i].y, tickets[i].z, true);
     }
     return pilot.resolve(out);
   },

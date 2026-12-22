@@ -12,8 +12,5 @@
     "./theme.css": "./src/theme.css",
     "./vite": "./vite.ts",
     "./*": "./src/*.ts"
-  },
-  "devDependencies": {
-    "tailwindcss": "^4.3.5"
   }
 }

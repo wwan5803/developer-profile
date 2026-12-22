@@ -1,79 +1,117 @@
 # Architecture
 
-An interactive CV for Wesley. The site (`/` and `/cv/`) is built with Astro, React islands and Tailwind CSS; the game (`/game/`) with Vite, vanilla TypeScript and Three.js. It ships as a static site, so `npm run build` writes everything to `dist/`. Both site pages render to HTML at build time; the sections of `/` are moving from browser-rendered modules to build-time components (see `apps/site/MIGRATION.md`).
+An interactive CV for Wesley, shipped as a static site. `npm run build` writes everything to one `dist/` folder:
 
-## Layout
+- `/` and `/cv/` come from the site: Astro pages, a few React islands and Tailwind CSS.
+- `/game/` comes from the game: Vite, vanilla TypeScript and three.js.
 
-The repo is an npm workspace with two apps and one shared package. Each app has its own `package.json`, Vite config and tsconfig, so each can change its stack without touching the other.
+## Workspaces
 
-- `apps/site` builds `/` and `/cv/`.
-- `apps/game` builds `/game/`.
-- `packages/shared` (`@profile/shared`) holds what both apps use: the profile content and its types, the frame loop, the quality tiers, the DOM and availability helpers, the design tokens and the shared Vite plugin. The apps import its TypeScript source directly, such as `@profile/shared/profile`, so it has no build step.
+The repo is an npm workspace. Each app has its own `package.json`, build config and tsconfig, so one app can change its stack without touching the other.
 
-`npm run build` type-checks everything, builds the site into `dist/`, then builds the game into `dist/game/`. Tests, the size script and the Playwright config stay at the root and run against that one `dist/`.
+| Workspace                             | Owns                                                                                                                        |
+| ------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `apps/site` (`@profile/site`)         | `/` and `/cv/`. Builds first, into `dist/`.                                                                                 |
+| `apps/game` (`@profile/game`)         | `/game/`. Builds second, into `dist/game/`.                                                                                 |
+| `packages/shared` (`@profile/shared`) | The profile content and its types, design tokens, the Tailwind theme, helpers and build settings that both apps use.        |
+| Root                                  | Tests (`tests/`), the size check (`scripts/size.ts`), the Playwright config, the preview server and the lint/format config. |
 
-## Concept: "Live Grid"
+The apps import the shared package as TypeScript source, such as `@profile/shared/profile`, so it has no build step.
 
-The site is a living energy network. Wesley builds the software that connects home batteries, inverters and solar to an energy retailer (Amber Electric), so the visual metaphor is energy flowing through a grid of devices. The hero is a WebGL field of nodes joined by power lines, with pulses of light travelling between them. The pointer acts as a source of charge. Each section of the CV is a "subsystem" on that grid.
+## Site (`apps/site`)
 
-## Design tokens (packages/shared/src/tokens.css)
+Both pages render to HTML at build time. JavaScript only adds behaviour, so the content reads fine without it.
 
-- Background: near-black blue `--bg: #05070d`, raised surfaces `--surface: #0b1020`, lines `--line: rgba(140,170,255,.12)`.
-- Energy accent (primary): electric lime `--volt: #c6ff3d`.
-- Secondary accent: cyan `--flow: #3de0ff`.
-- Warm alert accent, used sparingly: `--heat: #ff7a45`.
-- Text: `--ink: #e8ecf7`, muted `--ink-dim: #8a93ad`.
-- Type: display "Space Grotesk", body "Inter", mono "JetBrains Mono". Self-host them or load from Google Fonts with `display=swap`, and set fallbacks.
-- Fluid type scale, using `clamp()`, in `--step--1` to `--step-6`.
+- `src/pages/index.astro` renders the hero and then one component per section, in the order of `src/data/sections.ts`. That list also numbers the sections and builds the header nav.
+- `src/pages/cv.astro` renders `src/components/Cv.tsx` to static HTML, with no React in the browser. `src/scripts/cv.ts` runs the print button and `?print`.
+- `src/layouts/Layout.astro` is the shell of `/`: the head, skip link, no-JS message, header and progress bar, and `src/scripts/main.ts`.
+- `src/components/<section>/` holds each section: an `.astro` component, plus any script or stylesheet it needs. Shared class names for cards, chips and buttons live in `src/components/primitives.ts`, and their styles in `src/styles/sections.css`.
 
-## File ownership (agents must only write their own files)
+### React islands
 
-| Area | Files |
-| --- | --- |
-| Shared | `packages/shared/*`: `profile.ts` and `types.ts` (the content), `loop.ts`, `quality.ts`, `dom.ts`, `availability.ts`, `tokens.css` and `vite.ts` (the `site-url` plugin and the three.js chunk rule) |
-| Content | `packages/shared/src/profile.ts`, `apps/site/src/data/sections.ts` (the section list), `apps/site/src/data/walkthrough.ts` (the "How I build" example tickets) |
-| Design system | `packages/shared/src/tokens.css`, `src/styles/base.css` (also styles HUD, boot screen, progress bar, skip link, hero layout), `src/styles/sections.css` (shared section primitives: `.section`, `.section__head`, `.eyebrow`, `.section__title`, `.card`, `.chip`, `.btn`) |
-| Hero WebGL | `src/scene/*` |
-| Sections | `src/sections/<name>.ts` plus that section's own stylesheet `src/styles/sections/<name>.css`, which the module imports itself |
-| Motion | `src/motion/*` |
-| Performance | `packages/shared/src/loop.ts`, `packages/shared/src/quality.ts`, `src/perf/visibility.ts` |
-| Plain CV | `src/pages/cv.astro`, `src/components/Cv.tsx`, `src/styles/cv.css`, `src/scripts/cv.ts` |
-| Shell | `src/pages/index.astro`, `src/layouts/Layout.astro`, `src/components/{Head,Hud,HudNav,Hero}.*`, `src/scripts/*`, `src/styles/site.css` (coordinator) |
-| Game | `apps/game/*` |
+React runs in the browser only where a component keeps changing state as the user interacts with it:
 
-Paths that start with `src/` are inside `apps/site/`.
+| Island                         | Hydrates         | Why it is React                                              |
+| ------------------------------ | ---------------- | ------------------------------------------------------------ |
+| `HudNav.tsx` (header nav)      | `client:idle`    | Highlights the current section as the page scrolls.          |
+| `build/Walkthrough.tsx`        | `client:visible` | A timed, scripted walkthrough with several controls.         |
+| `cases/Diagram.tsx` (per case) | `client:idle`    | Hover, pin and trace states across many SVG nodes and edges. |
 
-## Contracts
+Every other component is Astro or React rendered at build time only.
 
-Paths in this section are inside `apps/site/`, unless they name a package.
+### Small vanilla scripts
 
-Each section module exports one function:
+Behaviour that only wires up existing markup stays in plain TypeScript, loaded by an Astro `<script>`: the case study dialog (`cases/dialog.ts`), the pinned timeline (`timeline/live.ts`), the skills board on a canvas (`skills/board.ts`, loaded with `import()`), the leadership tabs and the email copy button. `src/scripts/availability.ts` refreshes the start-date wording, because a page may have been built before that date.
 
-```ts
-export function mount(root: HTMLElement, profile: Profile): void;
-```
+### Motion
 
-`root` is the `<section data-section="…">` element that `src/pages/index.astro` renders. The module renders into it. Sections live for the whole page, so there is no cleanup. `src/data/sections.ts` lists the sections in order (id, module key, nav label, eyebrow label): `index.astro`, the header nav and the section numbers all read it, so adding a section starts there. `src/scripts/legacy-sections.ts` loads each section separately: if one fails, it logs the error and fills that section with a message, a reload link and a link to the plain CV. The other sections, the motion layer and the hero still start. Sections must:
+- `src/motion/` drives effects through data attributes: `data-counter`, `data-scramble`, `data-magnetic`, `data-tilt`, smooth anchors and the custom cursor. `initMotion()` in `src/motion/index.ts` starts them. With reduced motion, only what shows final content runs.
+- Reveal-on-scroll (`data-reveal`) and the progress bar are CSS scroll-driven animations in `src/styles/site.css`. Browsers without them show the content statically.
+- `src/scene/` is the WebGL hero. `src/scripts/hero.ts` loads it with `import()` once the browser is idle. Without WebGL the hero shows a static CSS gradient.
+- Every animation uses the one frame loop in `@profile/shared/loop`, which stops when nothing animates or the tab is hidden. `src/perf/visibility.ts` shares one `IntersectionObserver`.
 
-- Render semantic, accessible HTML that still reads well with JS animations off and with `prefers-reduced-motion: reduce`.
-- Use class names prefixed by the section name, such as `.timeline__item`. Put the styles in `src/styles/sections/<name>.css` and import it at the top of the module. Use the design tokens (CSS custom properties) and the shared primitives instead of hard-coding colours or sizes.
-- Start each section with the shared heading: `<SectionHead>` in `src/components/SectionHead.tsx`, or `head(key, title, lede)` in `src/sections/shared.ts` for legacy modules, which writes `<header class="section__head"><p class="eyebrow"><span>0N</span> Label</p><h2 class="section__title" id="<id>-title">…</h2><p class="section__lede">…</p></header>`. Count-up numbers take their attributes from `counterAttrs()` in the same file, and tab lists use `wireTabs()` from `src/ui/tabs.ts`.
-- Mark animatable elements with `data-reveal` (fade/rise on enter), `data-reveal="stagger"` on a parent (children animate in sequence), or `data-counter` on number elements. The motion layer drives these, so sections must not run their own IntersectionObservers for basic reveals.
-- Escape any profile text that is inserted as HTML with `esc()` from `@profile/shared/dom`.
+### Styles
 
-The plain CV is one React component, `src/components/Cv.tsx` (`<Cv profile siteUrl? />`), which `src/pages/cv.astro` renders to static HTML with no React in the browser. `src/scripts/cv.ts` refreshes the availability wording, because the page may have been built before the start date, and runs the print button and `?print`. Reveal-on-scroll and the progress bar are CSS scroll-driven animations in `src/styles/site.css`; browsers without them show content statically.
+Each app imports Tailwind's theme and utilities, without preflight, then the shared tokens and theme. The site's layers are `theme, base, components, utilities`. The shared primitives sit in `components`, so utilities override them. Section stylesheets (`src/styles/sections/*.css`, `cases/cases.css`) are unlayered and hold what utilities would make unreadable, such as pseudo-element art, keyframes and print rules. A utility needs `!` only to beat one of those unlayered rules, an inline style or another utility.
 
-Performance helpers:
+## Game (`apps/game`)
 
-- `@profile/shared/quality` exports `getQuality(): 'high' | 'medium' | 'low'` (based on GPU, `deviceMemory`, cores, screen size and save-data) and `prefersReducedMotion(): boolean`.
-- `@profile/shared/loop` exports a single shared `requestAnimationFrame` scheduler: `addFrame(cb: (t: number, dt: number) => void): () => void`. It pauses when the tab is hidden. A callback that throws is logged and removed, and the others keep running. Every animation must use it instead of calling rAF itself. `onNextFrame(cb)` wraps it for work that should run at most once per frame, such as a render on resize.
-- `src/perf/visibility.ts` exports `whenVisible(el, onEnter, onLeave)` built on one shared IntersectionObserver.
+- `index.html` holds the title, HUD and overlay markup, so the title paints before any script runs. `src/main.ts` wires those screens to the engine in `src/engine/`.
+- Each world is a module in `src/stages/` that implements the `Stage` interface in `src/contract.ts`. Stages import only from the contract, `three`, `@profile/shared` and the shared stage files: `kit/`, `meta.ts` and `_lookups.ts`.
+- `src/stages/meta.ts` holds each stage's metadata (year, world, verb, duration, fog, bloom, legend), in career order. The HUD, title cards and results read it, without loading any stage.
+- `src/stages/index.ts` loads the stages with `import.meta.glob` and swaps in the placeholder from `_stub.ts` for any stage that is missing or fails to load.
+- `src/stages/kit/` is shared stage code: maths, textures and disposal (`core.ts`), markers and label pills (`markers.ts`), gate rings (`rings.ts`), sparks (`sparks.ts`) and the autopilot planner (`pilot.ts`).
+- `src/stages/_lookups.ts` lists what the stages search the profile for. A content test checks that each search still finds its text.
 
-The hero scene (`src/scene/index.ts`) exports `createHero(canvas: HTMLCanvasElement, opts: { quality; reducedMotion }): { setScroll(p: number): void; pulse(x: number, y: number): void }`. Three.js is loaded with a dynamic `import()` so first paint does not wait on it. The scene must fall back to a static CSS gradient when WebGL is unavailable.
+## Shared package (`packages/shared`)
+
+- `src/profile.ts` and `src/types.ts`: all the content, typed.
+- `src/tokens.css`: every colour, font, size, radius and duration, as CSS custom properties. Canvas and three.js code read them at runtime too.
+- `src/theme.css`: the Tailwind theme. `@theme inline reference` maps utilities straight onto the tokens (`text-volt` is `color: var(--volt)`) and stops Tailwind writing variables of its own. Radius utilities are `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-pill`. Spacing uses the token names, such as `gap-xs` or `p-l`.
+- `src/loop.ts`, `src/quality.ts`, `src/availability.ts`, `src/dom.ts`: the frame loop, quality tiers and reduced motion, the start-date wording, and small DOM helpers.
+- `vite.ts`: `SITE_URL`, `BASE_PATH`, the `site-url` plugin and the rule that puts three.js in its own chunk.
+
+## Base path and SITE_URL
+
+Set `SITE_URL` (for example `https://wesley.dev/` or `https://user.github.io/repo/`) when building for a deploy. It gives link previews an absolute image URL, and its path becomes `BASE_PATH`, which the site's asset URLs start with. Without it the base path is `/` and preview links stay relative. The game's asset URLs are relative, so it works under any base path.
+
+The root `vite.config.ts` serves `dist/` at `BASE_PATH`, for `npm run preview` and for the Playwright tests.
 
 ## Budgets
 
-- JavaScript every visit to `/` runs eagerly (module scripts, their static imports and inline scripts, but not islands or `import()`): under 60 KB gzip. React runtime, loaded by the first island: under 75 KB gzip. Three.js chunk: under 160 KB gzip, lazy loaded. `npm run test:size` enforces all three, using `dist/index.html` and the chunk graph that `apps/site/astro.config.ts` saves outside `dist/`.
-- 60 fps on a mid-range laptop. On `low`, the hero renders at a reduced pixel ratio (≤1) with fewer nodes. The render loop stops when the hero is offscreen or the tab is hidden.
-- No layout shift. Reserve space for every section.
-- Lighthouse targets: Performance ≥ 90, Accessibility ≥ 95. No check enforces these, because scores vary between runs.
+`npm run test:size` checks the build against these limits, in gzipped bytes:
+
+- JavaScript that every visit to `/` runs eagerly (module scripts, their static imports and inline scripts): under 60 KB.
+- The React runtime, loaded by the first island: under 75 KB.
+- The three.js chunk, loaded lazily: under 160 KB.
+
+It reads the scripts from `dist/index.html` and the chunk graph that `apps/site/astro.config.ts` saves to `node_modules/.cache/`.
+
+Other targets, checked by hand: 60 fps on a mid-range laptop, no layout shift, Lighthouse Performance ≥ 90 and Accessibility ≥ 95.
+
+## Tooling and tests
+
+`npm run check` runs everything CI runs, in order: Prettier, ESLint, knip, the type-checked build, the content tests, the Playwright tests and the size check.
+
+- **Prettier** formats the code and sorts Tailwind classes. Run `npm run format` before committing.
+- **ESLint** uses the recommended rules for JavaScript, TypeScript, Astro and React hooks. It has no style rules.
+- **knip** reports unused files, exports and dependencies across all workspaces.
+- **Content tests** (`tests/content.test.ts`, `node:test`) check links, ids, dates, availability, the plain CV and the game's profile searches.
+- **Browser tests** (`tests/site.spec.ts`, Playwright) run against `dist/` with software WebGL and no network.
+
+TypeScript is pinned to 6.0, because typescript-eslint does not support TypeScript 7 yet.
+
+## How to add a section
+
+1. Add an entry to `SECTIONS` in `apps/site/src/data/sections.ts`.
+2. Create `apps/site/src/components/<name>/<Name>.astro`. Render `<section class="section">` with the entry's `id`, and its `key` as `data-section`. Start it with `<SectionHead>`.
+3. Add the component to the map in `apps/site/src/pages/index.astro`.
+4. Style it with utilities and the primitives. Put anything else in an unlayered stylesheet that the component imports.
+5. Use a React island only for rich interactive state. For anything else, use a small `<script>`.
+
+## How to add a game stage
+
+1. Add the stage's metadata to `STAGE_META` in `apps/game/src/stages/meta.ts`. Its `roleId` must match a role in `profile.ts`.
+2. Create `apps/game/src/stages/<id>.ts`, with a default export that implements `Stage` and reads its `meta` from `STAGE_META`. The registry finds it by file name.
+3. Build objects in `enter()`, under `ctx.root`. Move them in `update()` without allocating, and dispose of them in `exit()`.
+4. Use the kit for markers, rings, labels and autopilot, and read `ctx.comfort` to tone down effects.

@@ -751,7 +751,13 @@ void main() {
 
 // ─── Builders ─────────────────────────────────────────────────────────────
 
-interface GridBuild { nodePos: Float32Array; nodeData: Float32Array; linePos: Float32Array; lineProg: Float32Array; lineEdge: Float32Array }
+interface GridBuild {
+  nodePos: Float32Array;
+  nodeData: Float32Array;
+  linePos: Float32Array;
+  lineProg: Float32Array;
+  lineEdge: Float32Array;
+}
 
 /**
  * A jittered device grid on a z loop. Columns bunch up near the corridor so
@@ -813,7 +819,13 @@ function buildGrid(q: StageContext['quality']): GridBuild {
       if (j + 1 < rows && i + 1 < cols && r() < 0.1) add(k, k + cols + 1);
     }
   }
-  return { nodePos, nodeData, linePos: new Float32Array(lp), lineProg: new Float32Array(pr), lineEdge: new Float32Array(ed) };
+  return {
+    nodePos,
+    nodeData,
+    linePos: new Float32Array(lp),
+    lineProg: new Float32Array(pr),
+    lineEdge: new Float32Array(ed),
+  };
 }
 
 /** The hub's label texture: the retailer in large letters, its optimiser below. */
@@ -941,7 +953,7 @@ const stage: Stage = {
     const o0 = amber?.outcomes[0];
     facts.start(
       [
-        amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : role.highlights[0] ?? role.summary,
+        amber && o0 ? `${amber.title}: ${o0.value} ${lc(o0.label)}` : (role.highlights[0] ?? role.summary),
         copy.highlight,
         `${copy.outcome.value} ${lc(copy.outcome.label)}`,
       ],
@@ -950,7 +962,13 @@ const stage: Stage = {
 
     U = makeUniforms(c, calm);
     const uniforms = U;
-    const mat = (vertexShader: string, fragmentShader: string, extra: ShaderMaterialParameters = {}, own = {}, defines = {}) =>
+    const mat = (
+      vertexShader: string,
+      fragmentShader: string,
+      extra: ShaderMaterialParameters = {},
+      own = {},
+      defines = {},
+    ) =>
       bin.shader({
         vertexShader,
         fragmentShader,
@@ -963,11 +981,18 @@ const stage: Stage = {
       });
 
     // Night sky.
-    const sky = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { blending: NormalBlending })), -10);
+    const sky = bin.track(
+      new Mesh(new PlaneGeometry(2, 2), mat(GLSL_SKY_VERT, skyFrag, { blending: NormalBlending })),
+      -10,
+    );
 
     // The grid: power lines, device nodes and a soft glow pass.
     const gb = buildGrid(q);
-    const lineGeo = geometry({ position: { data: gb.linePos, size: 3 }, aProg: { data: gb.lineProg, size: 1 }, aEdge: { data: gb.lineEdge, size: 4 } });
+    const lineGeo = geometry({
+      position: { data: gb.linePos, size: 3 },
+      aProg: { data: gb.lineProg, size: 1 },
+      aEdge: { data: gb.lineEdge, size: 4 },
+    });
     const nodeGeo = geometry({ position: { data: gb.nodePos, size: 3 }, aData: { data: gb.nodeData, size: 4 } });
     const lines = bin.track(new LineSegments(lineGeo, mat(lineVert, lineFrag)));
     const nodes = bin.track(new Points(nodeGeo, mat(nodeVert, nodeFrag)));
@@ -976,7 +1001,18 @@ const stage: Stage = {
 
     // Vendor clusters (houses, rooftop panels, home batteries) plus scenery.
     const r = rng(8);
-    const boxes: { x: number; y: number; z: number; sx: number; sy: number; sz: number; ry: number; rx: number; kind: number; stream: number }[] = [];
+    const boxes: {
+      x: number;
+      y: number;
+      z: number;
+      sx: number;
+      sy: number;
+      sz: number;
+      ry: number;
+      rx: number;
+      kind: number;
+      stream: number;
+    }[] = [];
     const cluster = (cx: number, cz: number, stream: number, houses: number) => {
       for (let h = 0; h < houses; h++) {
         const a = (h / houses) * Math.PI * 2 + r() * 0.8;
@@ -987,10 +1023,32 @@ const stage: Stage = {
         const hh = 0.55 + r() * 0.35;
         const ry = (r() - 0.5) * 0.6;
         boxes.push({ x, y: GROUND + hh / 2, z, sx: w, sy: hh, sz: 0.9 + r() * 0.3, ry, rx: 0, kind: 0, stream });
-        boxes.push({ x, y: GROUND + hh + 0.12, z: z + 0.05, sx: w * 0.85, sy: 0.05, sz: 0.7, ry, rx: -0.45, kind: 1, stream });
+        boxes.push({
+          x,
+          y: GROUND + hh + 0.12,
+          z: z + 0.05,
+          sx: w * 0.85,
+          sy: 0.05,
+          sz: 0.7,
+          ry,
+          rx: -0.45,
+          kind: 1,
+          stream,
+        });
       }
       for (let b = 0; b < 2; b++) {
-        boxes.push({ x: cx + (b ? 0.7 : -0.7), y: GROUND + 0.45, z: cz + 1.4, sx: 0.42, sy: 0.9, sz: 0.25, ry: 0, rx: 0, kind: 2, stream });
+        boxes.push({
+          x: cx + (b ? 0.7 : -0.7),
+          y: GROUND + 0.45,
+          z: cz + 1.4,
+          sx: 0.42,
+          sy: 0.9,
+          sz: 0.25,
+          ry: 0,
+          rx: 0,
+          kind: 2,
+          stream,
+        });
       }
     };
     for (let s = 0; s < STREAMS; s++) cluster(STREAM_X[s], -(STREAM_D0 + s * STREAM_GAP), s, 3);
@@ -1001,7 +1059,13 @@ const stage: Stage = {
     }
     const boxGeo = new BoxGeometry(1, 1, 1);
     const kinds = new Float32Array(boxes.length * 4);
-    const boxMesh = bin.track(new InstancedMesh(boxGeo, mat(boxVert, boxFrag, { transparent: false, depthWrite: true, blending: NormalBlending }), boxes.length));
+    const boxMesh = bin.track(
+      new InstancedMesh(
+        boxGeo,
+        mat(boxVert, boxFrag, { transparent: false, depthWrite: true, blending: NormalBlending }),
+        boxes.length,
+      ),
+    );
     boxes.forEach((b, i) => {
       _q.setFromEuler(new Euler(b.rx, b.ry, 0, 'YXZ'));
       boxMesh.setMatrixAt(i, _m.compose(_p.set(b.x, b.y, b.z), _q, _s.set(b.sx, b.sy, b.sz)));
@@ -1019,7 +1083,10 @@ const stage: Stage = {
         sp.set([s, r() * Math.PI * 2, 0.15 + Math.pow(r(), 0.7) * 0.7, r()], (s * per + k) * 4);
       }
     }
-    const streamGeo = geometry({ position: { data: new Float32Array(STREAMS * per * 3), size: 3 }, aP: { data: sp, size: 4 } });
+    const streamGeo = geometry({
+      position: { data: new Float32Array(STREAMS * per * 3), size: 3 },
+      aP: { data: sp, size: 4 },
+    });
     const streamPts = bin.track(new Points(streamGeo, mat(streamVert, streamFrag)));
     const beamGeo = instanced(new PlaneGeometry(1, 1), STREAMS, {
       aStream: { data: Float32Array.from({ length: STREAMS }, (_, i) => i), size: 1 },
@@ -1041,12 +1108,20 @@ const stage: Stage = {
         qb.set([Math.cos(a) * d, Math.sin(a) * d, (r() - 0.5) * 0.6, r()], o);
       }
     }
-    const shardGeo = instanced(new OctahedronGeometry(0.5, 0), QUIRKS * shardsPer, { aQ: { data: qa, size: 4 }, aQ2: { data: qb, size: 4 } });
+    const shardGeo = instanced(new OctahedronGeometry(0.5, 0), QUIRKS * shardsPer, {
+      aQ: { data: qa, size: 4 },
+      aQ2: { data: qb, size: 4 },
+    });
     const shards = bin.track(new Mesh(shardGeo, mat(shardVert, shardFrag)));
     // Shared interactivity language: stream gates, quirk hazard tape, pills.
     markers = bin.add(new Markers(STREAMS + QUIRKS, pal, calm, meta.fog));
     pills = bin.add(
-      new LabelPills([...vendors.map((text) => ({ text })), ...quirkLabels.map((text) => ({ text, tone: 'bad' as const }))], c.renderer, pal, 3),
+      new LabelPills(
+        [...vendors.map((text) => ({ text })), ...quirkLabels.map((text) => ({ text, tone: 'bad' as const }))],
+        c.renderer,
+        pal,
+        3,
+      ),
     );
 
     // Collected charge: sparks orbiting the player, each with a short trail.
@@ -1057,7 +1132,10 @@ const stage: Stage = {
       const b = r();
       for (let k = 0; k < 4; k++) sk.set([i, k, a, b], (i * 4 + k) * 4);
     }
-    const sparkGeo = geometry({ position: { data: new Float32Array(sparkN * 4 * 3), size: 3 }, aS: { data: sk, size: 4 } });
+    const sparkGeo = geometry({
+      position: { data: new Float32Array(sparkN * 4 * 3), size: 3 },
+      aS: { data: sk, size: 4 },
+    });
     const sparks = bin.track(new Points(sparkGeo, mat(sparkVert, sparkFrag, {}, { uN: { value: sparkN } })), 8);
 
     // The Amber hub: orb, halo, orbit rings, pylon and converging beams.
@@ -1123,14 +1201,24 @@ const stage: Stage = {
         pz = z;
       }
     }
-    const pylonGeo = geometry({ position: { data: new Float32Array(pl), size: 3 }, aH: { data: new Float32Array(ph), size: 1 } });
+    const pylonGeo = geometry({
+      position: { data: new Float32Array(pl), size: 3 },
+      aH: { data: new Float32Array(ph), size: 1 },
+    });
     const pylon = bin.track(new LineSegments(pylonGeo, mat(pylonVert, pylonFrag)));
 
     // Hub label: the retailer and its optimiser, from the profile.
     const company = AMBER.company.exec(role.company)?.[0]?.trim() ?? 'Amber';
     const smart = amber?.diagram.nodes.find((n) => n.id === AMBER.hub);
-    const hAtlas = bin.add(hubLabelTexture(company.toUpperCase(), smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined));
-    const hLabelMat = mat(GLSL_UV_VERT, hubLabelFrag, { blending: NormalBlending, premultipliedAlpha: true }, { uAtlas: { value: hAtlas } });
+    const hAtlas = bin.add(
+      hubLabelTexture(company.toUpperCase(), smart ? `${smart.label} · ${smart.sub ?? ''}`.toUpperCase() : undefined),
+    );
+    const hLabelMat = mat(
+      GLSL_UV_VERT,
+      hubLabelFrag,
+      { blending: NormalBlending, premultipliedAlpha: true },
+      { uAtlas: { value: hAtlas } },
+    );
     const hLabel = bin.track(new Mesh(new PlaneGeometry(HUB_R * 3.2, (HUB_R * 3.2 * 200) / 1024), hLabelMat), 4);
     hLabel.position.set(0, HUB_R * 1.55, 0);
 
@@ -1140,9 +1228,12 @@ const stage: Stage = {
     const flash = bin.track(new Mesh(new PlaneGeometry(2, 2), mat(flashVert, flashFrag, { depthTest: false })), 100);
     c.root.add(hub, shock, boxMesh, beams, streamPts, shards, sparks, flash, markers.mesh, pills.mesh);
     // Only these objects need the probe: they are drawn first in both passes.
-    boxMesh.onBeforeRender = sky.onBeforeRender = lines.onBeforeRender = (r: WebGLRenderer) => {
-      uniforms.uBloom.value = r.getRenderTarget() ? 1 : 0;
-    };
+    boxMesh.onBeforeRender =
+      sky.onBeforeRender =
+      lines.onBeforeRender =
+        (r: WebGLRenderer) => {
+          uniforms.uBloom.value = r.getRenderTarget() ? 1 : 0;
+        };
   },
 
   update(t, dt, p) {
@@ -1226,7 +1317,8 @@ const stage: Stage = {
     hub.scale.setScalar(hs);
     U.uGroundW.value = GROUND - 30 * dive * dive;
     U.uHubVis.value = smooth(0, 1.2, t) * (0.55 + 0.45 * play);
-    U.uHubGlow.value = 0.15 + 0.35 * play + 0.5 * smooth(0.2, 0.6, conv) + 0.5 * smooth(0.62, 0.8, conv) - 0.4 * smooth(0.8, 0.9, conv);
+    U.uHubGlow.value =
+      0.15 + 0.35 * play + 0.5 * smooth(0.2, 0.6, conv) + 0.5 * smooth(0.62, 0.8, conv) - 0.4 * smooth(0.8, 0.9, conv);
     hubWorld.set(0, hy, hz);
     U.uHub.value.copy(hubWorld);
     U.uConverge.value = smooth(0.04, 0.72, conv);
@@ -1234,7 +1326,9 @@ const stage: Stage = {
     // Orbit rings.
     for (let i = 0; i < 3; i++) {
       const rad = HUB_R * (1.35 + i * 0.42);
-      _q.setFromEuler(_e.set(RING_TILT[i] + Math.sin(t * 0.3 + i) * 0.08, t * (0.15 + i * 0.07) * (i % 2 ? -1 : 1), 0.35 * i - 0.3));
+      _q.setFromEuler(
+        _e.set(RING_TILT[i] + Math.sin(t * 0.3 + i) * 0.08, t * (0.15 + i * 0.07) * (i % 2 ? -1 : 1), 0.35 * i - 0.3),
+      );
       rings.setMatrixAt(i, _m.compose(_p.set(0, 0, 0), _q, _s.set(rad, rad, rad)));
     }
     rings.instanceMatrix.needsUpdate = true;

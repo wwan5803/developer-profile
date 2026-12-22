@@ -28,7 +28,8 @@ const parts = [
   { key: 'lessons', title: 'Lessons', show: c.lessons },
 ].filter((p) => p.show);
 
-const kicker = 'flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.4em] font-mono text-step--2 tracking-[0.14em] uppercase text-ink-dim';
+const kicker =
+  'flex flex-wrap items-center gap-x-[1.2em] gap-y-[0.4em] font-mono text-step--2 tracking-[0.14em] uppercase text-ink-dim';
 const partTitle = 'flex items-baseline gap-[0.75em] font-display text-step-3 font-medium leading-snug tracking-title';
 const partNo = 'font-mono text-step--1 font-medium tracking-[0.08em] text-volt';
 const part = 'py-xl border-t border-line scroll-mt-[4.5rem]';
@@ -37,108 +38,124 @@ const label = 'font-mono text-step--2 tracking-[0.16em] uppercase text-ink-faint
 
 <article class="max-w-content mx-auto pt-xl px-gutter pb-3xl min-w-0" id={base} aria-labelledby={`${base}-title`}>
   <header class="grid gap-s pb-l">
-    <p class={kicker}><span class="text-flow">Case {num(i)}</span><span>Design doc</span>{c.placeholder && <Draft />}</p>
-    <h3 class="font-display text-step-5 font-medium leading-none tracking-display max-w-[18ch] text-balance wrap-anywhere focus:outline-none" id={`${base}-title`} tabindex="-1">
+    <p class={kicker}>
+      <span class="text-flow">Case {num(i)}</span>
+      <span>Design doc</span>
+      {c.placeholder && <Draft />}
+    </p>
+    <h3
+      class="font-display text-step-5 font-medium leading-none tracking-display max-w-[18ch] text-balance wrap-anywhere focus:outline-none"
+      id={`${base}-title`}
+      tabindex="-1"
+    >
       {c.title}
     </h3>
     <p class="text-step-1 leading-[1.5] text-ink-dim max-w-[58ch] text-pretty">{c.hook}</p>
     <dl class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,12rem),1fr))] gap-s mt-s pt-s border-t border-line">
-      {
-        Object.entries({ Client: c.client, Role: c.role, Period: c.period }).map(([k, v]) => (
-          <div>
-            <dt class={label}>{k}</dt>
-            <dd class="mt-[0.25em] text-ink">{v}</dd>
-          </div>
-        ))
-      }
+      {Object.entries({ Client: c.client, Role: c.role, Period: c.period }).map(([k, v]) => (
+        <div>
+          <dt class={label}>{k}</dt>
+          <dd class="mt-[0.25em] text-ink">{v}</dd>
+        </div>
+      ))}
     </dl>
   </header>
   <div>
     <nav class="mb-m py-xs border-y border-line" aria-label={`Contents of ${c.title}`}>
-      <p class="hidden" aria-hidden="true">Contents</p>
+      <p class="hidden" aria-hidden="true">
+        Contents
+      </p>
       <ol class="flex flex-wrap gap-x-m gap-y-3xs">
-        {
-          parts.map((p, j) => (
-            <li>
-              <a class="inline-flex gap-[0.6em] py-[0.4em] font-mono text-step--1 text-ink-dim no-underline transition-colors duration-(--dur-fast) ease-out-expo hover:text-ink focus-visible:text-ink" href={`#${base}--${p.key}`}>
-                <span class="text-volt">{num(j)}</span>
-                {p.title}
-              </a>
-            </li>
-          ))
-        }
+        {parts.map((p, j) => (
+          <li>
+            <a
+              class="inline-flex gap-[0.6em] py-[0.4em] font-mono text-step--1 text-ink-dim no-underline transition-colors duration-(--dur-fast) ease-out-expo hover:text-ink focus-visible:text-ink"
+              href={`#${base}--${p.key}`}
+            >
+              <span class="text-volt">{num(j)}</span>
+              {p.title}
+            </a>
+          </li>
+        ))}
       </ol>
     </nav>
     <div>
-      {
-        parts.map((p, j) => (
-          <section class:list={[part, 'first:border-t-0']} id={`${base}--${p.key}`} aria-labelledby={`${base}--${p.key}-h`}>
-            <h4 class:list={[partTitle, 'mb-m']} id={`${base}--${p.key}-h`}>
-              <span class={partNo}>{num(j)}</span>
-              {p.title}
-            </h4>
-            {p.key === 'problem' && <p class="max-w-measure text-pretty text-step-1 leading-[1.55] text-ink">{c.problem}</p>}
-            {p.key === 'constraints' && (
-              <ol class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2xs">
-                {c.constraints.map((k, n) => (
-                  <li class="flex gap-xs py-xs px-s text-ink-dim bg-surface border border-line rounded-md">
-                    <span class="flex-none font-mono text-step--1 text-heat pt-[0.15em]" aria-hidden="true">C{n + 1}</span>
-                    <span>{k}</span>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {p.key === 'architecture' && <Diagram client:idle id={`${base}-dg`} diagram={c.diagram} />}
-            {p.key === 'decisions' && <Decisions base={base} list={c.decisions} />}
-            {p.key === 'approach' && (
-              <ol class="grid max-w-[70ch]">
-                {c.approach.map((s, n) => (
-                  <li class="relative grid grid-cols-[2.75rem_minmax(0,1fr)] gap-s pb-m text-ink-dim before:absolute before:left-[calc(1.375rem-0.5px)] before:top-[2.6rem] before:bottom-[0.2rem] before:w-px before:bg-[linear-gradient(var(--line-strong),var(--line-faint))] last:before:content-none">
-                    <span class="grid place-items-center size-11 font-mono text-step--1 text-volt border border-[rgb(var(--volt-rgb)/0.35)] rounded-full bg-bg" aria-hidden="true">
-                      {num(n)}
-                    </span>
-                    <p class="pt-[0.55rem]">{s}</p>
-                  </li>
-                ))}
-              </ol>
-            )}
-            {p.key === 'outcomes' && (
-              <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-m">
-                {c.outcomes.map((o) => {
-                  const count = counterParts(o.value);
-                  return (
-                    <li class="grid content-start gap-2xs pt-s border-t border-[rgb(var(--volt-rgb)/0.35)]">
-                      <p class="font-display text-step-5 font-medium leading-none tracking-display text-volt wrap-anywhere">
-                        {count ? <span {...count}>{o.value}</span> : o.value}
-                      </p>
-                      <p class="text-ink-dim max-w-[30ch]">{o.label}</p>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-            {p.key === 'lessons' && (
-              <blockquote class="pl-m border-l-2 border-volt max-w-[62ch] font-display text-step-2 leading-[1.35] tracking-[-0.01em]">
-                <p>{c.lessons}</p>
-              </blockquote>
-            )}
-          </section>
-        ))
-      }
-      {
-        c.stack.length > 0 && (
-          <footer class={part}>
-            <h4 class:list={[partTitle, 'mb-s']}>
-              <span class={partNo}>//</span>Stack
-            </h4>
-            <ul class={chips}>
-              {c.stack.map((s) => (
-                <li class={chip()}>{s}</li>
+      {parts.map((p, j) => (
+        <section
+          class:list={[part, 'first:border-t-0']}
+          id={`${base}--${p.key}`}
+          aria-labelledby={`${base}--${p.key}-h`}
+        >
+          <h4 class:list={[partTitle, 'mb-m']} id={`${base}--${p.key}-h`}>
+            <span class={partNo}>{num(j)}</span>
+            {p.title}
+          </h4>
+          {p.key === 'problem' && (
+            <p class="max-w-measure text-pretty text-step-1 leading-[1.55] text-ink">{c.problem}</p>
+          )}
+          {p.key === 'constraints' && (
+            <ol class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,20rem),1fr))] gap-2xs">
+              {c.constraints.map((k, n) => (
+                <li class="flex gap-xs py-xs px-s text-ink-dim bg-surface border border-line rounded-md">
+                  <span class="flex-none font-mono text-step--1 text-heat pt-[0.15em]" aria-hidden="true">
+                    C{n + 1}
+                  </span>
+                  <span>{k}</span>
+                </li>
               ))}
+            </ol>
+          )}
+          {p.key === 'architecture' && <Diagram client:idle id={`${base}-dg`} diagram={c.diagram} />}
+          {p.key === 'decisions' && <Decisions base={base} list={c.decisions} />}
+          {p.key === 'approach' && (
+            <ol class="grid max-w-[70ch]">
+              {c.approach.map((s, n) => (
+                <li class="relative grid grid-cols-[2.75rem_minmax(0,1fr)] gap-s pb-m text-ink-dim before:absolute before:left-[calc(1.375rem-0.5px)] before:top-[2.6rem] before:bottom-[0.2rem] before:w-px before:bg-[linear-gradient(var(--line-strong),var(--line-faint))] last:before:content-none">
+                  <span
+                    class="grid place-items-center size-11 font-mono text-step--1 text-volt border border-[rgb(var(--volt-rgb)/0.35)] rounded-full bg-bg"
+                    aria-hidden="true"
+                  >
+                    {num(n)}
+                  </span>
+                  <p class="pt-[0.55rem]">{s}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+          {p.key === 'outcomes' && (
+            <ul class="grid grid-cols-[repeat(auto-fit,minmax(min(100%,13rem),1fr))] gap-m">
+              {c.outcomes.map((o) => {
+                const count = counterParts(o.value);
+                return (
+                  <li class="grid content-start gap-2xs pt-s border-t border-[rgb(var(--volt-rgb)/0.35)]">
+                    <p class="font-display text-step-5 font-medium leading-none tracking-display text-volt wrap-anywhere">
+                      {count ? <span {...count}>{o.value}</span> : o.value}
+                    </p>
+                    <p class="text-ink-dim max-w-[30ch]">{o.label}</p>
+                  </li>
+                );
+              })}
             </ul>
-          </footer>
-        )
-      }
+          )}
+          {p.key === 'lessons' && (
+            <blockquote class="pl-m border-l-2 border-volt max-w-[62ch] font-display text-step-2 leading-[1.35] tracking-[-0.01em]">
+              <p>{c.lessons}</p>
+            </blockquote>
+          )}
+        </section>
+      ))}
+      {c.stack.length > 0 && (
+        <footer class={part}>
+          <h4 class:list={[partTitle, 'mb-s']}>
+            <span class={partNo}>//</span>Stack
+          </h4>
+          <ul class={chips}>
+            {c.stack.map((s) => (
+              <li class={chip()}>{s}</li>
+            ))}
+          </ul>
+        </footer>
+      )}
     </div>
   </div>
 </article>

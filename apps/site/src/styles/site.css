@@ -77,16 +77,24 @@
     text-rendering: optimizeLegibility;
   }
 
-  img, picture, video, canvas, svg {
+  img,
+  picture,
+  video,
+  canvas,
+  svg {
     display: block;
     max-width: 100%;
   }
 
-  img, video {
+  img,
+  video {
     height: auto;
   }
 
-  input, button, textarea, select {
+  input,
+  button,
+  textarea,
+  select {
     font: inherit;
     color: inherit;
   }
@@ -97,16 +105,27 @@
     border: 0;
   }
 
-  ol[class], ul[class], menu {
+  ol[class],
+  ul[class],
+  menu {
     list-style: none;
   }
 
-  p, li, dd, blockquote, figcaption {
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
     text-wrap: pretty;
     overflow-wrap: break-word;
   }
 
-  h1, h2, h3, h4, h5, h6 {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
     font-family: var(--font-display);
     font-weight: 500;
     line-height: var(--leading-snug);
@@ -128,12 +147,16 @@
     }
   }
 
-  strong, b {
+  strong,
+  b {
     font-weight: 600;
     color: var(--ink);
   }
 
-  code, kbd, samp, pre {
+  code,
+  kbd,
+  samp,
+  pre {
     font-family: var(--font-mono);
     font-size: 0.92em;
   }

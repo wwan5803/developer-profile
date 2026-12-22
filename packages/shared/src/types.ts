@@ -4,7 +4,7 @@
 /** The inline icons the site draws (apps/site/src/ui/icons.ts). */
 export type IconName = 'github' | 'linkedin' | 'mail' | 'web' | 'pdf' | 'phone';
 
-export interface Link {
+interface Link {
   label: string;
   href: string;
   icon?: IconName;
@@ -30,7 +30,7 @@ export interface Identity {
   email: string;
 }
 
-export interface Proof {
+interface Proof {
   value: string;
   label: string;
   /** In-page link to the evidence, such as #case-amber-oem-platform. */
@@ -114,25 +114,25 @@ export interface CaseStudy {
   placeholder?: boolean;
 }
 
-export interface SkillGroup {
+interface SkillGroup {
   name: string;
   /** Proficiency on a 1 to 5 scale, used by the skill-constellation visual. */
   skills: { name: string; level: number; years?: number }[];
 }
 
-export interface Principle {
+interface Principle {
   title: string;
   statement: string;
   inPractice: string;
 }
 
-export interface LeadershipItem {
+interface LeadershipItem {
   title: string;
   body: string;
 }
 
 /** Text the game shows in a world that isn't simply a role's own summary or stack. */
-export interface GameContent {
+interface GameContent {
   everest: {
     /** Labels for the energy streams. Generic, so no manufacturer is named. */
     vendors: string[];

@@ -72,7 +72,8 @@ function open(id: string, opts: { push?: boolean; opener?: HTMLElement | null; t
     setHash(hash, true);
     pushed = true;
   } else if (location.hash !== hash) setHash(hash, false);
-  if (opts.target && opts.target !== `case-${id}`) document.getElementById(opts.target)?.scrollIntoView({ block: 'start' });
+  if (opts.target && opts.target !== `case-${id}`)
+    document.getElementById(opts.target)?.scrollIntoView({ block: 'start' });
 }
 
 function requestClose() {
@@ -89,16 +90,25 @@ dialog.addEventListener('close', () => {
   if (id) restore(id);
   current = null;
   document.documentElement.classList.remove('cases-locked');
-  const back = lastFocus?.isConnected && !dialog.contains(lastFocus) ? lastFocus : id ? document.getElementById(`case-${id}-row`) : null;
+  const back =
+    lastFocus?.isConnected && !dialog.contains(lastFocus)
+      ? lastFocus
+      : id
+        ? document.getElementById(`case-${id}-row`)
+        : null;
   if (pushed) {
     pushed = false;
     // Going back to an entry such as #career makes the browser scroll to and
     // focus that section, so hold the reader's place once the hash settles.
     const y = scrollY;
-    addEventListener('hashchange', () => {
-      scrollTo({ top: y, behavior: 'instant' });
-      back?.focus({ preventScroll: true });
-    }, { once: true });
+    addEventListener(
+      'hashchange',
+      () => {
+        scrollTo({ top: y, behavior: 'instant' });
+        back?.focus({ preventScroll: true });
+      },
+      { once: true },
+    );
     history.back();
   } else if (fromHash()) setHash('', false);
   back?.focus({ preventScroll: true });
@@ -117,13 +127,17 @@ prevBtn.addEventListener('click', () => go(-1));
 nextBtn.addEventListener('click', () => go(1));
 
 // Capture phase, so case links win over the motion layer's smooth-anchor handler.
-document.addEventListener('click', (e) => {
-  const a = hashLinkClicked(e);
-  const hit = a && fromHash(a.hash);
-  if (!hit || hit.target !== `case-${hit.id}`) return; // in-dossier contents links scroll normally
-  e.preventDefault();
-  open(hit.id, { push: !dialog.open, opener: a });
-}, true);
+document.addEventListener(
+  'click',
+  (e) => {
+    const a = hashLinkClicked(e);
+    const hit = a && fromHash(a.hash);
+    if (!hit || hit.target !== `case-${hit.id}`) return; // in-dossier contents links scroll normally
+    e.preventDefault();
+    open(hit.id, { push: !dialog.open, opener: a });
+  },
+  true,
+);
 
 function sync() {
   const hit = fromHash();

@@ -30,7 +30,11 @@ export function initCounters(reduced: boolean) {
       let t = 0;
       const off = addFrame((_, dt) => {
         t += dt / DURATION;
-        if (t >= 1) { el.textContent = final; off(); return; }
+        if (t >= 1) {
+          el.textContent = final;
+          off();
+          return;
+        }
         el.textContent = pre + fmt.format(to * expoOut(t)) + suf;
       });
     });

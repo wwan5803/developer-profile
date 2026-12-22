@@ -64,7 +64,8 @@ let wantLaunch = false;
 // ---- Title ------------------------------------------------------------------
 
 const roles = ROSTER_ROLE_IDS.map((id) => profile.roles.find((r) => r.id === id)).filter((r) => !!r);
-const ROUTE_ITEM = 'relative flex flex-col gap-[0.15rem] pt-[0.85rem] pr-3 font-mono text-step--2 tracking-mono uppercase text-ink-faint';
+const ROUTE_ITEM =
+  'relative flex flex-col gap-[0.15rem] pt-[0.85rem] pr-3 font-mono text-step--2 tracking-mono uppercase text-ink-faint';
 q('[data-route]').innerHTML = roles
   .map(
     (r, i) =>
@@ -233,9 +234,12 @@ async function launch() {
   closePause(false);
   screen = 'run';
   titleEl.classList.add('is-leaving');
-  window.setTimeout(() => {
-    if (screen !== 'title') titleEl.hidden = true;
-  }, reduced ? 0 : 650);
+  window.setTimeout(
+    () => {
+      if (screen !== 'title') titleEl.hidden = true;
+    },
+    reduced ? 0 : 650,
+  );
   resultsEl.classList.remove('is-on');
   resultsEl.hidden = true;
   flash.classList.remove('is-on');
@@ -323,7 +327,8 @@ window.addEventListener('keydown', (e) => {
 
 // A hidden tab already stops the loop; bring the player back to a pause menu.
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden && screen === 'run' && game && (game.state === 'play' || game.state === 'transition')) openPause();
+  if (document.hidden && screen === 'run' && game && (game.state === 'play' || game.state === 'transition'))
+    openPause();
 });
 
 void boot();

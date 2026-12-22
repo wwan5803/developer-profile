@@ -14,7 +14,13 @@ import {
 import { BOUNDS, DESPAWN_Z, SPAWN_Z, type Stage, type StageContext, type StageMeta } from '../contract';
 import { Bin, HIDDEN } from './kit/core';
 
-interface Item { x: number; y: number; z: number; live: boolean; spin: number }
+interface Item {
+  x: number;
+  y: number;
+  z: number;
+  live: boolean;
+  spin: number;
+}
 
 const pool = (n: number): Item[] => Array.from({ length: n }, () => ({ x: 0, y: 0, z: 0, live: false, spin: 0 }));
 const spread = (k: number) => (Math.random() * 2 - 1) * k;
@@ -84,9 +90,19 @@ export function makeStub(meta: StageMeta): Stage {
     meta,
     enter(c) {
       ctx = c;
-      orbMesh = bin.track(new InstancedMesh(new IcosahedronGeometry(0.32, 1), new MeshBasicMaterial({ color: c.palette.volt }), orbs.length));
+      orbMesh = bin.track(
+        new InstancedMesh(
+          new IcosahedronGeometry(0.32, 1),
+          new MeshBasicMaterial({ color: c.palette.volt }),
+          orbs.length,
+        ),
+      );
       cubeMesh = bin.track(
-        new InstancedMesh(new BoxGeometry(0.9, 0.9, 0.9), new MeshBasicMaterial({ color: c.palette.heat, wireframe: true }), cubes.length),
+        new InstancedMesh(
+          new BoxGeometry(0.9, 0.9, 0.9),
+          new MeshBasicMaterial({ color: c.palette.heat, wireframe: true }),
+          cubes.length,
+        ),
       );
       for (let i = 0; i < orbs.length; i++) orbMesh.setMatrixAt(i, HIDDEN);
       for (let i = 0; i < cubes.length; i++) cubeMesh.setMatrixAt(i, HIDDEN);
@@ -114,8 +130,14 @@ export function makeStub(meta: StageMeta): Stage {
         orbClock -= dt;
         cubeClock -= dt;
         ringClock -= dt;
-        if (orbClock <= 0) { spawn(orbs); orbClock = 0.45; }
-        if (cubeClock <= 0) { spawn(cubes); cubeClock = 0.7; }
+        if (orbClock <= 0) {
+          spawn(orbs);
+          orbClock = 0.45;
+        }
+        if (cubeClock <= 0) {
+          spawn(cubes);
+          cubeClock = 0.7;
+        }
         if (ringClock <= 0 && ringZ > DESPAWN_Z) {
           ringZ = SPAWN_Z;
           ringArmed = true;

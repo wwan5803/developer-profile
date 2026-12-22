@@ -14,7 +14,10 @@ export class Hud {
   private hitTimer = 0;
   private last = { score: -1, uptime: -1, skills: -1, mult: -1 };
 
-  constructor(private el: HTMLElement, private ctrl: HTMLElement) {
+  constructor(
+    private el: HTMLElement,
+    private ctrl: HTMLElement,
+  ) {
     this.chip = el.querySelector('[data-stage-chip-text]')!;
     this.uptime = el.querySelector('[data-uptime]')!;
     this.score = el.querySelector('[data-score]')!;

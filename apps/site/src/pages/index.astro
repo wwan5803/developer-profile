@@ -25,10 +25,8 @@ const components: Record<SectionKey, typeof Metrics> = {
 
 <Layout>
   <Hero />
-  {
-    SECTIONS.map(({ key }) => {
-      const Section = components[key];
-      return <Section />;
-    })
-  }
+  {SECTIONS.map(({ key }) => {
+    const Section = components[key];
+    return <Section />;
+  })}
 </Layout>

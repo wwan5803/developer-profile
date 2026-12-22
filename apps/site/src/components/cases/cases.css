@@ -8,9 +8,7 @@ html.cases-locked {
 }
 
 .cases__dialog {
-  background:
-    radial-gradient(ellipse 80% 50% at 50% -10%, rgb(var(--volt-rgb) / 0.05), transparent 70%),
-    var(--bg);
+  background: radial-gradient(ellipse 80% 50% at 50% -10%, rgb(var(--volt-rgb) / 0.05), transparent 70%), var(--bg);
 }
 
 .cases__dialog::backdrop {
@@ -68,9 +66,7 @@ html.cases-locked {
 
 /* ---- Diagram ------------------------------------------------------------- */
 .diagram {
-  background:
-    radial-gradient(ellipse 70% 60% at 50% 40%, rgb(var(--flow-rgb) / 0.04), transparent 70%),
-    var(--surface);
+  background: radial-gradient(ellipse 70% 60% at 50% 40%, rgb(var(--flow-rgb) / 0.04), transparent 70%), var(--surface);
 }
 
 @keyframes diagram-blink {

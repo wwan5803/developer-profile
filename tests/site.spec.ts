@@ -93,7 +93,11 @@ test('each timeline station is named by its visible text', async ({ page }) => {
   }
 });
 
-test('when a section script fails to load, its server-rendered content still shows, and the rest still work', async ({ page, context, problems }) => {
+test('when a section script fails to load, its server-rendered content still shows, and the rest still work', async ({
+  page,
+  context,
+  problems,
+}) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.route('**/_astro/Philosophy.astro_*.js', (route) => route.abort());
   await open(page, '/');
@@ -109,7 +113,9 @@ test('when a section script fails to load, its server-rendered content still sho
   }
   // Another section's script still runs.
   await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
-  await expect(page.locator('#contact').getByRole('status')).toHaveText(`Copied ${profile.identity.email} to the clipboard`);
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(
+    `Copied ${profile.identity.email} to the clipboard`,
+  );
   expect(problems.join('\n')).toContain('Failed to load resource');
   problems.length = 0;
 });
@@ -127,7 +133,9 @@ test('the leadership tabs follow the arrow keys, and the email copies', async ({
   await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
 
   await page.locator('#contact').getByRole('button', { name: profile.identity.email }).click();
-  await expect(page.locator('#contact').getByRole('status')).toHaveText(`Copied ${profile.identity.email} to the clipboard`);
+  await expect(page.locator('#contact').getByRole('status')).toHaveText(
+    `Copied ${profile.identity.email} to the clipboard`,
+  );
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(profile.identity.email);
 });
 
@@ -175,7 +183,10 @@ test('a dossier switches decision records by keyboard, and its diagram pins and 
   await page.keyboard.press('End');
   await expect(tabs.last()).toBeFocused();
   await expect(tabs.last()).toHaveAttribute('aria-selected', 'true');
-  await expect(dialog.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', (await tabs.last().getAttribute('id'))!);
+  await expect(dialog.getByRole('tabpanel')).toHaveAttribute(
+    'aria-labelledby',
+    (await tabs.last().getAttribute('id'))!,
+  );
 
   const node = dialog.getByRole('button', { name: /^Conductor UI/ });
   // The diagram hydrates at idle, so a click may land before it is listening.
@@ -209,7 +220,12 @@ for (const width of [320, 768, 1280]) {
           const range = document.createRange();
           range.selectNodeContents(el);
           const [text, item, box] = [range, el, el.closest('ol, [data-hud]')!].map((x) => x.getBoundingClientRect());
-          return text.left < item.left - 1 || text.right > item.right + 1 || item.left < box.left - 1 || item.right > box.right + 1;
+          return (
+            text.left < item.left - 1 ||
+            text.right > item.right + 1 ||
+            item.left < box.left - 1 ||
+            item.right > box.right + 1
+          );
         })
         .map((el) => el.outerHTML),
     );
@@ -220,13 +236,17 @@ for (const width of [320, 768, 1280]) {
 test('/cv/ prints on two A4 pages', async ({ page }) => {
   await open(page, '/cv/');
   const pdf: string = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
-  const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => `${Math.round(+m[1])}x${Math.round(+m[2])}`);
+  const sizes = [...pdf.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map(
+    (m) => `${Math.round(+m[1])}x${Math.round(+m[2])}`,
+  );
   expect(sizes).toEqual(['595x842', '595x842']); // A4 in points
 
   // Which heading lands at a page's foot changes with the text, so check the rules that keep it with what follows.
   await page.emulateMedia({ media: 'print' });
-  for (const heading of await page.locator('[data-cv] h2, [data-cv-role-head]').all()) await expect(heading).toHaveCSS('break-after', 'avoid');
-  for (const point of await page.locator('[data-cv-role] li').all()) await expect(point).toHaveCSS('break-inside', 'avoid');
+  for (const heading of await page.locator('[data-cv] h2, [data-cv-role-head]').all())
+    await expect(heading).toHaveCSS('break-after', 'avoid');
+  for (const point of await page.locator('[data-cv-role] li').all())
+    await expect(point).toHaveCSS('break-inside', 'avoid');
 });
 
 test.describe('without JavaScript', () => {

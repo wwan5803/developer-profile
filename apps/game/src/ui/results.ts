@@ -9,7 +9,10 @@ import { fmt, store } from './util';
 
 const BEST_KEY = 'overdrive.best';
 
-export interface Best { score: number; uptime: number }
+export interface Best {
+  score: number;
+  uptime: number;
+}
 
 export function readBest(): Best | null {
   try {
@@ -23,7 +26,8 @@ export function readBest(): Best | null {
 // Class lists that repeat across the results markup.
 const LABEL = 'font-mono uppercase text-ink-dim';
 const HEADING = `${LABEL} mb-[0.9rem] text-step--1 font-medium tracking-[0.18em]`;
-const STAT = 'py-[0.9rem] pr-4 whitespace-nowrap not-first:border-l not-first:border-line not-first:pl-[0.9rem] phone:nth-3:border-l-0 phone:nth-3:pl-0 phone:nth-[n+3]:border-t';
+const STAT =
+  'py-[0.9rem] pr-4 whitespace-nowrap not-first:border-l not-first:border-line not-first:pl-[0.9rem] phone:nth-3:border-l-0 phone:nth-3:pl-0 phone:nth-[n+3]:border-t';
 const STAT_VALUE = 'font-display text-step-3 leading-[1.1] font-bold tracking-[-0.03em] tabular-nums';
 const BEST = `${LABEL} text-step--2 tracking-[0.1em]`;
 const BEST_B = 'font-medium text-volt';
@@ -43,11 +47,24 @@ const fmtTime = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60
 function engineerProfile(s: RunSummary, coverage: number): { level: string; line: string } {
   const rating = 0.55 * ((s.uptime - 80) / 20) + 0.45 * Math.min(1, coverage / 0.6);
   if (s.completed === 0 && s.skipped) {
-    return { level: 'Outcome-first', line: 'Skipped straight to the outcome. Very product-minded. The case studies have the detail.' };
+    return {
+      level: 'Outcome-first',
+      line: 'Skipped straight to the outcome. Very product-minded. The case studies have the detail.',
+    };
   }
-  const level = rating >= 0.9 ? 'Principal' : rating >= 0.74 ? 'Lead' : rating >= 0.55 ? 'Senior' : rating >= 0.35 ? 'Mid-level' : 'Graduate';
+  const level =
+    rating >= 0.9
+      ? 'Principal'
+      : rating >= 0.74
+        ? 'Lead'
+        : rating >= 0.55
+          ? 'Senior'
+          : rating >= 0.35
+            ? 'Mid-level'
+            : 'Graduate';
   let line: string;
-  if (s.autopilot) line = 'Trusted the automation and watched the metrics. Wesley builds the harnesses that make that safe.';
+  if (s.autopilot)
+    line = 'Trusted the automation and watched the metrics. Wesley builds the harnesses that make that safe.';
   else if (s.uptime >= 99) line = 'Reliability-first, like Wesley, who kept Centr above a 99% crash-free rate.';
   else if (s.uptime >= 96 && coverage >= 0.5) line = 'Full-stack and steady: wide coverage without dropping a node.';
   else if (coverage >= 0.5) line = 'Breadth over caution. Collected the whole stack, then learned to love retries.';
@@ -76,7 +93,10 @@ export function renderResults(
   const missed = [...stack].filter((k) => !s.skills.includes(k));
   const chips = s.skills.length
     ? s.skills.map((k, i) => `<li class="${SKILL} ${SKILL_ON}" style="--i:${i}">${esc(k)}</li>`).join('')
-    : missed.slice(0, 18).map((k) => `<li class="${SKILL} ${SKILL_OFF}">${esc(k)}</li>`).join('');
+    : missed
+        .slice(0, 18)
+        .map((k) => `<li class="${SKILL} ${SKILL_OFF}">${esc(k)}</li>`)
+        .join('');
 
   const cards = stages
     .map((st, i) => {

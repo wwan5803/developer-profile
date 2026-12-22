@@ -55,7 +55,10 @@ export function buildGrid(quality: Quality): GridData {
   const x0 = -((cols - 1) * spacing) / 2;
 
   // Distances are normalised by the farthest corner from the intro centre.
-  const maxDist = Math.hypot(FIELD.width / 2 + 1, Math.max(FIELD.zNear - FIELD.centreZ, FIELD.centreZ - FIELD.zFar) + 1);
+  const maxDist = Math.hypot(
+    FIELD.width / 2 + 1,
+    Math.max(FIELD.zNear - FIELD.centreZ, FIELD.centreZ - FIELD.zFar) + 1,
+  );
   const norm = (x: number, z: number) => Math.hypot(x - FIELD.centreX, z - FIELD.centreZ) / maxDist;
 
   // Grid nodes, skipping the spots taken by hubs.
@@ -144,7 +147,10 @@ export function buildGrid(quality: Quality): GridData {
           if (p >= k) continue;
           best.splice(p, 0, j);
           bestD.splice(p, 0, d);
-          if (best.length > k) { best.pop(); bestD.pop(); }
+          if (best.length > k) {
+            best.pop();
+            bestD.pop();
+          }
         }
       }
     }

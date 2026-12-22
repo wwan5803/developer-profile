@@ -42,217 +42,244 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
     <div class="timeline relative" style={`--n:${items.length};--span:${t1 - t0}`} data-t0={t0} data-t1={t1}>
       <div class="timeline__stage">
         <div class="timeline__rail flex-none min-w-0 print:hidden" data-reveal hidden>
-          <div class={`${mono} flex flex-wrap items-baseline gap-x-xs gap-y-3xs pb-2xs uppercase text-ink border-b border-line`} aria-hidden="true">
-            <span class="text-ink-faint">T</span><span class="flex-none w-[calc(9ch+9*var(--tracking-mono))] whitespace-nowrap text-volt" data-tl-clock
-              >{monthLabel(t0)}</span
-            >
-            <span class="text-ink-faint">Station</span><span data-tl-count></span>
+          <div
+            class={`${mono} flex flex-wrap items-baseline gap-x-xs gap-y-3xs pb-2xs uppercase text-ink border-b border-line`}
+            aria-hidden="true"
+          >
+            <span class="text-ink-faint">T</span>
+            <span class="flex-none w-[calc(9ch+9*var(--tracking-mono))] whitespace-nowrap text-volt" data-tl-clock>
+              {monthLabel(t0)}
+            </span>
+            <span class="text-ink-faint">Station</span>
+            <span data-tl-count></span>
             <span class="flex flex-wrap gap-xs ml-auto text-ink-dim">
-              {
-                eras.map((e) => (
-                  <span class="inline-flex items-center gap-[0.5em]" data-era={e}>
-                    <i class="w-[1.1em] h-[2px] bg-(--era) rounded-pill" />
-                    {ERA_LABEL[e]}
-                  </span>
-                ))
-              }
+              {eras.map((e) => (
+                <span class="inline-flex items-center gap-[0.5em]" data-era={e}>
+                  <i class="w-[1.1em] h-[2px] bg-(--era) rounded-pill" />
+                  {ERA_LABEL[e]}
+                </span>
+              ))}
             </span>
           </div>
 
           <div class="timeline__viewport relative h-[13.5rem] overflow-hidden [mask-image:linear-gradient(to_right,transparent,var(--ink)_4%,var(--ink)_96%,transparent)]">
             <div class="timeline__track absolute inset-y-0 left-0 w-full will-change-transform">
-              <svg class="timeline__wire" viewBox={`0 0 ${t1 - t0} 100`} preserveAspectRatio="none" aria-hidden="true" focusable="false" set:html={wireMarkup(items, t0, false)} />
+              <svg
+                class="timeline__wire"
+                viewBox={`0 0 ${t1 - t0} 100`}
+                preserveAspectRatio="none"
+                aria-hidden="true"
+                focusable="false"
+                set:html={wireMarkup(items, t0, false)}
+              />
               {/* The charged wire, revealed up to the current by two opposing translations. */}
               <div class="timeline__charge absolute inset-0 overflow-hidden will-change-transform" aria-hidden="true">
                 <div class="timeline__charge-inner absolute inset-0 will-change-transform">
-                  <svg class="timeline__wire timeline__wire--live" viewBox={`0 0 ${t1 - t0} 100`} preserveAspectRatio="none" aria-hidden="true" focusable="false" set:html={wireMarkup(items, t0, true)} />
+                  <svg
+                    class="timeline__wire timeline__wire--live"
+                    viewBox={`0 0 ${t1 - t0} 100`}
+                    preserveAspectRatio="none"
+                    aria-hidden="true"
+                    focusable="false"
+                    set:html={wireMarkup(items, t0, true)}
+                  />
                 </div>
               </div>
               <ol class="absolute inset-0 pointer-events-none" aria-hidden="true" data-tl-years>
-                {
-                  years.map((y) => (
-                    <li class={`${left} absolute bottom-0 h-full border-l border-line-faint`} style={pos(y * 12)}>
-                      <span class={`${mono} absolute bottom-0 left-[0.4rem] text-ink-faint`}>{y}</span>
-                    </li>
-                  ))
-                }
+                {years.map((y) => (
+                  <li class={`${left} absolute bottom-0 h-full border-l border-line-faint`} style={pos(y * 12)}>
+                    <span class={`${mono} absolute bottom-0 left-[0.4rem] text-ink-faint`}>{y}</span>
+                  </li>
+                ))}
               </ol>
               <div class="absolute inset-0 pointer-events-none" aria-hidden="true">
-                {
-                  items.map((it) => (
-                    <span
-                      class={cx(
-                        mono,
-                        left,
-                        'timeline__seglabel absolute top-[calc(var(--y)*1%)] -translate-x-1/2 whitespace-nowrap text-ink-faint transition-colors duration-(--dur-base) ease-out-expo [&.is-active]:text-(--era) [&.is-tight]:hidden',
-                        it.lane ? 'translate-y-[60%]' : '-translate-y-[150%]',
-                      )}
-                      data-era={it.era}
-                      style={pos((it.s + it.e + 1) / 2, it.lane)}
-                    >
-                      {dur(it.months)}
-                    </span>
-                  ))
-                }
-              </div>
-              {
-                nowItem && (
+                {items.map((it) => (
                   <span
-                    class={`${mono} absolute left-full top-[calc(var(--y)*1%)] inline-flex items-center gap-[0.5em] px-[0.5em] py-[0.15em] -translate-x-[calc(100%+0.5rem)] -translate-y-[170%] font-medium uppercase text-volt-ink bg-volt rounded-xs shadow-volt`}
-                    data-era={nowItem.era}
-                    style={`--y:${LANE_Y[nowItem.lane]}`}
-                    aria-hidden="true"
+                    class={cx(
+                      mono,
+                      left,
+                      'timeline__seglabel absolute top-[calc(var(--y)*1%)] -translate-x-1/2 whitespace-nowrap text-ink-faint transition-colors duration-(--dur-base) ease-out-expo [&.is-active]:text-(--era) [&.is-tight]:hidden',
+                      it.lane ? 'translate-y-[60%]' : '-translate-y-[150%]',
+                    )}
+                    data-era={it.era}
+                    style={pos((it.s + it.e + 1) / 2, it.lane)}
                   >
-                    <span class="timeline__pulse" />
-                    Now
+                    {dur(it.months)}
                   </span>
-                )
-              }
-              <div class="timeline__current" aria-hidden="true"><span class="timeline__spark"></span></div>
+                ))}
+              </div>
+              {nowItem && (
+                <span
+                  class={`${mono} absolute left-full top-[calc(var(--y)*1%)] inline-flex items-center gap-[0.5em] px-[0.5em] py-[0.15em] -translate-x-[calc(100%+0.5rem)] -translate-y-[170%] font-medium uppercase text-volt-ink bg-volt rounded-xs shadow-volt`}
+                  data-era={nowItem.era}
+                  style={`--y:${LANE_Y[nowItem.lane]}`}
+                  aria-hidden="true"
+                >
+                  <span class="timeline__pulse" />
+                  Now
+                </span>
+              )}
+              <div class="timeline__current" aria-hidden="true">
+                <span class="timeline__spark"></span>
+              </div>
               <ul class="absolute inset-0" aria-label="Career stations, oldest to newest">
-                {
-                  items.map((it) => {
-                    const r = it.role;
-                    const [company, ...rest] = r.company.split(' · ');
-                    const year = `${Math.floor(it.s / 12)}${r.placeholder ? ' · TBC' : ''}`;
-                    // The spoken name starts with the visible text, so voice control users can say what they see.
-                    const name = `${company} ${year}: ${[r.title, ...rest, `${monthLabel(it.s)} to ${r.end ? monthLabel(it.e) : 'present'}`].join(', ')}`;
-                    return (
-                      <li class={`${left} absolute w-max top-[calc(var(--y)*1%)] data-end:-translate-x-full`} data-era={it.era} data-end={isEnd(it.s, t0, t1) ? '' : undefined} style={pos(it.s, it.lane)}>
-                        <button
-                          type="button"
+                {items.map((it) => {
+                  const r = it.role;
+                  const [company, ...rest] = r.company.split(' · ');
+                  const year = `${Math.floor(it.s / 12)}${r.placeholder ? ' · TBC' : ''}`;
+                  // The spoken name starts with the visible text, so voice control users can say what they see.
+                  const name = `${company} ${year}: ${[r.title, ...rest, `${monthLabel(it.s)} to ${r.end ? monthLabel(it.e) : 'present'}`].join(', ')}`;
+                  return (
+                    <li
+                      class={`${left} absolute w-max top-[calc(var(--y)*1%)] data-end:-translate-x-full`}
+                      data-era={it.era}
+                      data-end={isEnd(it.s, t0, t1) ? '' : undefined}
+                      style={pos(it.s, it.lane)}
+                    >
+                      <button
+                        type="button"
+                        class={cx(
+                          'timeline__stop group flex gap-[0.4rem] focus-visible:outline-none',
+                          it.lane ? 'flex-col-reverse' : 'flex-col',
+                          // Near the live end, labels hang to the left of their station.
+                          'items-start text-left -translate-x-[0.55rem] in-data-end:items-end in-data-end:text-right in-data-end:translate-x-[0.55rem]',
+                          it.lane
+                            ? 'translate-y-[calc(-100%+0.55rem)] in-data-end:-translate-y-[0.55rem]'
+                            : '-translate-y-[0.55rem]',
+                        )}
+                        data-idx={it.idx}
+                        data-s={it.s}
+                        data-e={it.e}
+                        data-lane={it.lane}
+                        data-era={it.era}
+                        data-present={it.role.end === null ? '' : undefined}
+                        aria-controls={it.dom}
+                        aria-expanded="false"
+                        tabindex="-1"
+                        aria-label={name}
+                      >
+                        <span class="timeline__dot" aria-hidden="true" />
+                        <span
                           class={cx(
-                            'timeline__stop group flex gap-[0.4rem] focus-visible:outline-none',
-                            it.lane ? 'flex-col-reverse' : 'flex-col',
-                            // Near the live end, labels hang to the left of their station.
-                            'items-start text-left -translate-x-[0.55rem] in-data-end:items-end in-data-end:text-right in-data-end:translate-x-[0.55rem]',
-                            it.lane ? 'translate-y-[calc(-100%+0.55rem)] in-data-end:-translate-y-[0.55rem]' : '-translate-y-[0.55rem]',
+                            'grid gap-[0.1rem] opacity-60 transition-opacity duration-(--dur-base) ease-out-expo group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100',
+                            it.idx % 2 && !it.lane && 'mt-[2.6rem]',
                           )}
-                          data-idx={it.idx}
-                          data-s={it.s}
-                          data-e={it.e}
-                          data-lane={it.lane}
-                          data-era={it.era}
-                          data-present={it.role.end === null ? '' : undefined}
-                          aria-controls={it.dom}
-                          aria-expanded="false"
-                          tabindex="-1"
-                          aria-label={name}
+                          aria-hidden="true"
                         >
-                          <span class="timeline__dot" aria-hidden="true" />
-                          <span
-                            class={cx(
-                              'grid gap-[0.1rem] opacity-60 transition-opacity duration-(--dur-base) ease-out-expo group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100',
-                              it.idx % 2 && !it.lane && 'mt-[2.6rem]',
-                            )}
-                            aria-hidden="true"
-                          >
-                            <span class="max-w-[18ch] truncate font-display text-step--1 font-medium leading-snug text-ink group-aria-expanded:text-(--era) group-focus-visible:underline group-focus-visible:underline-offset-[0.25em]">
-                              {company}
-                            </span>{' '}
-                            <span class={`${mono} text-ink-faint`}>{year}</span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })
-                }
+                          <span class="max-w-[18ch] truncate font-display text-step--1 font-medium leading-snug text-ink group-aria-expanded:text-(--era) group-focus-visible:underline group-focus-visible:underline-offset-[0.25em]">
+                            {company}
+                          </span>{' '}
+                          <span class={`${mono} text-ink-faint`}>{year}</span>
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </div>
           </div>
-          <p class={`${label} mt-2xs`}>Scroll to send current down the line. Pick a station, or use the arrow keys, to jump.</p>
+          <p class={`${label} mt-2xs`}>
+            Scroll to send current down the line. Pick a station, or use the arrow keys, to jump.
+          </p>
         </div>
 
         <ol class="timeline__list relative grid gap-s pl-[calc(var(--rail-x)+var(--space-m))]">
-          {
-            listOrder.map((it, i) => {
-              const r = it.role;
-              return (
-                <li class="timeline__item relative min-w-0 print:break-inside-avoid" id={it.dom} data-era={it.era}>
-                  <details class="group" data-reveal open={i === 0}>
-                    <summary class="timeline__summary relative grid grid-cols-[1fr_auto] items-center gap-x-s gap-y-3xs py-2xs list-none cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-volt focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
+          {listOrder.map((it, i) => {
+            const r = it.role;
+            return (
+              <li class="timeline__item relative min-w-0 print:break-inside-avoid" id={it.dom} data-era={it.era}>
+                <details class="group" data-reveal open={i === 0}>
+                  <summary class="timeline__summary relative grid grid-cols-[1fr_auto] items-center gap-x-s gap-y-3xs py-2xs list-none cursor-pointer rounded-sm focus-visible:outline-2 focus-visible:outline-volt focus-visible:outline-offset-4 [&::-webkit-details-marker]:hidden">
+                    <span
+                      class="timeline__node absolute top-[calc(var(--space-2xs)+0.45em)] -left-m size-[0.9rem] -translate-x-1/2 bg-bg border-2 border-(--era) rounded-full shadow-[0_0_0_4px_var(--bg),0_0_0.75rem_color-mix(in_oklab,var(--era)_55%,transparent)] group-open:bg-(--era)"
+                      aria-hidden="true"
+                    />
+                    <span class={`${mono} flex flex-wrap items-baseline gap-x-[0.5em] uppercase text-ink-dim`}>
+                      <time datetime={ymOf(it.s)}>{fmtMonth(ymOf(it.s))}</time> <span aria-hidden="true">–</span>
+                      <span class="visually-hidden">to</span>{' '}
+                      {r.end ? <time datetime={ymOf(it.e)}>{fmtMonth(ymOf(it.e))}</time> : <span>Present</span>}{' '}
                       <span
-                        class="timeline__node absolute top-[calc(var(--space-2xs)+0.45em)] -left-m size-[0.9rem] -translate-x-1/2 bg-bg border-2 border-(--era) rounded-full shadow-[0_0_0_4px_var(--bg),0_0_0.75rem_color-mix(in_oklab,var(--era)_55%,transparent)] group-open:bg-(--era)"
-                        aria-hidden="true"
-                      />
-                      <span class={`${mono} flex flex-wrap items-baseline gap-x-[0.5em] uppercase text-ink-dim`}>
-                        <time datetime={ymOf(it.s)}>{fmtMonth(ymOf(it.s))}</time>{' '}
-                        <span aria-hidden="true">–</span><span class="visually-hidden">to</span>{' '}
-                        {r.end ? <time datetime={ymOf(it.e)}>{fmtMonth(ymOf(it.e))}</time> : <span>Present</span>}{' '}
-                        <span class="text-(--era) before:content-['·'] before:mr-[0.5em] before:text-ink-faint" title={durLong(it.months)} data-tl-dur={r.end ? undefined : ''}>
-                          <span aria-hidden="true">{dur(it.months)}</span><span class="visually-hidden">, {durLong(it.months)}</span>
-                        </span>
-                      </span>{' '}
-                      <h3 class="timeline__title flex flex-wrap items-baseline gap-x-[0.6em] text-step-1 leading-snug text-ink wrap-anywhere">
-                        <span>{r.title}</span>{' '}
-                        <span class="timeline__company text-step-0 text-(--era)"><span class="visually-hidden">at </span>{r.company}</span>
-                      </h3>{' '}
-                      <span class="timeline__tags flex flex-wrap gap-3xs">
-                        <span class={`${tag} text-(--era) border-(--era)/35`}>{ERA_LABEL[it.era]}</span>{' '}
-                        {
-                          !r.end && (
-                            <span class={`${tag} text-volt-ink bg-volt border-volt`}>
-                              <span class="timeline__pulse" aria-hidden="true" />
-                              Now
-                            </span>
-                          )
-                        }
-                        {r.placeholder && <span class={`${tag} text-ink-faint border-line border-dashed`}>dates TBC</span>}
+                        class="text-(--era) before:content-['·'] before:mr-[0.5em] before:text-ink-faint"
+                        title={durLong(it.months)}
+                        data-tl-dur={r.end ? undefined : ''}
+                      >
+                        <span aria-hidden="true">{dur(it.months)}</span>
+                        <span class="visually-hidden">, {durLong(it.months)}</span>
                       </span>
-                      <span
-                        class="timeline__chevron col-start-2 row-start-1 row-span-3 size-[0.6rem] border-r-2 border-b-2 border-ink-dim rotate-45 transition-transform duration-(--dur-base) ease-out-expo group-open:rotate-225 motion-reduce:transition-none print:hidden"
-                        aria-hidden="true"
-                      />
-                    </summary>
-                    <div class={cx(card, 'timeline__body grid gap-m mt-2xs min-w-0 min-[700px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]')}>
-                      <div class="grid content-start gap-xs min-w-0">
-                        {r.location && <p class={`${label} before:content-['◉_'] before:text-(--era)`}>{r.location}</p>}
-                        <p class="max-w-measure text-ink">{r.summary}</p>
-                        {
-                          r.highlights.length > 0 && (
-                            <ul class="grid gap-2xs text-step--1 text-ink-dim">
-                              {r.highlights.map((h) => (
-                                <li class="relative pl-[1.4em] max-w-measure before:absolute before:top-[0.75em] before:left-0 before:w-[0.75em] before:h-[2px] before:bg-(--era) before:rounded-pill">{h}</li>
-                              ))}
-                            </ul>
-                          )
-                        }
-                      </div>
-                      <div class="grid content-start gap-xs min-w-0">
-                        {
-                          r.stack.length > 0 && (
-                            <>
-                              <p class={label}>Stack</p>
-                              <ul class="flex flex-wrap gap-3xs" aria-label="Stack">
-                                {r.stack.map((s) => (
-                                  <li class={chip()}>{s}</li>
-                                ))}
-                              </ul>
-                            </>
-                          )
-                        }
-                        {
-                          !!r.caseStudies?.length && (
-                            <>
-                              <p class={label}>Case studies</p>
-                              <div class="flex flex-wrap gap-2xs">
-                                {r.caseStudies.map((id) => (
-                                  <a class={cx(btn(), 'max-w-full whitespace-normal! text-left')} href={`#case-${id}`}>
-                                    {cases.get(id)?.title ?? id}
-                                    <span aria-hidden="true"> →</span>
-                                  </a>
-                                ))}
-                              </div>
-                            </>
-                          )
-                        }
-                      </div>
+                    </span>{' '}
+                    <h3 class="timeline__title flex flex-wrap items-baseline gap-x-[0.6em] text-step-1 leading-snug text-ink wrap-anywhere">
+                      <span>{r.title}</span>{' '}
+                      <span class="timeline__company text-step-0 text-(--era)">
+                        <span class="visually-hidden">at </span>
+                        {r.company}
+                      </span>
+                    </h3>{' '}
+                    <span class="timeline__tags flex flex-wrap gap-3xs">
+                      <span class={`${tag} text-(--era) border-(--era)/35`}>{ERA_LABEL[it.era]}</span>{' '}
+                      {!r.end && (
+                        <span class={`${tag} text-volt-ink bg-volt border-volt`}>
+                          <span class="timeline__pulse" aria-hidden="true" />
+                          Now
+                        </span>
+                      )}
+                      {r.placeholder && (
+                        <span class={`${tag} text-ink-faint border-line border-dashed`}>dates TBC</span>
+                      )}
+                    </span>
+                    <span
+                      class="timeline__chevron col-start-2 row-start-1 row-span-3 size-[0.6rem] border-r-2 border-b-2 border-ink-dim rotate-45 transition-transform duration-(--dur-base) ease-out-expo group-open:rotate-225 motion-reduce:transition-none print:hidden"
+                      aria-hidden="true"
+                    />
+                  </summary>
+                  <div
+                    class={cx(
+                      card,
+                      'timeline__body grid gap-m mt-2xs min-w-0 min-[700px]:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]',
+                    )}
+                  >
+                    <div class="grid content-start gap-xs min-w-0">
+                      {r.location && <p class={`${label} before:content-['◉_'] before:text-(--era)`}>{r.location}</p>}
+                      <p class="max-w-measure text-ink">{r.summary}</p>
+                      {r.highlights.length > 0 && (
+                        <ul class="grid gap-2xs text-step--1 text-ink-dim">
+                          {r.highlights.map((h) => (
+                            <li class="relative pl-[1.4em] max-w-measure before:absolute before:top-[0.75em] before:left-0 before:w-[0.75em] before:h-[2px] before:bg-(--era) before:rounded-pill">
+                              {h}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </div>
-                  </details>
-                </li>
-              );
-            })
-          }
+                    <div class="grid content-start gap-xs min-w-0">
+                      {r.stack.length > 0 && (
+                        <>
+                          <p class={label}>Stack</p>
+                          <ul class="flex flex-wrap gap-3xs" aria-label="Stack">
+                            {r.stack.map((s) => (
+                              <li class={chip()}>{s}</li>
+                            ))}
+                          </ul>
+                        </>
+                      )}
+                      {!!r.caseStudies?.length && (
+                        <>
+                          <p class={label}>Case studies</p>
+                          <div class="flex flex-wrap gap-2xs">
+                            {r.caseStudies.map((id) => (
+                              <a class={cx(btn(), 'max-w-full whitespace-normal text-left')} href={`#case-${id}`}>
+                                {cases.get(id)?.title ?? id}
+                                <span aria-hidden="true"> →</span>
+                              </a>
+                            ))}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                </details>
+              </li>
+            );
+          })}
         </ol>
       </div>
     </div>

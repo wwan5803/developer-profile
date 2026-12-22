@@ -23,7 +23,7 @@ function Section({ id, title, children }: { id: string; title: string; children:
     <section aria-labelledby={id}>
       <h2
         id={id}
-        className="mt-[4mm] mb-[1.5mm] pb-[1mm] border-b border-paper-rule font-sans text-[9pt] leading-[1.2] font-bold tracking-[0.12em] uppercase text-paper-accent print:break-after-avoid"
+        className="border-paper-rule text-paper-accent mt-[4mm] mb-[1.5mm] border-b pb-[1mm] font-sans text-[9pt] leading-[1.2] font-bold tracking-[0.12em] uppercase print:break-after-avoid"
       >
         {title}
       </h2>
@@ -42,24 +42,28 @@ export function Cv({ profile: p, siteUrl }: { profile: Profile; siteUrl?: string
   const address = siteUrl?.replace(/^https?:\/\//, '');
   const links = [
     { href: `mailto:${id.email}`, text: id.email },
-    ...id.links.filter((l) => /^https?:/.test(l.href)).map((l) => ({ href: l.href, text: l.href.replace(/^https?:\/\/(www\.)?/, '') })),
+    ...id.links
+      .filter((l) => /^https?:/.test(l.href))
+      .map((l) => ({ href: l.href, text: l.href.replace(/^https?:\/\/(www\.)?/, '') })),
     { href: site, text: address?.replace(/\/$/, '') ?? 'Interactive CV' },
   ];
 
   return (
     <>
-      <header className="pb-[3.5mm] border-b-2 border-paper-ink">
+      <header className="border-paper-ink border-b-2 pb-[3.5mm]">
         <h1 className="m-0 font-display text-[24pt] leading-none font-bold tracking-[-0.02em]">{id.name}</h1>
         <p className="mt-[1.5mm] mb-0 font-display text-[12pt] leading-[1.3] font-medium">{id.title}</p>
-        <p className="mt-[1mm] mb-0 text-[9pt] text-paper-dim">
+        <p className="text-paper-dim mt-[1mm] mb-0 text-[9pt]">
           {`${id.location} · ${id.openTo} · `}
           <Available from={id.availableFrom} />
         </p>
-        <p className="mt-[1mm] mb-0 text-[9pt] text-paper-dim">
+        <p className="text-paper-dim mt-[1mm] mb-0 text-[9pt]">
           {links.map((l, i) => (
             <Fragment key={l.href}>
               {i > 0 && <span aria-hidden="true"> · </span>}
-              <a className="text-paper-ink" href={l.href}>{l.text}</a>
+              <a className="text-paper-ink" href={l.href}>
+                {l.text}
+              </a>
             </Fragment>
           ))}
         </p>
@@ -68,10 +72,12 @@ export function Cv({ profile: p, siteUrl }: { profile: Profile; siteUrl?: string
       <Section id="cv-summary" title="Summary">
         <p className="m-0">{`${id.tagline} ${id.summary}`}</p>
         {!!id.proof?.length && (
-          <ul className="grid grid-cols-3 gap-[3mm] mt-[2.5mm] mb-0 p-0 list-none narrow:grid-cols-1">
+          <ul className="mt-[2.5mm] mb-0 grid list-none grid-cols-3 gap-[3mm] p-0 narrow:grid-cols-1">
             {id.proof.map((r) => (
-              <li key={r.label} className="m-0 pl-[2.5mm] border-l-2 border-paper-accent text-[8.8pt] text-paper-dim">
-                <strong className="block font-display text-[12pt] leading-[1.2] font-bold text-paper-ink">{r.value}</strong>
+              <li key={r.label} className="border-paper-accent text-paper-dim m-0 border-l-2 pl-[2.5mm] text-[8.8pt]">
+                <strong className="text-paper-ink block font-display text-[12pt] leading-[1.2] font-bold">
+                  {r.value}
+                </strong>
                 {` ${r.label}`}
               </li>
             ))}
@@ -86,17 +92,22 @@ export function Cv({ profile: p, siteUrl }: { profile: Profile; siteUrl?: string
       <Section id="cv-exp" title="Experience">
         {p.roles.map((r) => (
           <article key={r.id} className="mt-[2.5mm]" data-cv-role>
-            <header className="flex justify-between items-baseline gap-[4mm] break-inside-avoid break-after-avoid narrow:flex-col narrow:gap-0" data-cv-role-head>
+            <header
+              className="flex break-inside-avoid break-after-avoid items-baseline justify-between gap-[4mm] narrow:flex-col narrow:gap-0"
+              data-cv-role-head
+            >
               <h3 className="m-0 text-[10.5pt] font-medium">
                 <span className="font-bold">{r.title}</span>
                 {` · ${r.company}`}
               </h3>
-              <p className="m-0 flex-none text-[8.8pt] text-paper-dim">{`${fmtMonth(r.start)} – ${fmtMonth(r.end)} · ${r.location}`}</p>
+              <p className="text-paper-dim m-0 flex-none text-[8.8pt]">{`${fmtMonth(r.start)} – ${fmtMonth(r.end)} · ${r.location}`}</p>
             </header>
-            {r.start >= '2019-01' && <p className="mt-[0.8mm] mb-0 italic text-paper-dim">{r.summary}</p>}
+            {r.start >= '2019-01' && <p className="text-paper-dim mt-[0.8mm] mb-0 italic">{r.summary}</p>}
             <ul className={list}>
               {r.highlights.slice(0, maxPoints(r.start)).map((h) => (
-                <li key={h} className={`${item} break-inside-avoid`}>{h}</li>
+                <li key={h} className={`${item} break-inside-avoid`}>
+                  {h}
+                </li>
               ))}
             </ul>
             {r.stack.length > 0 && (
@@ -113,11 +124,13 @@ export function Cv({ profile: p, siteUrl }: { profile: Profile; siteUrl?: string
         <ul className={plainList}>
           {p.skills.map((g) => {
             const names = g.skills.filter((s) => s.level >= 3).map((s) => s.name);
-            return names.length > 0 && (
-              <li key={g.name} className={item}>
-                <span className={label}>{`${g.name}:`}</span>
-                {` ${names.join(', ')}`}
-              </li>
+            return (
+              names.length > 0 && (
+                <li key={g.name} className={item}>
+                  <span className={label}>{`${g.name}:`}</span>
+                  {` ${names.join(', ')}`}
+                </li>
+              )
             );
           })}
         </ul>

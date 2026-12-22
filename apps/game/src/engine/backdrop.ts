@@ -64,7 +64,9 @@ export class Backdrop {
     for (let i = 0; i < n; i++) {
       this.place(i, FAR + Math.random() * (NEAR - FAR));
       const r = Math.random();
-      c.setHex(r < 0.55 ? PALETTE.ink : r < 0.8 ? PALETTE.flow : PALETTE.volt).multiplyScalar(0.35 + Math.random() * 0.65);
+      c.setHex(r < 0.55 ? PALETTE.ink : r < 0.8 ? PALETTE.flow : PALETTE.volt).multiplyScalar(
+        0.35 + Math.random() * 0.65,
+      );
       c.toArray(color, i * 3);
     }
     geo.setAttribute('aColor', new InstancedBufferAttribute(color, 3));

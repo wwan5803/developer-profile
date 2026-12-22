@@ -1,8 +1,7 @@
 /* 05 Stack: the faint board grid behind the skills canvas, like a PCB substrate. */
 .skills-board {
   background-image:
-    linear-gradient(var(--line) 1px, transparent 1px),
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px);
   background-size: 32px 32px;
   background-position: -1px -1px;
 }

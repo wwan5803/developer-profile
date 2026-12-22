@@ -41,8 +41,14 @@ export const f = (n: number) => n.toFixed(1);
 /** A node's outline: centre, size and edges (left, right, top, bottom). */
 export interface Box {
   n: DiagramNode;
-  cx: number; cy: number; w: number; h: number;
-  l: number; r: number; t: number; b: number;
+  cx: number;
+  cy: number;
+  w: number;
+  h: number;
+  l: number;
+  r: number;
+  t: number;
+  b: number;
   /** Sub-label lines after wrapping, and the width text may occupy. */
   sub: string[];
   inner: number;
@@ -50,7 +56,7 @@ export interface Box {
   aria: string;
 }
 
-export interface Edge {
+interface Edge {
   e: DiagramEdge;
   /** Path data, arrowhead points and the label's anchor. */
   d: string;
@@ -104,7 +110,10 @@ function port(bx: Box, side: Side, off: number): [number, number] {
 
 function cubicAt(p: number[], t: number): [number, number] {
   const u = 1 - t;
-  const k0 = u * u * u, k1 = 3 * u * u * t, k2 = 3 * u * t * t, k3 = t * t * t;
+  const k0 = u * u * u,
+    k1 = 3 * u * u * t,
+    k2 = 3 * u * t * t,
+    k3 = t * t * t;
   return [k0 * p[0] + k1 * p[2] + k2 * p[4] + k3 * p[6], k0 * p[1] + k1 * p[3] + k2 * p[5] + k3 * p[7]];
 }
 
@@ -136,7 +145,9 @@ function traceOrder(edges: DiagramEdge[]): number[] {
       queue.push(x.e.to);
     }
   }
-  flow.forEach((x) => { if (!seen.has(x.i)) order.push(x.i); });
+  flow.forEach((x) => {
+    if (!seen.has(x.i)) order.push(x.i);
+  });
   return order;
 }
 
@@ -146,19 +157,22 @@ export function layout(d: Diagram) {
   const edges = d.edges.filter((e) => raw.has(e.from) && raw.has(e.to));
   const label = (id: string) => raw.get(id)!.n.label;
 
-  const boxes = new Map<string, Box>([...raw].map(([id, b]) => {
-    const n = b.n;
-    const parts = [`${n.label}${n.sub ? `, ${n.sub}` : ''} (${KIND_LABEL[n.kind]})`];
-    const out = edges.filter((e) => e.from === id).map((e) => label(e.to));
-    const inc = edges.filter((e) => e.to === id).map((e) => label(e.from));
-    if (out.length) parts.push(`Sends to ${out.join(', ')}`);
-    if (inc.length) parts.push(`Receives from ${inc.join(', ')}`);
-    return [id, { ...b, aria: parts.join('. ') }];
-  }));
+  const boxes = new Map<string, Box>(
+    [...raw].map(([id, b]) => {
+      const n = b.n;
+      const parts = [`${n.label}${n.sub ? `, ${n.sub}` : ''} (${KIND_LABEL[n.kind]})`];
+      const out = edges.filter((e) => e.from === id).map((e) => label(e.to));
+      const inc = edges.filter((e) => e.to === id).map((e) => label(e.from));
+      if (out.length) parts.push(`Sends to ${out.join(', ')}`);
+      if (inc.length) parts.push(`Receives from ${inc.join(', ')}`);
+      return [id, { ...b, aria: parts.join('. ') }];
+    }),
+  );
 
   // Route every edge, then spread the ports that share a node side.
   const routes = edges.map((e, i) => {
-    const a = boxes.get(e.from)!, b = boxes.get(e.to)!;
+    const a = boxes.get(e.from)!,
+      b = boxes.get(e.to)!;
     const [sa, sb] = sides(a, b);
     return { e, i, a, b, sa, sb, offA: 0, offB: 0 };
   });
@@ -175,15 +189,20 @@ export function layout(d: Diagram) {
   for (const { self, side, list } of groups.values()) {
     const span = (horizontal(side) ? self.h : self.w) * 0.6;
     const step = list.length > 1 ? Math.min(horizontal(side) ? 16 : 28, span / (list.length - 1)) : 0;
-    list.sort((p, q) => p.key - q.key).forEach((it, j) => {
-      const off = (j - (list.length - 1) / 2) * step;
-      if (it.end === 'A') it.r.offA = off; else it.r.offB = off;
-    });
+    list
+      .sort((p, q) => p.key - q.key)
+      .forEach((it, j) => {
+        const off = (j - (list.length - 1) / 2) * step;
+        if (it.end === 'A') it.r.offA = off;
+        else it.r.offB = off;
+      });
   }
 
   const all = [...boxes.values()];
-  const minX = Math.min(...all.map((b) => b.l)), minY = Math.min(...all.map((b) => b.t));
-  const maxX = Math.max(...all.map((b) => b.r)), maxY = Math.max(...all.map((b) => b.b));
+  const minX = Math.min(...all.map((b) => b.l)),
+    minY = Math.min(...all.map((b) => b.t));
+  const maxX = Math.max(...all.map((b) => b.r)),
+    maxY = Math.max(...all.map((b) => b.b));
   const view = {
     x: Math.floor(minX - PAD),
     y: Math.floor(minY - PAD),
@@ -196,13 +215,15 @@ export function layout(d: Diagram) {
     const [tx, ty] = port(r.b, r.sb, r.offB);
     const [nax, nay] = NORMAL[r.sa];
     const [nbx, nby] = NORMAL[r.sb];
-    const ex = tx + nbx * AL, ey = ty + nby * AL;
+    const ex = tx + nbx * AL,
+      ey = ty + nby * AL;
     const axis = horizontal(r.sa) ? Math.abs(ex - sx) : Math.abs(ey - sy);
     const k = Math.max(26, axis * 0.5);
     const p = [sx, sy, sx + nax * k, sy + nay * k, ex + nbx * k, ey + nby * k, ex, ey];
     const len = cubicLength(p);
     // Arrowhead points back along the target side's normal.
-    const px = -nby, py = nbx;
+    const px = -nby,
+      py = nbx;
     return {
       e: r.e,
       d: `M${f(p[0])},${f(p[1])} C${f(p[2])},${f(p[3])} ${f(p[4])},${f(p[5])} ${f(p[6])},${f(p[7])}`,

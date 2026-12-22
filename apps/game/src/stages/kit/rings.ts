@@ -30,7 +30,10 @@ export class RingLayer {
       data.set([r.x, r.y, r.s, r.r], i * 4);
       state.set([-1, 0], i * 2);
     });
-    const geometry = instanced(new PlaneGeometry(1, 1), n, { aRing: { data, size: 4 }, aState: { data: state, size: 2 } });
+    const geometry = instanced(new PlaneGeometry(1, 1), n, {
+      aRing: { data, size: 4 },
+      aState: { data: state, size: 2 },
+    });
     this.dataAttr = geometry.getAttribute('aRing') as InstancedBufferAttribute;
     this.stateAttr = geometry.getAttribute('aState') as InstancedBufferAttribute;
 

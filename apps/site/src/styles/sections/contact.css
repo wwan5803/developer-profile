@@ -6,17 +6,23 @@
   position: absolute;
   inset: -1px;
   border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--volt), 0 0 2.5rem -0.75rem var(--volt);
+  box-shadow:
+    inset 0 0 0 1px var(--volt),
+    0 0 2.5rem -0.75rem var(--volt);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.25s ease;
 }
 .contact__copy:hover::after,
 .contact__copy:focus-visible::after,
-.contact__copy[data-copied]::after { opacity: 1; }
+.contact__copy[data-copied]::after {
+  opacity: 1;
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .contact__copy::after { transition: none; }
+  .contact__copy::after {
+    transition: none;
+  }
 }
 
 @media print {

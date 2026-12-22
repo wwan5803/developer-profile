@@ -485,7 +485,9 @@ const _m = new Matrix4();
 /** A unit candle: a body box plus a thin wick that pokes `wick` beyond it, tagged by `aPart` (0 body, 1 wick). */
 function candleGeometry(wick: number): BufferGeometry {
   const parts = [new BoxGeometry(1, 1, 1), new BoxGeometry(0.08, wick, 0.08)];
-  parts.forEach((g, i) => g.setAttribute('aPart', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1)));
+  parts.forEach((g, i) =>
+    g.setAttribute('aPart', new BufferAttribute(new Float32Array(g.getAttribute('position').count).fill(i), 1)),
+  );
   const merged = mergeGeometries(parts);
   for (const g of parts) g.dispose();
   if (!merged) throw new Error('candle parts do not match');
@@ -593,13 +595,22 @@ const stage: Stage = {
     const hl = c.role.highlights;
     const lib = hl.find((h) => HIGHLIGHTS['acy-capital'].library.test(h)) ?? hl[1];
     const rn = hl.find((h) => HIGHLIGHTS['acy-capital'].mobile.test(h)) ?? hl[3];
-    facts.start([lib, rn].filter((x): x is string => !!x), [0.3, 0.7]);
+    facts.start(
+      [lib, rn].filter((x): x is string => !!x),
+      [0.3, 0.7],
+    );
 
     U = makeUniforms(c, calm);
     const uniforms = U;
 
     // Backdrop price ladder.
-    const sky = bin.track(new Mesh(new PlaneGeometry(520, 220), bin.shader({ uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE })), -2);
+    const sky = bin.track(
+      new Mesh(
+        new PlaneGeometry(520, 220),
+        bin.shader({ uniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG, ...ADDITIVE }),
+      ),
+      -2,
+    );
     sky.position.set(0, 40, -165);
 
     // Canyon walls and the candle sea below the corridor: one instanced draw.
@@ -637,7 +648,13 @@ const stage: Stage = {
     const wallGeo = candleGeometry(1);
     wallGeo.setAttribute('aC0', new InstancedBufferAttribute(new Float32Array(c0), 4));
     wallGeo.setAttribute('aC1', new InstancedBufferAttribute(new Float32Array(c1), 4));
-    const walls = bin.track(new InstancedMesh(wallGeo, bin.shader({ uniforms, vertexShader: CANDLE_VERT, fragmentShader: CANDLE_FRAG }), c0.length / 4));
+    const walls = bin.track(
+      new InstancedMesh(
+        wallGeo,
+        bin.shader({ uniforms, vertexShader: CANDLE_VERT, fragmentShader: CANDLE_FRAG }),
+        c0.length / 4,
+      ),
+    );
 
     // Ticker overhead: two camera-facing ribbons plus the drawing head, one draw.
     const N = low ? 160 : 320;
@@ -663,7 +680,12 @@ const stage: Stage = {
       }
       v += N * 2;
     }
-    for (const [x, y] of [[-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]]) {
+    for (const [x, y] of [
+      [-0.5, -0.5],
+      [0.5, -0.5],
+      [-0.5, 0.5],
+      [0.5, 0.5],
+    ]) {
       tS.push(1);
       tSide.push(0);
       tLine.push(2);
@@ -677,7 +699,13 @@ const stage: Stage = {
       aLine: { data: new Float32Array(tLine), size: 1 },
     });
     tGeo.setIndex(tIdx);
-    const tickerMat = bin.shader({ uniforms, vertexShader: TICKER_VERT, fragmentShader: TICKER_FRAG, ...ADDITIVE, side: DoubleSide });
+    const tickerMat = bin.shader({
+      uniforms,
+      vertexShader: TICKER_VERT,
+      fragmentShader: TICKER_FRAG,
+      ...ADDITIVE,
+      side: DoubleSide,
+    });
     const ticker = bin.track(new Mesh(tGeo, tickerMat), 1);
 
     // Floating prices.
@@ -708,7 +736,15 @@ const stage: Stage = {
       const up = li < TICKS_UP.length;
       const side = r() < 0.5 ? -1 : 1;
       const overhead = r() < 0.25;
-      nN.set([overhead ? (r() * 2 - 1) * 4 : side * (5.5 + r() * 5), overhead ? 3.8 + r() * 2 : -1 + r() * 6, Z_MIN + r() * SPAN, r()], i * 4);
+      nN.set(
+        [
+          overhead ? (r() * 2 - 1) * 4 : side * (5.5 + r() * 5),
+          overhead ? 3.8 + r() * 2 : -1 + r() * 6,
+          Z_MIN + r() * SPAN,
+          r(),
+        ],
+        i * 4,
+      );
       nRect.set(numAtlas.rects.subarray(li * 4, li * 4 + 4), i * 4);
       const col = up ? U.uDecUpHi.value : U.uDecDnHi.value;
       nCol.set([col.r, col.g, col.b], i * 3);
@@ -719,20 +755,43 @@ const stage: Stage = {
     nGeo.setAttribute('aRect', new InstancedBufferAttribute(nRect, 4));
     nGeo.setAttribute('aCol', new InstancedBufferAttribute(nCol, 3));
     nGeo.setAttribute('aW', new InstancedBufferAttribute(nW, 1));
-    const numMat = bin.shader({ uniforms: { ...uniforms, uMap: { value: numAtlas.texture } }, vertexShader: NUM_VERT, fragmentShader: NUM_FRAG, ...ADDITIVE });
+    const numMat = bin.shader({
+      uniforms: { ...uniforms, uMap: { value: numAtlas.texture } },
+      vertexShader: NUM_VERT,
+      fragmentShader: NUM_FRAG,
+      ...ADDITIVE,
+    });
     const nums = bin.track(new InstancedMesh(nGeo, numMat, nCount));
 
     // Red hazard candles.
     const hGeo = candleGeometry(1.7);
-    hGeo.setAttribute('aState', new InstancedBufferAttribute(new Float32Array(MAX_H * 2), 2).setUsage(DynamicDrawUsage));
-    const hazMat = bin.shader({ uniforms, vertexShader: HAZ_VERT, fragmentShader: HAZ_FRAG, transparent: true, depthWrite: false });
+    hGeo.setAttribute(
+      'aState',
+      new InstancedBufferAttribute(new Float32Array(MAX_H * 2), 2).setUsage(DynamicDrawUsage),
+    );
+    const hazMat = bin.shader({
+      uniforms,
+      vertexShader: HAZ_VERT,
+      fragmentShader: HAZ_FRAG,
+      transparent: true,
+      depthWrite: false,
+    });
     hazMesh = bin.track(new InstancedMesh(hGeo, hazMat, MAX_H), 2);
 
     // Green boost lanes and their stack tags.
     const lGeo = new BoxGeometry(1, 1, 1);
     lGeo.setAttribute('aLit', new InstancedBufferAttribute(new Float32Array(MAX_L), 1).setUsage(DynamicDrawUsage));
-    laneMesh = bin.track(new InstancedMesh(lGeo, bin.shader({ uniforms, vertexShader: LANE_VERT, fragmentShader: LANE_FRAG }), MAX_L));
-    pills = bin.add(new LabelPills(stack.map((text) => ({ text })), c.renderer, c.palette, 3));
+    laneMesh = bin.track(
+      new InstancedMesh(lGeo, bin.shader({ uniforms, vertexShader: LANE_VERT, fragmentShader: LANE_FRAG }), MAX_L),
+    );
+    pills = bin.add(
+      new LabelPills(
+        stack.map((text) => ({ text })),
+        c.renderer,
+        c.palette,
+        3,
+      ),
+    );
     markers = bin.add(new Markers(MAX_H + MAX_L, c.palette, calm, meta.fog, 0.85));
     sparks = bin.add(new Sparks(low ? 120 : 280, c.renderer.getPixelRatio(), 0.6));
 
@@ -798,7 +857,10 @@ const stage: Stage = {
       // The body prints in from its middle while far away: a telegraph.
       const grow = 0.08 + 0.92 * smooth(SPAWN_Z + 2, -52, z);
       const h = (y1 - y0) * grow;
-      hazMesh.setMatrixAt(i, _m.makeScale(hW[i] * 2, Math.max(h, 0.05), HAZ_DEPTH).setPosition(hX[i], (y0 + y1) * 0.5, z));
+      hazMesh.setMatrixAt(
+        i,
+        _m.makeScale(hW[i] * 2, Math.max(h, 0.05), HAZ_DEPTH).setPosition(hX[i], (y0 + y1) * 0.5, z),
+      );
       // Shared bad signature on the face of the candle the player can reach.
       if (hHit[i] === 0 && z > -70) {
         const my = clamp((y0 + y1) * 0.5, -BOUNDS.y, BOUNDS.y);
@@ -838,7 +900,10 @@ const stage: Stage = {
       lit.setX(l, cur + (riding - cur) * Math.min(1, dt * 10));
       const grow = smooth(SPAWN_Z + 2, -60, back);
       const top = laneBottom + (LANE_TOP - laneBottom) * grow;
-      laneMesh.setMatrixAt(l, _m.makeScale(COL_W * 0.78, top - laneBottom, LANE_LEN).setPosition(lX[l], (top + laneBottom) * 0.5, z));
+      laneMesh.setMatrixAt(
+        l,
+        _m.makeScale(COL_W * 0.78, top - laneBottom, LANE_LEN).setPosition(lX[l], (top + laneBottom) * 0.5, z),
+      );
       // Shared good signature: a gate ring at the mouth of the lane, label above it.
       const front = Math.min(z + LANE_LEN * 0.5, -0.5);
       if (lRide[l] >= 0) {
