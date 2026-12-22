@@ -2,6 +2,7 @@
 // only from here, from 'three' and from '@profile/shared/*'. Never import engine
 // internals.
 import type { Group, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
+import type { Quality } from '@profile/shared/quality';
 import type { Role } from '@profile/shared/types';
 
 /**
@@ -31,7 +32,7 @@ export const GLSL_OUT = /* glsl */ `
 #include <colorspace_fragment>
 `;
 
-export type Quality = 'high' | 'medium' | 'low';
+export type { Quality } from '@profile/shared/quality';
 
 export interface Palette {
   bg: number; // #05070d
