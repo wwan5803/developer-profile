@@ -385,6 +385,71 @@ html.is-ready .boot {
   }
 }
 
+/* ---- Custom cursor ------------------------------------------------------- */
+/* motion/cursor.ts creates these elements only for a fine pointer with motion
+   on, so the rules match nothing otherwise. */
+.mc {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 2147483647;
+  pointer-events: none;
+  mix-blend-mode: difference;
+  will-change: transform;
+  opacity: 0;
+  transition: opacity 0.25s;
+}
+.mc-on .mc {
+  opacity: 1;
+}
+.mc-dot {
+  width: 6px;
+  height: 6px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: var(--volt, #c6ff3d);
+}
+.mc-ring {
+  display: grid;
+  place-items: center;
+  width: 0;
+  height: 0;
+}
+.mc-ring i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  margin: -17px 0 0 -17px;
+  left: 0;
+  top: 0;
+  border: 1px solid var(--volt, #c6ff3d);
+  border-radius: 50%;
+  transition:
+    transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1),
+    background-color 0.35s;
+}
+.mc-hot i {
+  transform: scale(2.2);
+  background: color-mix(in srgb, var(--volt, #c6ff3d) 12%, transparent);
+}
+.mc-ring b {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  font:
+    500 10px/1 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--volt, #c6ff3d);
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.mc-hot b {
+  opacity: 1;
+}
+
 /* ---- Print: a clean paper CV --------------------------------------------- */
 @media print {
   @page {
