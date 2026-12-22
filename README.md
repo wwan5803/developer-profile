@@ -88,7 +88,7 @@ To move to a custom domain:
 - **Small first load.** About 13 KB of gzipped JS runs eagerly, against a 60 KB budget. React (about 69 KB gzip) loads when the first island hydrates, at idle. Three.js (about 129 KB gzip) loads lazily, after first paint.
 - **Quality tiers.** `getQuality()` picks `high`, `medium` or `low` from device memory, CPU cores, screen size, pointer type and Save-Data. The tier sets the hero's node count, its pixel-ratio cap (2, 1.5 or 1) and its antialiasing and glow pass. To force a tier, add `?q=high`, `?q=medium` or `?q=low` to the URL.
 - **Reduced motion.** With `prefers-reduced-motion: reduce`, all content is visible immediately and nothing loops. Counters and the name scramble show their final text, and the hero renders a single static frame on demand.
-- **No JavaScript.** `/cv/` shows the full CV, without the "Download PDF" button, which needs a script. `/` shows Wesley's name, title, city, email and LinkedIn in a `<noscript>` message.
+- **No JavaScript.** `/cv/` shows the full CV, without the "Download PDF" button, which needs a script. `/` shows every section as plain HTML, with a one-line `<noscript>` notice that the 3D scene, the walkthrough and the game need JavaScript.
 - **Accessibility.** The page has a skip link and a visible focus style on every control. It uses semantic headings (one `h1`, labelled `h2` sections) and a modal case-study dialog that traps focus, closes on Esc and returns focus to its opener. Deep links such as `#case-<id>` open a case directly.
 
 ## Game: Overdrive

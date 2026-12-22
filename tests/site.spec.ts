@@ -259,12 +259,16 @@ test.describe('without JavaScript', () => {
     }
   });
 
-  test('/ shows a message with contact details', async ({ page }) => {
+  test('/ shows every section and a short notice', async ({ page }) => {
     await page.goto('./');
-    const message = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
-    await expect(message).toBeVisible();
-    expect(await message.innerText()).toContain('This page needs JavaScript');
-    await expect(message.locator(`a[href="mailto:${profile.identity.email}"]`)).toBeVisible();
+    const notice = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
+    await expect(notice).toBeVisible();
+    expect(await notice.innerText()).toContain('JavaScript is off');
+    await expect(page.getByRole('heading', { level: 1, name: profile.identity.name })).toBeVisible();
+    for (const role of profile.roles) {
+      await expect(page.getByText(role.company.split(' · ')[0]!).first()).toBeAttached();
+    }
+    await expect(page.locator(`a[href="mailto:${profile.identity.email}"]`).first()).toBeAttached();
   });
 });
 
