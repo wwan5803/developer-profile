@@ -435,17 +435,9 @@ html.is-ready .boot {
     transition: none !important;
   }
 
-  [data-reveal],
-  [data-reveal] > * {
-    opacity: 1 !important;
-    transform: none !important;
-  }
-
-  .section,
-  .section--hero {
+  .section {
     min-height: 0 !important;
     padding-block: 8mm !important;
-    content-visibility: visible !important;
     background: none !important;
   }
 
