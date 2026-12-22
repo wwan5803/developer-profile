@@ -1,7 +1,8 @@
 import { defineConfig } from '@playwright/test';
 import { BASE_PATH } from '@profile/shared/vite';
 
-const PORT = 4317;
+// PW_PORT lets several checkouts run their tests at the same time.
+const PORT = Number(process.env.PW_PORT ?? 4317);
 // vite.config.ts serves dist/ from the same path as the deployed site, so its asset URLs resolve.
 // Tests open pages relative to it, such as './cv/'.
 const url = `http://127.0.0.1:${PORT}${BASE_PATH}`;
