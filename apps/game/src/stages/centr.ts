@@ -26,6 +26,7 @@ import {
   Bin,
   GLSL_FOG,
   GLSL_OUT,
+  GLSL_SEG,
   calmMode,
   clamp01,
   fogUniforms,
@@ -588,11 +589,7 @@ function buildBugs(c: StageContext) {
       varying float vAmb;
       ${GLSL_FOG}
       ${GLSL_DECOR}
-      float seg(vec2 p, vec2 a, vec2 b) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h);
-      }
+      ${GLSL_SEG}
       void main() {
         vec2 q = vQ;
         vec2 ax = vec2(abs(q.x), q.y);
@@ -704,11 +701,7 @@ function buildShields(c: StageContext) {
         p = abs(p);
         return max(dot(p, vec2(0.8660254, 0.5)), p.y) - r;
       }
-      float seg(vec2 p, vec2 a, vec2 b) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h);
-      }
+      ${GLSL_SEG}
       void main() {
         float sp = uTime * 0.8;
         vec2 q = vQ;

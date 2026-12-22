@@ -320,6 +320,15 @@ float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; retur
 float hash21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 `;
 
+/** Distance from p to the segment from a to b. */
+export const GLSL_SEG = /* glsl */ `
+float seg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
+`;
+
 /** GLSL_OUT that first keeps every value finite, for worlds tuned on the half-float bloom target. */
 export const GLSL_OUT_CLAMPED = /* glsl */ `
 gl_FragColor = clamp(gl_FragColor, 0.0, 16.0);

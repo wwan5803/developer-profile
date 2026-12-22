@@ -34,6 +34,7 @@ import {
   GLSL_FOG_VERT,
   GLSL_HASH,
   GLSL_OUT,
+  GLSL_SEG,
   HIDDEN,
   baseUniforms,
   calmMode,
@@ -225,11 +226,7 @@ uniform vec3 uDecA;
 uniform vec3 uDecB;
 varying vec3 vWorld;
 ${GLSL_HASH}
-float sdSeg(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-  return length(pa - ba * h);
-}
+${GLSL_SEG}
 void main() {
   vec2 p = vWorld.xy;
   float above = p.y - uHorizon;
@@ -245,7 +242,7 @@ void main() {
   float drawn = step((ang + 3.14159) / 6.28318, uBoot);
   float gap = smoothstep(0.52, 0.6, abs(ang));
   float dRing = abs(length(q) - R) + (1.0 - gap * drawn) * 100.0;
-  float dBar = sdSeg(q, vec2(0.0, R * 0.08), vec2(0.0, R * 1.02)) + (1.0 - step(0.6, uBoot)) * 100.0;
+  float dBar = seg(q, vec2(0.0, R * 0.08), vec2(0.0, R * 1.02)) + (1.0 - step(0.6, uBoot)) * 100.0;
   float dd = min(dRing, dBar);
   float stroke = smoothstep(1.5, 0.6, dd);
   float glow = exp(-dd * 0.16) * 0.35 + exp(-dd * 0.04) * 0.12;
