@@ -1,4 +1,6 @@
 import type { Quality } from '@profile/shared/quality';
+import { rng } from '@profile/shared/random';
+import KDBush from 'kdbush';
 
 /**
  * Builds the "Live Grid" network once, on the CPU: a jittered grid of device
@@ -35,19 +37,8 @@ const HUBS: ReadonlyArray<readonly [number, number]> = [
   [10, -17.5],
 ];
 
-/** Small deterministic PRNG, so the network looks the same on every visit. */
-function mulberry32(seed: number) {
-  return () => {
-    seed |= 0;
-    seed = (seed + 0x6d2b79f5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-
 export function buildGrid(quality: Quality): GridData {
-  const rnd = mulberry32(0x5eed + 7);
+  const rnd = rng(0x5eed + 7);
   const depth = FIELD.zNear - FIELD.zFar;
   const spacing = Math.sqrt((FIELD.width * depth) / NODE_COUNT[quality]);
   const cols = Math.round(FIELD.width / spacing);
@@ -101,16 +92,10 @@ export function buildGrid(quality: Quality): GridData {
     hubData[i * 4 + 3] = norm(x, z);
   });
 
-  // Spatial hash for the k-nearest-neighbour search.
-  const cell = spacing;
-  const buckets = new Map<number, number[]>();
-  const key = (cx: number, cz: number) => (cx + 512) * 4096 + (cz + 512);
-  for (let i = 0; i < n; i++) {
-    const k = key(Math.floor(xs[i] / cell), Math.floor(zs[i] / cell));
-    let b = buckets.get(k);
-    if (!b) buckets.set(k, (b = []));
-    b.push(i);
-  }
+  // Spatial index for the k-nearest-neighbour search.
+  const index = new KDBush(n);
+  for (let i = 0; i < n; i++) index.add(xs[i], zs[i]);
+  index.finish();
 
   // Edges as pairs of point indices. Hubs use indices n + h.
   const px = (i: number) => (i < n ? xs[i] : HUBS[i - n][0]);
@@ -125,36 +110,14 @@ export function buildGrid(quality: Quality): GridData {
   };
 
   const maxLen = spacing * 2.1;
-  const best: number[] = [];
-  const bestD: number[] = [];
   for (let i = 0; i < n; i++) {
     const k = rnd() < 0.3 ? 3 : 2;
-    best.length = 0;
-    bestD.length = 0;
-    const cx = Math.floor(xs[i] / cell);
-    const cz = Math.floor(zs[i] / cell);
-    for (let dx = -2; dx <= 2; dx++) {
-      for (let dz = -2; dz <= 2; dz++) {
-        const b = buckets.get(key(cx + dx, cz + dz));
-        if (!b) continue;
-        for (const j of b) {
-          if (j === i) continue;
-          const d = Math.hypot(xs[j] - xs[i], zs[j] - zs[i]);
-          if (d > maxLen) continue;
-          // Insertion into a tiny sorted list.
-          let p = best.length;
-          while (p > 0 && bestD[p - 1] > d) p--;
-          if (p >= k) continue;
-          best.splice(p, 0, j);
-          bestD.splice(p, 0, d);
-          if (best.length > k) {
-            best.pop();
-            bestD.pop();
-          }
-        }
-      }
-    }
-    for (const j of best) addEdge(i, j);
+    const near = index
+      .within(xs[i], zs[i], maxLen)
+      .filter((j) => j !== i)
+      .map((j) => [j, Math.hypot(xs[j] - xs[i], zs[j] - zs[i])] as const)
+      .sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+    for (let p = 0; p < k && p < near.length; p++) addEdge(i, near[p][0]);
   }
 
   // Each hub gathers its nearest nodes.

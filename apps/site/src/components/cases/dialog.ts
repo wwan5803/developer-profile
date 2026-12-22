@@ -55,7 +55,6 @@ function open(id: string, opts: { push?: boolean; opener?: HTMLElement | null; t
       // A deep link opens with nothing focused, so closing it falls back to the case's row.
       const focused = document.activeElement as HTMLElement | null;
       lastFocus = opts.opener ?? (focused === document.body ? null : focused);
-      document.documentElement.classList.add('cases-locked');
       if (!dialog.open) dialog.showModal();
     }
     slot.append(article(id));
@@ -89,7 +88,6 @@ dialog.addEventListener('close', () => {
   dialog.classList.remove('is-closing');
   if (id) restore(id);
   current = null;
-  document.documentElement.classList.remove('cases-locked');
   const back =
     lastFocus?.isConnected && !dialog.contains(lastFocus)
       ? lastFocus

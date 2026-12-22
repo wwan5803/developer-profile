@@ -33,15 +33,14 @@ React runs in the browser only where a component keeps changing state as the use
 
 | Island                         | Hydrates         | Why it is React                                              |
 | ------------------------------ | ---------------- | ------------------------------------------------------------ |
-| `HudNav.tsx` (header nav)      | `client:idle`    | Highlights the current section as the page scrolls.          |
 | `build/Walkthrough.tsx`        | `client:visible` | A timed, scripted walkthrough with several controls.         |
-| `cases/Diagram.tsx` (per case) | `client:idle`    | Hover, pin and trace states across many SVG nodes and edges. |
+| `cases/Diagram.tsx` (per case) | `client:visible` | Hover, pin and trace states across many SVG nodes and edges. |
 
-Every other component is Astro or React rendered at build time only.
+Every other component is Astro or React rendered at build time only. Both islands hydrate only once they scroll into view, so a visit that never reaches them never loads React.
 
 ### Small vanilla scripts
 
-Behaviour that only wires up existing markup stays in plain TypeScript, loaded by an Astro `<script>`: the case study dialog (`cases/dialog.ts`), the pinned timeline (`timeline/live.ts`), the skills board on a canvas (`skills/board.ts`, loaded with `import()`), the leadership tabs and the email copy button. `src/scripts/availability.ts` refreshes the start-date wording, because a page may have been built before that date.
+Behaviour that only wires up existing markup stays in plain TypeScript, loaded by an Astro `<script>`: the header nav that marks the current section (`HudNav.astro`), the case study dialog (`cases/dialog.ts`), the pinned timeline (`timeline/live.ts`), the skills board on a canvas (`skills/board.ts`, loaded with `import()`), the leadership tabs and the email copy button. `src/scripts/availability.ts` refreshes the start-date wording, because a page may have been built before that date.
 
 ### Motion
 
@@ -68,8 +67,8 @@ Each app imports Tailwind's theme and utilities, without preflight, then the sha
 - `src/profile.ts` and `src/types.ts`: all the content, typed.
 - `src/tokens.css`: every colour, font, size, radius and duration, as CSS custom properties. Canvas and three.js code read them at runtime too.
 - `src/theme.css`: the Tailwind theme. `@theme inline reference` maps utilities straight onto the tokens (`text-volt` is `color: var(--volt)`) and stops Tailwind writing variables of its own. Radius utilities are `rounded-xs`, `rounded-sm`, `rounded-md`, `rounded-lg` and `rounded-pill`. Spacing uses the token names, such as `gap-xs` or `p-l`.
-- `src/loop.ts`, `src/quality.ts`, `src/availability.ts`, `src/dom.ts`: the frame loop, quality tiers and reduced motion, the start-date wording, and small DOM helpers.
-- `vite.ts`: `SITE_URL`, `BASE_PATH`, the `site-url` plugin and the rule that puts three.js in its own chunk.
+- `src/loop.ts`, `src/quality.ts`, `src/random.ts`, `src/availability.ts`, `src/dom.ts`: the frame loop, quality tiers and reduced motion, the seeded PRNG, the start-date wording, and small DOM helpers.
+- `vite.ts`: `SITE_URL`, `BASE_PATH` and the rule that puts three.js in its own chunk.
 
 ## Base path and SITE_URL
 
@@ -85,7 +84,7 @@ The root `vite.config.ts` serves `dist/` at `BASE_PATH`, for `npm run preview` a
 - The React runtime, loaded by the first island: under 75 KB.
 - The three.js chunk, loaded lazily: under 160 KB.
 
-It reads the scripts from `dist/index.html` and the chunk graph that `apps/site/astro.config.ts` saves to `node_modules/.cache/`.
+It reads the scripts from `dist/index.html` and follows their static imports through the built chunks, which it parses with `es-module-lexer`.
 
 Other targets, checked by hand: 60 fps on a mid-range laptop, no layout shift, Lighthouse Performance ≥ 90 and Accessibility ≥ 95.
 

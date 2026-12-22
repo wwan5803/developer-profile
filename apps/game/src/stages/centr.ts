@@ -8,7 +8,6 @@
 // walls never breathe and no light waves run down the tunnel: the heartbeat is
 // a calm ECG glow and the distant heart's pulse, and the speed lines are few.
 import {
-  AdditiveBlending,
   BackSide,
   Color,
   CylinderGeometry,
@@ -27,6 +26,7 @@ import {
   Bin,
   GLSL_FOG,
   GLSL_OUT,
+  GLSL_SEG,
   calmMode,
   clamp01,
   fogUniforms,
@@ -35,6 +35,7 @@ import {
   pointCloud,
   rng,
   tier,
+  ADDITIVE,
 } from './kit/core';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -135,8 +136,6 @@ const SHIELDS = [
   { s: 315, x: 3.25, y: 0 },
   { s: 334, x: 0, y: 2.0 },
 ];
-
-const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 const BUG_GLSL = /* glsl */ `
 vec3 bugPos(vec4 a, vec4 b, float t, float dist) {
@@ -590,11 +589,7 @@ function buildBugs(c: StageContext) {
       varying float vAmb;
       ${GLSL_FOG}
       ${GLSL_DECOR}
-      float seg(vec2 p, vec2 a, vec2 b) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h);
-      }
+      ${GLSL_SEG}
       void main() {
         vec2 q = vQ;
         vec2 ax = vec2(abs(q.x), q.y);
@@ -706,11 +701,7 @@ function buildShields(c: StageContext) {
         p = abs(p);
         return max(dot(p, vec2(0.8660254, 0.5)), p.y) - r;
       }
-      float seg(vec2 p, vec2 a, vec2 b) {
-        vec2 pa = p - a, ba = b - a;
-        float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-        return length(pa - ba * h);
-      }
+      ${GLSL_SEG}
       void main() {
         float sp = uTime * 0.8;
         vec2 q = vQ;

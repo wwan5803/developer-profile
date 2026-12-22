@@ -3,10 +3,3 @@ export const finePointer = (): boolean => matchMedia('(hover:hover) and (pointer
 
 /** Frame-rate independent lerp factor: `rate` is the fraction covered per 1/60 s. */
 export const damp = (rate: number, dt: number) => 1 - Math.pow(1 - rate, dt * 60);
-
-/** Injects a motion-internal stylesheet once. */
-export function addStyle(css: string) {
-  const s = document.createElement('style');
-  s.textContent = css;
-  document.head.appendChild(s);
-}

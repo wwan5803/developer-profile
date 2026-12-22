@@ -142,10 +142,40 @@ test('the leadership tabs follow the arrow keys, and the email copies', async ({
 test('a case study link opens its dialog, and Escape closes it', async ({ page }) => {
   await open(page, '/#case-conductor-v2');
   const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const html = page.locator('html');
   await expect(dialog).toBeVisible();
+  // The page behind the dialog stays put until the closing animation ends.
+  await expect(html).toHaveCSS('overflow', 'hidden');
+  const frames = await dialog.evaluateHandle((d) => {
+    const seen: string[] = [];
+    const sample = () => {
+      if (!d.hasAttribute('open')) return;
+      seen.push(`${d.classList.contains('is-closing')}:${getComputedStyle(document.documentElement).overflow}`);
+      requestAnimationFrame(sample);
+    };
+    sample();
+    return seen;
+  });
+  // Chromium only lets the page animate an Escape close after a user gesture.
+  await page.locator('#case-conductor-v2-title').click();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
+  const seen = await frames.jsonValue();
+  expect(seen).toContain('true:hidden');
+  expect(seen.filter((f) => !f.endsWith(':hidden'))).toEqual([]);
+  await expect(html).not.toHaveCSS('overflow', 'hidden');
   await expect(page.locator('#case-conductor-v2-row')).toBeFocused();
+});
+
+test('find-in-page can reach a case study, and opens it in the dialog', async ({ page }) => {
+  // Hidden until found keeps a dossier in the layout tree, so find-in-page can match it.
+  await open(page, '/');
+  const store = page.locator('[data-store="conductor-v2"]');
+  await expect(store).not.toHaveCSS('display', 'none');
+  // Headless Chromium has no find bar, so send the event a match would fire.
+  await store.dispatchEvent('beforematch');
+  await expect(page.getByRole('dialog', { name: 'Conductor V2' })).toBeVisible();
+  await expect(store).toHaveAttribute('hidden', 'until-found');
 });
 
 test('a skill group chip isolates its group, and a list item shows its tooltip', async ({ page }) => {
@@ -189,7 +219,7 @@ test('a dossier switches decision records by keyboard, and its diagram pins and 
   );
 
   const node = dialog.getByRole('button', { name: /^Conductor UI/ });
-  // The diagram hydrates at idle, so a click may land before it is listening.
+  // The diagram hydrates once it scrolls into view, so a click may land before it is listening.
   await expect(async () => {
     await node.click();
     await expect(node).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });
@@ -200,6 +230,18 @@ test('a dossier switches decision records by keyboard, and its diagram pins and 
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Trace the flow' }).click();
   await expect(dialog.getByText(/^Step 1 of \d+:/)).toBeAttached();
+});
+
+test('a narrow diagram scrolls as a named region, and stops once the window is wide', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await open(page, '/#case-conductor-v2--architecture');
+  const dialog = page.getByRole('dialog', { name: 'Conductor V2' });
+  const region = dialog.getByRole('region', { name: /scrolls horizontally/ });
+  await expect(region).toBeVisible();
+  await expect(dialog.getByText('Swipe to explore the diagram')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(region).toHaveCount(0);
+  await expect(dialog.getByText('Swipe to explore the diagram')).toBeHidden();
 });
 
 for (const width of [320, 768, 1280]) {
@@ -233,6 +275,14 @@ for (const width of [320, 768, 1280]) {
   });
 }
 
+test('/ prints the impact meters in full before they scroll into view', async ({ page }) => {
+  await open(page, '/');
+  const tick = page.locator('#impact [data-lit]').first();
+  await expect(tick).toHaveCSS('opacity', '0.12');
+  await page.emulateMedia({ media: 'print' });
+  await expect(tick).toHaveCSS('opacity', '1');
+});
+
 test('/cv/ prints on two A4 pages', async ({ page }) => {
   await open(page, '/cv/');
   const pdf: string = (await page.pdf({ preferCSSPageSize: true })).toString('latin1');
@@ -259,12 +309,16 @@ test.describe('without JavaScript', () => {
     }
   });
 
-  test('/ shows a message with contact details', async ({ page }) => {
+  test('/ shows every section and a short notice', async ({ page }) => {
     await page.goto('./');
-    const message = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
-    await expect(message).toBeVisible();
-    expect(await message.innerText()).toContain('This page needs JavaScript');
-    await expect(message.locator(`a[href="mailto:${profile.identity.email}"]`)).toBeVisible();
+    const notice = page.locator('[data-noscript]'); // Playwright's text and role locators skip <noscript>.
+    await expect(notice).toBeVisible();
+    expect(await notice.innerText()).toContain('JavaScript is off');
+    await expect(page.getByRole('heading', { level: 1, name: profile.identity.name })).toBeVisible();
+    for (const role of profile.roles) {
+      await expect(page.getByText(role.company.split(' · ')[0]!).first()).toBeAttached();
+    }
+    await expect(page.locator(`a[href="mailto:${profile.identity.email}"]`).first()).toBeAttached();
   });
 });
 

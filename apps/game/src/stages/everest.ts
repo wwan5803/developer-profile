@@ -56,6 +56,7 @@ import {
   tier,
   GLSL_SKY_VERT,
   GLSL_UV_VERT,
+  canvas2d,
 } from './kit/core';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -832,11 +833,7 @@ function buildGrid(q: StageContext['quality']): GridBuild {
 function hubLabelTexture(text: string, sub?: string): CanvasTexture {
   const w = 2048;
   const h = 400;
-  const c = document.createElement('canvas');
-  c.width = w;
-  c.height = h;
-  const g = c.getContext('2d');
-  if (!g) throw new Error('2D canvas unavailable');
+  const { canvas: c, g } = canvas2d(w, h);
   const font = '"Inter", "Helvetica Neue", Arial, sans-serif';
   g.textAlign = 'center';
   g.textBaseline = 'middle';

@@ -118,7 +118,7 @@ const Criteria = ({ s, met }: { s: Scenario; met: boolean }) => (
           {met ? '✓' : ''}
         </span>
         {c}
-        {met && <span className="visually-hidden"> (met)</span>}
+        {met && <span className="sr-only"> (met)</span>}
       </li>
     ))}
   </ul>

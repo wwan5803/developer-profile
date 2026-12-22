@@ -1,6 +1,7 @@
 // Helpers shared by every stage: maths, quality tiers, disposal, geometry,
 // canvas textures, fog and GLSL snippets. Imports only from 'three' and the contract.
 import {
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -31,17 +32,7 @@ export type FogSpec = StageMeta['fog'];
 
 // ─── Maths ──────────────────────────────────────────────────────────────────
 
-/** Deterministic PRNG (mulberry32), so layouts are the same on every run. */
-export function rng(seed: number): () => number {
-  let a = seed >>> 0;
-  return () => {
-    a = (a + 0x6d2b79f5) >>> 0;
-    let t = a;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
+export { rng } from '@profile/shared/random';
 
 export const clamp = (v: number, a: number, b: number): number => (v < a ? a : v > b ? b : v);
 export const clamp01 = (v: number): number => clamp(v, 0, 1);
@@ -161,6 +152,19 @@ export function pointCloud(n: number, attrs: Attrs): BufferGeometry {
 
 // ─── Canvas textures ────────────────────────────────────────────────────────
 
+/** A canvas of the given size and its 2D context. Throws when 2D canvas is unavailable. */
+export function canvas2d(w: number, h: number): { canvas: HTMLCanvasElement; g: CanvasRenderingContext2D } {
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const g = canvas.getContext('2d');
+  if (!g) throw new Error('2D canvas unavailable');
+  return { canvas, g };
+}
+
+/** A 0xRRGGBB colour as a CSS hex string. */
+export const hexCss = (n: number) => `#${n.toString(16).padStart(6, '0')}`;
+
 export function canvasTexture(
   canvas: HTMLCanvasElement,
   { mipmaps = false, anisotropy = 4, premultiply = false } = {},
@@ -277,6 +281,9 @@ export function syncFog(u: FogUniforms, scene: Scene, fallback: FogSpec): void {
   u.uFogFar.value = fog ? fog.far : fallback.far;
 }
 
+/** Material options for additive glow: transparent, no depth writes. Spread into a material. */
+export const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
+
 // ─── GLSL ───────────────────────────────────────────────────────────────────
 
 /** Fog factor from view depth (0 clear, 1 fully fogged), for the uniforms from fogUniforms(). */
@@ -314,6 +321,15 @@ void main() {
 export const GLSL_HASH = /* glsl */ `
 float hash11(float p) { p = fract(p * 0.1031); p *= p + 33.33; p *= p + p; return fract(p); }
 float hash21(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+`;
+
+/** Distance from p to the segment from a to b. */
+export const GLSL_SEG = /* glsl */ `
+float seg(vec2 p, vec2 a, vec2 b) {
+  vec2 pa = p - a, ba = b - a;
+  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
+  return length(pa - ba * h);
+}
 `;
 
 /** GLSL_OUT that first keeps every value finite, for worlds tuned on the half-float bloom target. */

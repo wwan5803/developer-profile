@@ -2,7 +2,7 @@
 // on a canvas, with hover tooltips, pointer repulsion, and the filter chips and
 // list (rendered by Skills.astro) wired to it. It runs on the shared frame loop
 // and sleeps once it settles or scrolls offscreen.
-import { profile } from '@profile/shared/profile';
+import { skills } from '@profile/shared/profile';
 import { addFrame } from '@profile/shared/loop';
 import { prefersReducedMotion } from '@profile/shared/quality';
 import { whenVisible } from '../../perf/visibility';
@@ -69,7 +69,7 @@ const SOLID: number[] = [];
 const HOLD_SECONDS = 3.5;
 
 export function mountBoard(root: HTMLElement): void {
-  const groups = profile.skills;
+  const groups = skills;
   const canvas = root.querySelector('canvas')!;
   const board = canvas.parentElement!;
   const tip = root.querySelector<HTMLElement>('[data-tip]')!;

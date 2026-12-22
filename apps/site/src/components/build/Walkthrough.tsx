@@ -231,7 +231,7 @@ export default function Walkthrough() {
           )}
         </div>
       </div>
-      <p className="visually-hidden" aria-live="polite">
+      <p className="sr-only" aria-live="polite">
         {announce}
       </p>
     </div>

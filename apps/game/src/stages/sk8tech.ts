@@ -8,7 +8,6 @@
 // and flow, with the shared ring and reticle) and the tangles (heat, with
 // hazard tape) are bright.
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -35,6 +34,7 @@ import {
   GLSL_FOG_VERT,
   GLSL_HASH,
   GLSL_OUT,
+  GLSL_SEG,
   HIDDEN,
   baseUniforms,
   calmMode,
@@ -43,6 +43,7 @@ import {
   rng,
   syncFog,
   tier,
+  ADDITIVE,
 } from './kit/core';
 import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -225,11 +226,7 @@ uniform vec3 uDecA;
 uniform vec3 uDecB;
 varying vec3 vWorld;
 ${GLSL_HASH}
-float sdSeg(vec2 p, vec2 a, vec2 b) {
-  vec2 pa = p - a, ba = b - a;
-  float h = clamp(dot(pa, ba) / dot(ba, ba), 0.0, 1.0);
-  return length(pa - ba * h);
-}
+${GLSL_SEG}
 void main() {
   vec2 p = vWorld.xy;
   float above = p.y - uHorizon;
@@ -245,7 +242,7 @@ void main() {
   float drawn = step((ang + 3.14159) / 6.28318, uBoot);
   float gap = smoothstep(0.52, 0.6, abs(ang));
   float dRing = abs(length(q) - R) + (1.0 - gap * drawn) * 100.0;
-  float dBar = sdSeg(q, vec2(0.0, R * 0.08), vec2(0.0, R * 1.02)) + (1.0 - step(0.6, uBoot)) * 100.0;
+  float dBar = seg(q, vec2(0.0, R * 0.08), vec2(0.0, R * 1.02)) + (1.0 - step(0.6, uBoot)) * 100.0;
   float dd = min(dRing, dBar);
   float stroke = smoothstep(1.5, 0.6, dd);
   float glow = exp(-dd * 0.16) * 0.35 + exp(-dd * 0.04) * 0.12;
@@ -302,12 +299,14 @@ void main() {
   ${GLSL_OUT}
 }`;
 
-const ORB_VERT = /* glsl */ `
+/** Instanced vertex shader for the fresnel-lit orbs and knots. The knot has no aCol and ignores vCol. */
+const FRESNEL_VERT = /* glsl */ `
 attribute vec3 aCol;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vCol;
 varying float vY;
+varying vec2 vUv;
 ${GLSL_FOG_VERT}
 void main() {
   mat4 m = modelMatrix * instanceMatrix;
@@ -316,6 +315,7 @@ void main() {
   vV = normalize(-mv.xyz);
   vCol = aCol;
   vY = position.y;
+  vUv = uv;
   vFogDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
@@ -376,21 +376,6 @@ void main() {
   float a = (1.0 - k) * (1.0 - k);
   gl_FragColor = vec4(vCol * 0.7 * a * (1.0 - fogAmount()), 1.0);
   ${GLSL_OUT}
-}`;
-
-const KNOT_VERT = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-${GLSL_FOG_VERT}
-void main() {
-  mat4 m = modelMatrix * instanceMatrix;
-  vec4 mv = viewMatrix * m * vec4(position, 1.0);
-  vN = normalize(mat3(viewMatrix) * mat3(m) * normal);
-  vV = normalize(-mv.xyz);
-  vUv = uv;
-  vFogDepth = -mv.z;
-  gl_Position = projectionMatrix * mv;
 }`;
 
 const KNOT_FRAG = /* glsl */ `
@@ -551,14 +536,8 @@ function buildSchedule(r: () => number): Spawn[] {
   return out;
 }
 
-/** The first free slot of a pool, or -1. */
-function freeSlot(live: Uint8Array): number {
-  for (let i = 0; i < live.length; i++) if (!live[i]) return i;
-  return -1;
-}
-
 function spawnToken(x: number, y: number, z: number): void {
-  const i = freeSlot(tokLive);
+  const i = tokLive.indexOf(0);
   if (!ctx || !orbs || !halos || i < 0) return;
   tokLive[i] = 1;
   tokX[i] = x;
@@ -578,7 +557,7 @@ function spawnToken(x: number, y: number, z: number): void {
 }
 
 function spawnHazard(x: number, y: number, z: number): void {
-  const i = freeSlot(hazLive);
+  const i = hazLive.indexOf(0);
   if (i < 0) return;
   hazLive[i] = 1;
   hazX[i] = x;
@@ -604,8 +583,6 @@ function colours(n: number, hex: number, from = 0): InstancedBufferAttribute {
 }
 
 // ---------------------------------------------------------------- stage
-
-const ADDITIVE = { blending: AdditiveBlending, transparent: true, depthWrite: false };
 
 const stage: Stage = {
   meta,
@@ -744,7 +721,7 @@ const stage: Stage = {
     const oGeo = new IcosahedronGeometry(TOKEN_R, low ? 2 : 3);
     oGeo.setAttribute('aCol', new InstancedBufferAttribute(new Float32Array(MAX_TOK * 3), 3));
     orbs = bin.track(
-      new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK),
+      new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: FRESNEL_VERT, fragmentShader: ORB_FRAG }), MAX_TOK),
     );
 
     const hGeo = new PlaneGeometry(1, 1);
@@ -759,7 +736,7 @@ const stage: Stage = {
 
     const kGeo = new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5);
     knots = bin.track(
-      new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ),
+      new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: FRESNEL_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ),
     );
 
     const shGeo = new RingGeometry(0.86, 1, 48);

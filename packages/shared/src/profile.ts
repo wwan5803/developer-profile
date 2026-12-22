@@ -11,6 +11,91 @@ const hardwareTests: Outcome = {
   label: 'Live hardware tests that put the battery back and confirmed it',
 };
 
+export const skills: Profile['skills'] = [
+  {
+    name: 'Frontend',
+    skills: [
+      { name: 'React', level: 5, years: 11 },
+      { name: 'TypeScript', level: 5, years: 6 },
+      { name: 'JavaScript', level: 5, years: 11 },
+      { name: 'Next.js', level: 4, years: 5 },
+      { name: 'React Native', level: 3, years: 3 },
+      { name: 'Redux', level: 4, years: 4 },
+      { name: 'Storybook', level: 4, years: 3 },
+      { name: 'HTML5 & CSS3', level: 5, years: 11 },
+      { name: 'Vite & webpack', level: 4, years: 9 },
+    ],
+  },
+  {
+    name: 'Backend & APIs',
+    skills: [
+      { name: 'Node.js', level: 5, years: 11 },
+      { name: 'Express', level: 4, years: 6 },
+      { name: 'REST API design', level: 5, years: 9 },
+      { name: 'Python', level: 4, years: 6 },
+      { name: 'Flask', level: 3, years: 3 },
+      { name: 'OAuth 2.0', level: 4 },
+      { name: 'Zod & schema validation', level: 4 },
+      { name: 'Java', level: 2 },
+    ],
+  },
+  {
+    name: 'Data',
+    skills: [
+      { name: 'PostgreSQL', level: 4, years: 3 },
+      { name: 'SQL', level: 4 },
+      { name: 'MongoDB', level: 3, years: 2 },
+      { name: 'MySQL', level: 3 },
+      { name: 'Neo4j', level: 2 },
+      { name: 'Telemetry normalisation', level: 4 },
+    ],
+  },
+  {
+    name: 'Cloud & DevOps',
+    skills: [
+      { name: 'AWS', level: 4, years: 7 },
+      { name: 'Docker', level: 4, years: 7 },
+      { name: 'Kubernetes', level: 3, years: 3 },
+      { name: 'GitLab CI/CD', level: 4, years: 3 },
+      { name: 'Buildkite', level: 3, years: 2 },
+      { name: 'Azure', level: 2 },
+    ],
+  },
+  {
+    name: 'Testing & Quality',
+    skills: [
+      { name: 'Playwright', level: 4, years: 3 },
+      { name: 'Jest', level: 5 },
+      { name: 'Vitest', level: 4 },
+      { name: 'React Testing Library', level: 5 },
+      { name: 'Cucumber', level: 4, years: 3 },
+      { name: 'Cypress', level: 3 },
+      { name: 'Sentry & Bugsnag', level: 4 },
+    ],
+  },
+  {
+    name: 'AI-assisted engineering',
+    skills: [
+      { name: 'Claude & Claude Code', level: 5, years: 2 },
+      { name: 'Multi-agent workflows', level: 4, years: 1 },
+      { name: 'Skills & house rules', level: 5, years: 1 },
+      { name: 'AI-assisted planning', level: 4, years: 2 },
+      { name: 'Development harnesses', level: 4, years: 1 },
+    ],
+  },
+  {
+    name: 'Leadership',
+    skills: [
+      { name: 'Technical decision-making & RFCs', level: 5 },
+      { name: 'Mentoring & code review', level: 5 },
+      { name: 'Release ownership', level: 4 },
+      { name: 'Scoping & prioritisation', level: 4 },
+      { name: 'Cross-team collaboration', level: 5 },
+      { name: 'OKRs', level: 3 },
+    ],
+  },
+];
+
 export const profile: Profile = {
   identity: {
     name: 'Wesley Wang',
@@ -550,90 +635,7 @@ export const profile: Profile = {
     },
   ],
 
-  skills: [
-    {
-      name: 'Frontend',
-      skills: [
-        { name: 'React', level: 5, years: 11 },
-        { name: 'TypeScript', level: 5, years: 6 },
-        { name: 'JavaScript', level: 5, years: 11 },
-        { name: 'Next.js', level: 4, years: 5 },
-        { name: 'React Native', level: 3, years: 3 },
-        { name: 'Redux', level: 4, years: 4 },
-        { name: 'Storybook', level: 4, years: 3 },
-        { name: 'HTML5 & CSS3', level: 5, years: 11 },
-        { name: 'Vite & webpack', level: 4, years: 9 },
-      ],
-    },
-    {
-      name: 'Backend & APIs',
-      skills: [
-        { name: 'Node.js', level: 5, years: 11 },
-        { name: 'Express', level: 4, years: 6 },
-        { name: 'REST API design', level: 5, years: 9 },
-        { name: 'Python', level: 4, years: 6 },
-        { name: 'Flask', level: 3, years: 3 },
-        { name: 'OAuth 2.0', level: 4 },
-        { name: 'Zod & schema validation', level: 4 },
-        { name: 'Java', level: 2 },
-      ],
-    },
-    {
-      name: 'Data',
-      skills: [
-        { name: 'PostgreSQL', level: 4, years: 3 },
-        { name: 'SQL', level: 4 },
-        { name: 'MongoDB', level: 3, years: 2 },
-        { name: 'MySQL', level: 3 },
-        { name: 'Neo4j', level: 2 },
-        { name: 'Telemetry normalisation', level: 4 },
-      ],
-    },
-    {
-      name: 'Cloud & DevOps',
-      skills: [
-        { name: 'AWS', level: 4, years: 7 },
-        { name: 'Docker', level: 4, years: 7 },
-        { name: 'Kubernetes', level: 3, years: 3 },
-        { name: 'GitLab CI/CD', level: 4, years: 3 },
-        { name: 'Buildkite', level: 3, years: 2 },
-        { name: 'Azure', level: 2 },
-      ],
-    },
-    {
-      name: 'Testing & Quality',
-      skills: [
-        { name: 'Playwright', level: 4, years: 3 },
-        { name: 'Jest', level: 5 },
-        { name: 'Vitest', level: 4 },
-        { name: 'React Testing Library', level: 5 },
-        { name: 'Cucumber', level: 4, years: 3 },
-        { name: 'Cypress', level: 3 },
-        { name: 'Sentry & Bugsnag', level: 4 },
-      ],
-    },
-    {
-      name: 'AI-assisted engineering',
-      skills: [
-        { name: 'Claude & Claude Code', level: 5, years: 2 },
-        { name: 'Multi-agent workflows', level: 4, years: 1 },
-        { name: 'Skills & house rules', level: 5, years: 1 },
-        { name: 'AI-assisted planning', level: 4, years: 2 },
-        { name: 'Development harnesses', level: 4, years: 1 },
-      ],
-    },
-    {
-      name: 'Leadership',
-      skills: [
-        { name: 'Technical decision-making & RFCs', level: 5 },
-        { name: 'Mentoring & code review', level: 5 },
-        { name: 'Release ownership', level: 4 },
-        { name: 'Scoping & prioritisation', level: 4 },
-        { name: 'Cross-team collaboration', level: 5 },
-        { name: 'OKRs', level: 3 },
-      ],
-    },
-  ],
+  skills,
 
   principles: [
     {

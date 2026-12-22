@@ -12,8 +12,8 @@ const link = cx(btn('ghost'), 'contact__link gap-[0.6rem] rounded-pill');
 const focus = 'focus-visible:outline-2 focus-visible:outline-volt focus-visible:outline-offset-4';
 ---
 
-<section class="section section--contact" id="contact" data-section="contact" aria-labelledby="contact-title">
-  <div class="section__inner">
+<section class="section" id="contact" data-section="contact" aria-labelledby="contact-title">
+  <div>
     <SectionHead section="contact" title="Open a channel">
       <Fragment slot="lede">
         Hiring for a senior or lead role, or untangling a gnarly integration? I'm{' '}
@@ -81,7 +81,7 @@ const focus = 'focus-visible:outline-2 focus-visible:outline-volt focus-visible:
             >
               <Fragment set:html={icon(l.icon ?? iconFor(l.href))} />
               <span>{l.label}</span>
-              {external && <span class="visually-hidden"> (opens in a new tab)</span>}
+              {external && <span class="sr-only"> (opens in a new tab)</span>}
             </a>
           </li>
         );

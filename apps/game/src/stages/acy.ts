@@ -7,7 +7,6 @@
 // decoration, so they are muted grey-green and grey-red; only hazard candles are
 // heat (with hazard tape) and only lanes are volt (with the shared gate ring).
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   Color,
@@ -41,6 +40,7 @@ import {
   smooth,
   syncFog,
   tier,
+  ADDITIVE,
 } from './kit/core';
 import { GLSL_HAZARD, GOOD, LabelPills, Markers, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -572,8 +572,6 @@ function spawnWave(w: Wave): void {
 }
 
 // ---------------------------------------------------------------- stage
-
-const ADDITIVE = { blending: AdditiveBlending, transparent: true, depthWrite: false };
 
 const stage: Stage = {
   meta,

@@ -133,12 +133,8 @@ export default function Diagram({ id, diagram }: Props) {
   // be reachable by keyboard, so it becomes a named region.
   useEffect(() => {
     const measure = () => setScrollable(scroller.current!.scrollWidth > scroller.current!.clientWidth + 2);
-    let raf = 0;
-    const onResize = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(measure);
-    };
-    addEventListener('resize', onResize, { passive: true });
+    const ro = new ResizeObserver(measure);
+    ro.observe(scroller.current!);
     const io = new IntersectionObserver(
       ([entry]) => {
         setPlaying(entry.isIntersecting);
@@ -151,7 +147,7 @@ export default function Diagram({ id, diagram }: Props) {
     io.observe(fig.current!);
     return () => {
       io.disconnect();
-      removeEventListener('resize', onResize);
+      ro.disconnect();
     };
   }, []);
 

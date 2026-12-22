@@ -1,19 +1,13 @@
 // Fails when the JavaScript that / loads goes over its budgets. Run it after a build.
-// It reads the scripts and islands from dist/index.html, and which chunk imports
-// which from the chunk graph that apps/site/astro.config.ts saves outside dist/.
-import { readFileSync } from 'node:fs';
+// It reads the scripts and islands from dist/index.html, and follows each file's
+// static imports by parsing the built chunks with es-module-lexer.
+import { readdirSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
+import { init, parse } from 'es-module-lexer';
 
-interface Chunk {
-  file: string;
-  name: string;
-  imports: string[];
-  dynamicImports: string[];
-}
-
-const root = new URL('../', import.meta.url);
-const chunks: Chunk[] = JSON.parse(readFileSync(new URL('node_modules/.cache/chunks.json', root), 'utf8'));
-const html = readFileSync(new URL('dist/index.html', root), 'utf8');
+await init();
+const dist = new URL('../dist/', import.meta.url);
+const html = readFileSync(new URL('index.html', dist), 'utf8');
 /** A URL in the page, such as /my-repo/_astro/x.js, as a path inside dist/. */
 const fileOf = (url: string) => url.slice(url.indexOf('_astro/'));
 const attrs = (pattern: RegExp) => [...html.matchAll(pattern)].map((m) => fileOf(m[1]));
@@ -23,7 +17,17 @@ function withImports(files: Iterable<string>, seen = new Set<string>()): Set<str
   for (const file of files) {
     if (seen.has(file)) continue;
     seen.add(file);
-    withImports(chunks.find((c) => c.file === file)?.imports ?? [], seen);
+    const url = new URL(file, dist);
+    // Static imports and re-exports only: import() loads later, so it doesn't count.
+    const [imports] = parse(readFileSync(url, 'utf8'));
+    withImports(
+      imports.flatMap((i) =>
+        i.type === 'static' || i.type === 'reexport-star'
+          ? [new URL(i.specifier, url).href.slice(dist.href.length)]
+          : [],
+      ),
+      seen,
+    );
   }
   return seen;
 }
@@ -35,7 +39,7 @@ function check(label: string, files: Iterable<string>, budget: number, inline = 
   const list = [...files];
   if (!list.length) throw new Error(`The build has no ${label}. Run "npm run build" first.`);
   let bytes = inline ? gzip(inline) : 0;
-  for (const file of list) bytes += gzip(readFileSync(new URL(`dist/${file}`, root)));
+  for (const file of list) bytes += gzip(readFileSync(new URL(file, dist)));
   const size = `${label} (${list.length} files${inline ? ' + inline scripts' : ''}): ${(bytes / 1000).toFixed(1)} KB gzipped, budget ${budget} KB`;
   if (bytes <= budget * 1000) return console.log(size);
   console.error(`Over budget. ${size}`);
@@ -55,6 +59,8 @@ check('React runtime', withImports(new Set(attrs(/renderer-url="([^"]+)"/g))), 7
 // (c) three.js, loaded when the hero starts.
 check(
   'Three.js',
-  chunks.filter((c) => c.name === 'three').map((c) => c.file),
+  readdirSync(new URL('_astro/', dist))
+    .filter((f) => /^three\.[\w-]+\.js$/.test(f))
+    .map((f) => `_astro/${f}`),
   160,
 );

@@ -33,7 +33,7 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
 ---
 
 <section class="section overflow-x-clip" id="career" data-section="timeline" aria-labelledby="career-title">
-  <div class="section__inner">
+  <div>
     <SectionHead
       section="timeline"
       title={`${totalYears} years on the line`}
@@ -162,7 +162,7 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                         <span
                           class={cx(
                             'grid gap-[0.1rem] opacity-60 transition-opacity duration-(--dur-base) ease-out-expo group-hover:opacity-100 group-focus-visible:opacity-100 group-aria-expanded:opacity-100',
-                            it.idx % 2 && !it.lane && 'mt-[2.6rem]',
+                            it.idx % 2 === 1 && !it.lane && 'mt-[2.6rem]',
                           )}
                           aria-hidden="true"
                         >
@@ -196,7 +196,7 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                     />
                     <span class={`${mono} flex flex-wrap items-baseline gap-x-[0.5em] uppercase text-ink-dim`}>
                       <time datetime={ymOf(it.s)}>{fmtMonth(ymOf(it.s))}</time> <span aria-hidden="true">–</span>
-                      <span class="visually-hidden">to</span>{' '}
+                      <span class="sr-only">to</span>{' '}
                       {r.end ? <time datetime={ymOf(it.e)}>{fmtMonth(ymOf(it.e))}</time> : <span>Present</span>}{' '}
                       <span
                         class="text-(--era) before:content-['·'] before:mr-[0.5em] before:text-ink-faint"
@@ -204,13 +204,13 @@ const tag = `${mono} inline-flex items-center gap-[0.5em] px-[0.6em] py-[0.2em] 
                         data-tl-dur={r.end ? undefined : ''}
                       >
                         <span aria-hidden="true">{dur(it.months)}</span>
-                        <span class="visually-hidden">, {durLong(it.months)}</span>
+                        <span class="sr-only">, {durLong(it.months)}</span>
                       </span>
                     </span>{' '}
                     <h3 class="timeline__title flex flex-wrap items-baseline gap-x-[0.6em] text-step-1 leading-snug text-ink wrap-anywhere">
                       <span>{r.title}</span>{' '}
                       <span class="timeline__company text-step-0 text-(--era)">
-                        <span class="visually-hidden">at </span>
+                        <span class="sr-only">at </span>
                         {r.company}
                       </span>
                     </h3>{' '}

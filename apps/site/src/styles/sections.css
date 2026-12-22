@@ -31,18 +31,10 @@
   pointer-events: none;
 }
 
-/* Optional inner wrapper for sections that want one. */
-.section__inner {
-  width: 100%;
-  max-width: var(--max-w);
-  margin-inline: auto;
-}
-
 .section__head {
   display: grid;
   gap: var(--space-s);
   margin-bottom: var(--space-xl);
-  max-width: 100%;
 }
 
 /* ---- Eyebrow: "01  LABEL ───────" ---------------------------------------- */
@@ -265,9 +257,6 @@
 }
 
 @media (hover: hover) {
-  .btn:hover {
-    text-decoration: none;
-  }
   .btn:hover::after {
     opacity: 1;
   }
@@ -278,20 +267,6 @@
 
 .btn:focus-visible::after {
   opacity: 1;
-}
-
-/* ---- Utilities ----------------------------------------------------------- */
-.visually-hidden {
-  position: absolute !important;
-  width: 1px !important;
-  height: 1px !important;
-  padding: 0 !important;
-  margin: -1px !important;
-  overflow: hidden !important;
-  clip: rect(0 0 0 0) !important;
-  clip-path: inset(50%) !important;
-  white-space: nowrap !important;
-  border: 0 !important;
 }
 
 /* ---- Print --------------------------------------------------------------- */
