@@ -14,8 +14,6 @@ export function initTilt() {
       off?.();
       off = null;
       if (!rect) return;
-      el.style.setProperty('--mx', `${(px * 100).toFixed(1)}%`);
-      el.style.setProperty('--my', `${(py * 100).toFixed(1)}%`);
       el.style.transform = `perspective(900px) rotateX(${((0.5 - py) * 2 * MAX).toFixed(2)}deg) rotateY(${((px - 0.5) * 2 * MAX).toFixed(2)}deg)`;
     };
 
@@ -43,8 +41,6 @@ export function initTilt() {
         off?.();
         off = null;
         el.style.transform = '';
-        el.style.removeProperty('--mx');
-        el.style.removeProperty('--my');
       },
       { passive: true },
     );
