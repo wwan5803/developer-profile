@@ -551,14 +551,8 @@ function buildSchedule(r: () => number): Spawn[] {
   return out;
 }
 
-/** The first free slot of a pool, or -1. */
-function freeSlot(live: Uint8Array): number {
-  for (let i = 0; i < live.length; i++) if (!live[i]) return i;
-  return -1;
-}
-
 function spawnToken(x: number, y: number, z: number): void {
-  const i = freeSlot(tokLive);
+  const i = tokLive.indexOf(0);
   if (!ctx || !orbs || !halos || i < 0) return;
   tokLive[i] = 1;
   tokX[i] = x;
@@ -578,7 +572,7 @@ function spawnToken(x: number, y: number, z: number): void {
 }
 
 function spawnHazard(x: number, y: number, z: number): void {
-  const i = freeSlot(hazLive);
+  const i = hazLive.indexOf(0);
   if (i < 0) return;
   hazLive[i] = 1;
   hazX[i] = x;
