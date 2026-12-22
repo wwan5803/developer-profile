@@ -85,7 +85,7 @@ The root `vite.config.ts` serves `dist/` at `BASE_PATH`, for `npm run preview` a
 - The React runtime, loaded by the first island: under 75 KB.
 - The three.js chunk, loaded lazily: under 160 KB.
 
-It reads the scripts from `dist/index.html` and the chunk graph that `apps/site/astro.config.ts` saves to `node_modules/.cache/`.
+It reads the scripts from `dist/index.html` and follows their static imports through the built chunks, which it parses with `es-module-lexer`.
 
 Other targets, checked by hand: 60 fps on a mid-range laptop, no layout shift, Lighthouse Performance ≥ 90 and Accessibility ≥ 95.
 

@@ -19,10 +19,9 @@ declare module 'node:assert/strict' {
 }
 
 declare module 'node:fs' {
-  export function mkdirSync(path: string, options: { recursive: true }): void;
+  export function readdirSync(path: string | URL): string[];
   export function readFileSync(path: string | URL): Uint8Array;
   export function readFileSync(path: string | URL, encoding: 'utf8'): string;
-  export function writeFileSync(path: string, text: string): void;
 }
 
 declare module 'node:url' {
