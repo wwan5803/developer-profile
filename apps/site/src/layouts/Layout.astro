@@ -26,11 +26,8 @@ const person = {
     'Energy platforms',
     'AI-assisted engineering',
   ],
-  alumniOf: [
-    { '@type': 'CollegeOrUniversity', name: 'The University of Sydney' },
-    { '@type': 'CollegeOrUniversity', name: 'Southern Cross University' },
-  ],
-  sameAs: ['https://github.com/wwan5803', 'https://www.linkedin.com/in/wesleywang-tech/'],
+  alumniOf: profile.education.map((e) => ({ '@type': 'CollegeOrUniversity', name: e.school })),
+  sameAs: identity.links.filter((l) => /^https?:/.test(l.href)).map((l) => l.href),
 };
 ---
 
