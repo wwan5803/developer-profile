@@ -302,12 +302,14 @@ void main() {
   ${GLSL_OUT}
 }`;
 
-const ORB_VERT = /* glsl */ `
+/** Instanced vertex shader for the fresnel-lit orbs and knots. The knot has no aCol and ignores vCol. */
+const FRESNEL_VERT = /* glsl */ `
 attribute vec3 aCol;
 varying vec3 vN;
 varying vec3 vV;
 varying vec3 vCol;
 varying float vY;
+varying vec2 vUv;
 ${GLSL_FOG_VERT}
 void main() {
   mat4 m = modelMatrix * instanceMatrix;
@@ -316,6 +318,7 @@ void main() {
   vV = normalize(-mv.xyz);
   vCol = aCol;
   vY = position.y;
+  vUv = uv;
   vFogDepth = -mv.z;
   gl_Position = projectionMatrix * mv;
 }`;
@@ -376,21 +379,6 @@ void main() {
   float a = (1.0 - k) * (1.0 - k);
   gl_FragColor = vec4(vCol * 0.7 * a * (1.0 - fogAmount()), 1.0);
   ${GLSL_OUT}
-}`;
-
-const KNOT_VERT = /* glsl */ `
-varying vec2 vUv;
-varying vec3 vN;
-varying vec3 vV;
-${GLSL_FOG_VERT}
-void main() {
-  mat4 m = modelMatrix * instanceMatrix;
-  vec4 mv = viewMatrix * m * vec4(position, 1.0);
-  vN = normalize(mat3(viewMatrix) * mat3(m) * normal);
-  vV = normalize(-mv.xyz);
-  vUv = uv;
-  vFogDepth = -mv.z;
-  gl_Position = projectionMatrix * mv;
 }`;
 
 const KNOT_FRAG = /* glsl */ `
@@ -736,7 +724,7 @@ const stage: Stage = {
     const oGeo = new IcosahedronGeometry(TOKEN_R, low ? 2 : 3);
     oGeo.setAttribute('aCol', new InstancedBufferAttribute(new Float32Array(MAX_TOK * 3), 3));
     orbs = bin.track(
-      new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: ORB_VERT, fragmentShader: ORB_FRAG }), MAX_TOK),
+      new InstancedMesh(oGeo, bin.shader({ uniforms, vertexShader: FRESNEL_VERT, fragmentShader: ORB_FRAG }), MAX_TOK),
     );
 
     const hGeo = new PlaneGeometry(1, 1);
@@ -751,7 +739,7 @@ const stage: Stage = {
 
     const kGeo = new TorusKnotGeometry(0.5, 0.1, low ? 64 : 120, low ? 6 : 10, 3, 5);
     knots = bin.track(
-      new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: KNOT_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ),
+      new InstancedMesh(kGeo, bin.shader({ uniforms, vertexShader: FRESNEL_VERT, fragmentShader: KNOT_FRAG }), MAX_HAZ),
     );
 
     const shGeo = new RingGeometry(0.86, 1, 48);
