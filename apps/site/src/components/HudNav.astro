@@ -1,0 +1,46 @@
+---
+// The header's section links. A small script marks the one for the section in
+// the middle of the screen with aria-current.
+import { pad2 } from '@profile/shared/dom';
+import { SECTIONS } from '../data/sections';
+---
+
+<nav class="max-w-full min-w-0 justify-self-center max-xs:justify-self-stretch" aria-label="Sections">
+  <ol class="flex [scrollbar-width:none] items-center gap-[clamp(0.25rem,1.4vw,1.75rem)] overflow-x-auto overscroll-x-contain max-2xl:gap-[clamp(0.25rem,1vw,1rem)] max-xs:gap-0 [&::-webkit-scrollbar]:hidden">
+    {SECTIONS.map(({ id, nav }, i) => (
+      <li class="flex-none max-xs:flex-1">
+        <a
+          class="hud-link group relative inline-flex items-baseline gap-[0.6em] px-[0.35rem] py-3 whitespace-nowrap text-ink-dim no-underline hover:text-ink aria-[current]:text-ink max-sm:min-w-9 max-sm:justify-center max-sm:gap-0 max-sm:px-[0.45rem] max-sm:text-[0px] max-sm:tracking-normal max-xs:flex max-xs:min-w-0 max-xs:px-0"
+          href={`#${id}`}
+          data-nav={id}
+        >
+          <span class="text-ink-faint tabular-nums group-aria-[current]:text-volt max-sm:text-step--2 max-sm:tracking-mono sm:max-md:hidden">
+            {pad2(i + 1)}
+          </span>
+          {nav}
+        </a>
+      </li>
+    ))}
+  </ol>
+</nav>
+
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('[data-nav]')];
+  const io = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (!e.isIntersecting) continue;
+        for (const a of links) {
+          if (a.dataset.nav === e.target.id) a.setAttribute('aria-current', 'true');
+          else a.removeAttribute('aria-current');
+        }
+      }
+    },
+    { rootMargin: '-45% 0px -50% 0px' },
+  );
+  // The hero is observed too, so scrolling back to the top clears the indicator.
+  for (const id of ['top', ...links.map((a) => a.dataset.nav!)]) {
+    const el = document.getElementById(id);
+    if (el) io.observe(el);
+  }
+</script>

@@ -219,7 +219,7 @@ test('a dossier switches decision records by keyboard, and its diagram pins and 
   );
 
   const node = dialog.getByRole('button', { name: /^Conductor UI/ });
-  // The diagram hydrates at idle, so a click may land before it is listening.
+  // The diagram hydrates once it scrolls into view, so a click may land before it is listening.
   await expect(async () => {
     await node.click();
     await expect(node).toHaveAttribute('aria-pressed', 'true', { timeout: 1000 });

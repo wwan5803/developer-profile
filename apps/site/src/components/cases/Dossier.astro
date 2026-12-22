@@ -105,7 +105,7 @@ const label = 'font-mono text-step--2 tracking-[0.16em] uppercase text-ink-faint
               ))}
             </ol>
           )}
-          {p.key === 'architecture' && <Diagram client:idle id={`${base}-dg`} diagram={c.diagram} />}
+          {p.key === 'architecture' && <Diagram client:visible id={`${base}-dg`} diagram={c.diagram} />}
           {p.key === 'decisions' && <Decisions base={base} list={c.decisions} />}
           {p.key === 'approach' && (
             <ol class="grid max-w-[70ch]">

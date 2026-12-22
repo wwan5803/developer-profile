@@ -1,17 +1,14 @@
 ---
 // Fixed top bar: monogram, section nav, the game's Play pill and a status light.
-// Only the nav hydrates, to track the section on screen.
 import { profile } from '@profile/shared/profile';
-import { SECTIONS } from '../data/sections';
 import { Available } from './Available';
-import HudNav from './HudNav';
+import HudNav from './HudNav.astro';
 
 const { name, openTo, availableFrom } = profile.identity;
 const initials = name
   .split(' ')
   .map((s) => s[0])
   .join('');
-const sections = SECTIONS.map(({ id, nav }) => ({ id, nav }));
 ---
 
 <header
@@ -28,7 +25,7 @@ const sections = SECTIONS.map(({ id, nav }) => ({ id, nav }));
       {initials}
     </span>
   </a>
-  <HudNav client:idle sections={sections} />
+  <HudNav />
   <div class="inline-flex items-center gap-xs max-sm:gap-2xs min-w-0">
     <a
       class="hud-play inline-flex flex-none items-center gap-[0.45em] h-[1.9rem] pl-[0.7rem] pr-[0.8rem] max-sm:w-[1.9rem] max-sm:p-0 max-sm:justify-center border border-volt-dim rounded-pill bg-volt-soft text-volt no-underline whitespace-nowrap hover:bg-volt hover:text-volt-ink hover:shadow-volt focus-visible:outline-offset-2"

@@ -33,15 +33,14 @@ React runs in the browser only where a component keeps changing state as the use
 
 | Island                         | Hydrates         | Why it is React                                              |
 | ------------------------------ | ---------------- | ------------------------------------------------------------ |
-| `HudNav.tsx` (header nav)      | `client:idle`    | Highlights the current section as the page scrolls.          |
 | `build/Walkthrough.tsx`        | `client:visible` | A timed, scripted walkthrough with several controls.         |
-| `cases/Diagram.tsx` (per case) | `client:idle`    | Hover, pin and trace states across many SVG nodes and edges. |
+| `cases/Diagram.tsx` (per case) | `client:visible` | Hover, pin and trace states across many SVG nodes and edges. |
 
-Every other component is Astro or React rendered at build time only.
+Every other component is Astro or React rendered at build time only. Both islands hydrate only once they scroll into view, so a visit that never reaches them never loads React.
 
 ### Small vanilla scripts
 
-Behaviour that only wires up existing markup stays in plain TypeScript, loaded by an Astro `<script>`: the case study dialog (`cases/dialog.ts`), the pinned timeline (`timeline/live.ts`), the skills board on a canvas (`skills/board.ts`, loaded with `import()`), the leadership tabs and the email copy button. `src/scripts/availability.ts` refreshes the start-date wording, because a page may have been built before that date.
+Behaviour that only wires up existing markup stays in plain TypeScript, loaded by an Astro `<script>`: the header nav that marks the current section (`HudNav.astro`), the case study dialog (`cases/dialog.ts`), the pinned timeline (`timeline/live.ts`), the skills board on a canvas (`skills/board.ts`, loaded with `import()`), the leadership tabs and the email copy button. `src/scripts/availability.ts` refreshes the start-date wording, because a page may have been built before that date.
 
 ### Motion
 
