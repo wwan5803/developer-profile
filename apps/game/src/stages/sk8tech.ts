@@ -8,7 +8,6 @@
 // and flow, with the shared ring and reticle) and the tangles (heat, with
 // hazard tape) are bright.
 import {
-  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -43,6 +42,7 @@ import {
   rng,
   syncFog,
   tier,
+  ADDITIVE,
 } from './kit/core';
 import { GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -604,8 +604,6 @@ function colours(n: number, hex: number, from = 0): InstancedBufferAttribute {
 }
 
 // ---------------------------------------------------------------- stage
-
-const ADDITIVE = { blending: AdditiveBlending, transparent: true, depthWrite: false };
 
 const stage: Stage = {
   meta,

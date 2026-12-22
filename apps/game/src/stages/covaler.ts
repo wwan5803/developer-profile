@@ -5,7 +5,7 @@
 // player's run. All motion runs in shaders driven by distance and time. In
 // comfort mode the ribbons run straight (no twist around the corridor), the
 // side dashboards fade before they sweep past, and nothing scans or flickers.
-import { AdditiveBlending, Color, DoubleSide, Mesh, PlaneGeometry, Points, Vector3 } from 'three';
+import { Color, DoubleSide, Mesh, PlaneGeometry, Points, Vector3 } from 'three';
 import type { GameEvent, Stage, StageContext } from '../contract';
 import { STAGE_META } from './meta';
 import { HIGHLIGHTS } from './_lookups';
@@ -25,6 +25,7 @@ import {
   smooth,
   tier,
   GLSL_UV_VERT,
+  ADDITIVE,
 } from './kit/core';
 import { GOOD, LabelPills, Markers } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -50,7 +51,6 @@ const MAGNET_MAX = 1.3;
 const CHART = { x: 0, y: 13.5, z: -66, w: 60, h: 22 } as const;
 // Plot area inside the chart quad, in uv units.
 const PLOT = { x0: 0.05, x1: 0.95, y0: 0.1, y1: 0.76 } as const;
-const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 const PATH_GLSL = /* glsl */ `
 const float SL_START = ${SL_START.toFixed(1)};

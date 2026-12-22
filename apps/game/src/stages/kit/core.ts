@@ -1,6 +1,7 @@
 // Helpers shared by every stage: maths, quality tiers, disposal, geometry,
 // canvas textures, fog and GLSL snippets. Imports only from 'three' and the contract.
 import {
+  AdditiveBlending,
   BufferAttribute,
   BufferGeometry,
   CanvasTexture,
@@ -276,6 +277,9 @@ export function syncFog(u: FogUniforms, scene: Scene, fallback: FogSpec): void {
   u.uFogNear.value = fog ? fog.near : fallback.near;
   u.uFogFar.value = fog ? fog.far : fallback.far;
 }
+
+/** Material options for additive glow: transparent, no depth writes. Spread into a material. */
+export const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 // ─── GLSL ───────────────────────────────────────────────────────────────────
 

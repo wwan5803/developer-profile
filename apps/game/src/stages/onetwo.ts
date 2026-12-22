@@ -8,7 +8,6 @@
 // shared ring and reticle, and while a ticket is carried the matching gate gets
 // the gate reticle and the wrong one gets hazard tape.
 import {
-  AdditiveBlending,
   BoxGeometry,
   LineSegments,
   Mesh,
@@ -42,6 +41,7 @@ import {
   smooth,
   GLSL_SKY_VERT,
   GLSL_UV_VERT,
+  ADDITIVE,
 } from './kit/core';
 import { GLSL_DECOR, GOOD, GOOD_ALT, LabelPills, Markers, bob as goodBob } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -838,7 +838,6 @@ const PILL_LANE = 0;
 const PILL_WRONG = 2;
 const PILL_TICKET = 4;
 
-const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 const gateZAt = (i: number) => travel - (TICKET_D0 + i * TICKET_GAP + GATE_AFTER);
 
 const stage: Stage = {

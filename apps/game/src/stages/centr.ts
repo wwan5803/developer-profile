@@ -8,7 +8,6 @@
 // walls never breathe and no light waves run down the tunnel: the heartbeat is
 // a calm ECG glow and the distant heart's pulse, and the speed lines are few.
 import {
-  AdditiveBlending,
   BackSide,
   Color,
   CylinderGeometry,
@@ -35,6 +34,7 @@ import {
   pointCloud,
   rng,
   tier,
+  ADDITIVE,
 } from './kit/core';
 import { GLSL_DECOR, GOOD, LabelPills, Markers, decor } from './kit/markers';
 import { Pilot } from './kit/pilot';
@@ -135,8 +135,6 @@ const SHIELDS = [
   { s: 315, x: 3.25, y: 0 },
   { s: 334, x: 0, y: 2.0 },
 ];
-
-const ADDITIVE = { transparent: true, depthWrite: false, blending: AdditiveBlending };
 
 const BUG_GLSL = /* glsl */ `
 vec3 bugPos(vec4 a, vec4 b, float t, float dist) {
