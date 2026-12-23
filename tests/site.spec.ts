@@ -333,3 +333,16 @@ test('the game flies itself to the results', async ({ page }) => {
   await page.getByRole('button', { name: 'Launch' }).click();
   await expect(page.getByRole('heading', { name: 'Career run complete' })).toBeVisible({ timeout: 540_000 });
 });
+
+test('every link in the hero takes a click, over the grid that takes the clicks around it', async ({ page }) => {
+  await open(page, '/');
+  const links = page.locator('[data-section="hero"] a');
+  const count = await links.count();
+  expect(count).toBeGreaterThan(0);
+  for (let i = 0; i < count; i++) {
+    const link = links.nth(i);
+    if (!(await link.isVisible())) continue;
+    // A trial click fails if another element, such as the canvas, would get the click.
+    await link.click({ trial: true, timeout: 5_000 });
+  }
+});
