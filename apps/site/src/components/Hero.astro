@@ -5,7 +5,8 @@ import { profile } from '@profile/shared/profile';
 import { Available } from './Available';
 
 const id = profile.identity;
-const text = 'pointer-events-auto'; // the copy lets clicks fall through to the canvas, except on text and controls
+// The copy lets clicks fall through to the canvas, except on text and links.
+const text = 'pointer-events-auto';
 ---
 
 <section
@@ -85,6 +86,7 @@ const text = 'pointer-events-auto'; // the copy lets clicks fall through to the 
                   'grid content-start gap-[0.3rem] h-full px-4 py-[0.85rem] border border-line-strong rounded-[0.6rem] bg-bg/72 backdrop-blur-[6px] text-inherit no-underline transition-[border-color,background-color] duration-200 ease-[ease]',
                   'narrow:grid-cols-[4.5rem_1fr] narrow:items-baseline narrow:px-[0.8rem] narrow:py-[0.6rem]',
                   'print:bg-transparent print:backdrop-blur-none print:border-[#999]',
+                  r.href && text,
                   r.href && 'hover:border-volt-dim hover:bg-bg/90 focus-visible:border-volt-dim focus-visible:bg-bg/90',
                 ]}
                 href={r.href}
@@ -106,7 +108,7 @@ const text = 'pointer-events-auto'; // the copy lets clicks fall through to the 
         })}
       </ul>
     )}
-    <div class="flex flex-wrap gap-3 mt-2xs print:hidden">
+    <div class="flex flex-wrap gap-3 mt-2xs *:pointer-events-auto print:hidden">
       <a class="btn btn--primary hero__build" href="#build" data-magnetic>
         See how I build
         <span class="px-[0.5em] py-[0.15em] text-[0.78em] tracking-[0.04em] normal-case border border-[rgb(10_18_0/0.35)] rounded-pill tiny:hidden">
