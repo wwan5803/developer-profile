@@ -71,18 +71,6 @@ export function Cv({ profile: p, siteUrl }: { profile: Profile; siteUrl?: string
 
       <Section id="cv-summary" title="Summary">
         <p className="m-0">{`${id.tagline} ${id.summary}`}</p>
-        {!!id.proof?.length && (
-          <ul className="mt-[2.5mm] mb-0 grid list-none grid-cols-3 gap-[3mm] p-0 narrow:grid-cols-1">
-            {id.proof.map((r) => (
-              <li key={r.label} className="border-paper-accent text-paper-dim m-0 border-l-2 pl-[2.5mm] text-[8.8pt]">
-                <strong className="text-paper-ink block font-display text-[12pt] leading-[1.2] font-bold">
-                  {r.value}
-                </strong>
-                {` ${r.label}`}
-              </li>
-            ))}
-          </ul>
-        )}
         <p className={small}>
           {`${p.caseStudies.length} case studies, with architecture diagrams and decision records${address ? ': ' : ', in the '}`}
           <a href={`${site}#work`}>{address ? `${address}#work` : 'interactive CV'}</a>
