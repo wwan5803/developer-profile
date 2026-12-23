@@ -342,7 +342,15 @@ test('every link in the hero takes a click, over the grid that takes the clicks 
   for (let i = 0; i < count; i++) {
     const link = links.nth(i);
     if (!(await link.isVisible())) continue;
-    // A trial click fails if another element, such as the canvas, would get the click.
-    await link.click({ trial: true, timeout: 5_000 });
+    await link.scrollIntoViewIfNeeded();
+    // Asks the page what is under the link's centre, as a click would. Not a trial
+    // click: that waits for a new frame, and on a runner without a GPU the grid's
+    // WebGL can hold frames back for longer than the click's timeout.
+    const target = await link.evaluate((a) => {
+      const r = a.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return a.contains(hit) ? 'link' : (hit?.outerHTML.slice(0, 80) ?? 'nothing');
+    });
+    expect(target, `${await link.getAttribute('href')} gets the click`).toBe('link');
   }
 });
