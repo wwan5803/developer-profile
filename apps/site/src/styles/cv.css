@@ -52,9 +52,12 @@
   }
 }
 
+/* No page margin, so browsers leave out their date, title and URL headers.
+   The page margin is the main element's print padding instead, repeated on
+   every page by box-decoration-break: clone. */
 @page {
   size: A4;
-  margin: 13mm 14mm;
+  margin: 0;
 }
 
 @media print {
